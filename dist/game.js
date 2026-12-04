@@ -4785,6 +4785,7 @@ function draw(){updateMapBuyPin();updateLandscapeQuickActions();normalizeSelecte
  if(activeRoadDraw()&&!$('dialog').open){const hint=roadDrawHint(tool,true,roadPreview?.error);if($('hint').textContent!==hint)$('hint').textContent=hint;}
  // An invalid active road stroke warns once; mere hovering never spams a toast.
  if(drag&&!drag.pan&&ROADS[tool]&&roadPreview?.error===HOME_SIDE_CLEARANCE_ERROR&&!drag.sideGapNoticeShown){drag.sideGapNoticeShown=true;toast(HOME_SIDE_CLEARANCE_ERROR);}
+ if(drag&&!drag.pan&&ROADS[tool]&&roadPreview?.error===ROAD_MIXED_BEND_ERROR&&!drag.mixedBendNoticeShown){drag.mixedBendNoticeShown=true;toast(ROAD_MIXED_BEND_ERROR);}
 if(renderer3d){renderer3d.render({state,cam,mapCover:mapCoverPreview(),hover:visualHover,drag,roadPreview,demolitionPreview,tool,selected,heat,debug,follow:tool==='tracking'?null:follow,CATALOG,ROADS,KINDS,junction,vehiclePosition:visualVehiclePosition,vehicleTimeliness,signalColor,checkBuilding,parking:{roadsideVisuals,buildingBounds,lotPoint,lotSlots,lotModel,parkingVisuals,parkingSlotPose,parkingIsMoving,citizenCarColor},showCarDiamonds:carStatusDiamondsVisible,planningCoverage:planningCoverageData(visualHover)});updateBuildingCapacityMood();updatePlaceLabels();updateRouteWarnings();updateRoadJoinWarnings();updateTrackingOverlay();updateIncidentMarkers();updateBuildingQuickActions();updateAISignalPins();return;}drawTerrain();drawMapCover2D(mapCoverPreview());drawPlanningCoverage2D(planningCoverageData(visualHover),'ground');drawPlantedTrees2D();drawRoads();if(roadPreview)drawRoads(roadPreview.state,roadPreview.junction.details);const bs=[...state.buildings.values()].sort((a,b)=>a.y-b.y||a.x-b.x);for(const b of bs)drawBuilding(b);if(!heat){drawVehicles();drawCarIndicators2D();}updateBuildingCapacityMood();updatePlaceLabels();updateRouteWarnings();updateRoadJoinWarnings();updateTrackingOverlay();updateIncidentMarkers();updateBuildingQuickActions();updateAISignalPins();
 drawPlanningCoverage2D(planningCoverageData(visualHover),'highlights');
  drawDemolitionPreview2D(demolitionPreview);
@@ -9731,7 +9732,56 @@ function roadSizeConnectionError(roads,cells,type){
  }
  return null;
 }
-function checkRoad(cells,type){let cost=0;const t=ROADS[type];if(!cells.length)return{error:'เลือกตำแหน่งถนนบนแผนที่'};const sizeError=roadSizeConnectionError(state.roads,cells,type);if(sizeError)return{error:sizeError};const centerline=new Set(cells);for(const i of cells)if(!state.roads.has(i)&&state.footprint[i]>=0&&!centerline.has(state.footprint[i]))return{error:'แนวถนนซ้อนขอบถนนเดิม ลากให้เชื่อมตรงกลางหรือขยับแนวถนนค่ะ'};const newRoadSideTiles=new Set();
+
+const ROAD_MIXED_BEND_ERROR='ถนนคนละประเภท ห้ามเชื่อมที่มุมโค้งหรือใกล้โค้งเกินไป · เว้นแนวตรงอย่างน้อย 3 บล็อกก่อนเปลี่ยนประเภท';
+const ROAD_MIXED_BEND_MIN=3;
+// Validate final road classes and links locally, without changing old saves.
+function roadMixedBendError(roads,cells,type){
+ const selected=new Set(cells),added=new Map(),changed=new Set();
+ const beforeKind=n=>roads.get(n)?.type;
+ const afterKind=n=>{const old=beforeKind(n);return selected.has(n)&&(!old||ROADS[type].lanes>ROADS[old].lanes)?type:old;};
+ const beforeLinks=n=>roads.get(n)?.links||new Set();
+ const afterLinks=n=>added.get(n)||beforeLinks(n);
+ for(const n of selected)if(beforeKind(n)!==afterKind(n))changed.add(n);
+ for(let i=1;i<cells.length;i++){
+  const a=cells[i-1],b=cells[i];if(a===b||beforeLinks(a).has(b))continue;
+  changed.add(a);changed.add(b);
+  for(const [p,q] of [[a,b],[b,a]]){if(!added.has(p))added.set(p,new Set(beforeLinks(p)));added.get(p).add(q);}
+ }
+ if(!changed.size)return null;
+ const local=new Set(changed);let frontier=[...changed];
+ for(let k=0;k<ROAD_MIXED_BEND_MIN;k++){
+  const next=[];for(const n of frontier)for(const q of new Set([...beforeLinks(n),...afterLinks(n)]))if(!local.has(q)){local.add(q);next.push(q);}
+  frontier=next;
+ }
+ const delta=(a,b)=>{const [x,y]=xy(a),[u,v]=xy(b);return [u-x,v-y];};
+ const straight=(a,b,c)=>{const [dx,dy]=delta(a,b),[ex,ey]=delta(b,c);return dx===ex&&dy===ey&&Math.abs(dx)+Math.abs(dy)===1;};
+ function violations(node,kind,links){
+  const arms=[...links(node)],out=new Map();
+  if(arms.length!==2||straight(arms[0],node,arms[1]))return out;
+  const [dx,dy]=delta(node,arms[0]),[ex,ey]=delta(node,arms[1]);
+  if(Math.abs(dx)+Math.abs(dy)!==1||Math.abs(ex)+Math.abs(ey)!==1||dx*ex+dy*ey!==0)return out;
+  for(const arm of arms){
+   let a=node,b=arm;
+   for(let distance=0;distance<ROAD_MIXED_BEND_MIN;distance++){
+    const ka=kind(a),kb=kind(b);
+    if(ka&&kb&&ka!==kb){const key=Math.min(a,b)+':'+Math.max(a,b)+':'+(a<b?ka+':'+kb:kb+':'+ka);out.set(key,distance);}
+    const next=[...links(b)].find(c=>c!==a&&straight(a,b,c));
+    if(next===undefined)break;
+    a=b;b=next;
+   }
+  }
+  return out;
+ }
+ for(const n of local){
+  const after=violations(n,afterKind,afterLinks);if(!after.size)continue;
+  const before=violations(n,beforeKind,beforeLinks);
+  for(const [edge,distance] of after)if(!before.has(edge)||distance<before.get(edge))return ROAD_MIXED_BEND_ERROR;
+ }
+ return null;
+}
+
+function checkRoad(cells,type){let cost=0;const t=ROADS[type];if(!cells.length)return{error:'เลือกตำแหน่งถนนบนแผนที่'};const bendError=roadMixedBendError(state.roads,cells,type);if(bendError)return{error:bendError};const sizeError=roadSizeConnectionError(state.roads,cells,type);if(sizeError)return{error:sizeError};const centerline=new Set(cells);for(const i of cells)if(!state.roads.has(i)&&state.footprint[i]>=0&&!centerline.has(state.footprint[i]))return{error:'แนวถนนซ้อนขอบถนนเดิม ลากให้เชื่อมตรงกลางหรือขยับแนวถนนค่ะ'};const newRoadSideTiles=new Set();
 for(const i of cells){
  const [x,y]=xy(i),r=state.roads.get(i),w=Math.max(roadClearanceWidth(t),r?roadClearanceWidth(ROADS[r.type]):0),lo=Math.floor(w/2);
  if((!r||ROADS[type].lanes>ROADS[r.type].lanes)&&roadVisualCoveredCells(i,type).some(j=>{const [xx,yy]=xy(j);return !sheetUnlocked(xx,yy);}))return{error:MAP_SHEET_LOCK_MESSAGE};
