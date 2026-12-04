@@ -3109,8 +3109,8 @@ function roadColor(r){return r.wait>4?'#363b38':r.wait>1?'#e36351':r.load>.75?'#
 // Split phasing: one approach is green at a time, every lane from that approach.
 const SIGNAL_YELLOW_MINUTES=1,SIGNAL_CLEAR_MINUTES=1,SIGNAL_MIN_GREEN=5,SIGNAL_MAX_GREEN=240;
 const RECOMMENDED_SIGNAL_GREEN_MINUTES=6;
-// AI green has no maximum duration; live queue pressure decides when to yield.
-const AI_SIGNAL_PRICE=1000000,AI_MIN_GREEN=5,AI_POLL_MINUTES=.65;
+// Live queue pressure decides green duration, except for a continuously waiting red approach.
+const AI_SIGNAL_PRICE=1000000,AI_MIN_GREEN=5,AI_POLL_MINUTES=.65,AI_MAX_WAIT_MINUTES=60;
 let nextAISignalPoll=-Infinity;
 // 'incoming' describes travel heading, so its source approach is opposite.
 const SIGNAL_DIRECTION_NAMES=['จากทิศตะวันตก','จากทิศเหนือ','จากทิศตะวันออก','จากทิศใต้'];
@@ -3231,7 +3231,8 @@ function normalizeAISignalTopology(node,oldSlots=null){
  const previous=Array.isArray(st.smartIncoming)?st.smartIncoming:oldSlots?.map(slot=>slot.incoming);
  const changed=!previous||previous.length!==incoming.length||incoming.some((d,i)=>d!==previous[i]);
  if(!changed){st.smartIncoming=incoming;return false;}
- const oldLast=st.smartLast||[],oldPhase=st.smartPhase,active=previous?.[st.smartSlot];
+ const oldLast=st.smartLast||[],oldWait=st.smartWaitSince||[],oldPhase=st.smartPhase,active=previous?.[st.smartSlot];
+ st.smartWaitSince=incoming.map(d=>{const i=previous?.indexOf(d)??-1;return i>=0&&Number.isFinite(oldWait[i])?oldWait[i]:null;});
  st.smartLast=incoming.map(d=>{const i=previous?.indexOf(d)??-1;return i>=0&&Number.isFinite(oldLast[i])?oldLast[i]:state.time-12;});
  st.smartIncoming=incoming;st.smartSlot=incoming.indexOf(active);
  delete st.smartBatch;delete st.smartYieldSlot;
@@ -3245,6 +3246,7 @@ function installAISignal(i){
   ...signalSettings(i),mode:'smart',phaseModel:'approach',holdUntil:0,
   smartPhase:'clear',smartSlot:-1,smartUntil:state.time+SIGNAL_CLEAR_MINUTES,
   smartSince:state.time,smartLast:signalSlots(i).map(()=>state.time-12),
+  smartWaitSince:signalSlots(i).map(()=>null),
   smartIncoming:signalSlots(i).map(slot=>slot.incoming)
  });
  nextAISignalPoll=-Infinity;
@@ -3321,8 +3323,8 @@ function aiSignalQueuePressure(){
  return demands;
 }
 function aiSignalQueueScore(q){
- // Queue volume is primary. Waiting cars add pressure, but a long-red timer
- // never overrides a denser approach. Retain the downstream blockage penalty.
+ // Queue volume is primary until the separate maximum-red-wait override.
+ // Retain the downstream blockage penalty.
  return q?.cars>0?Math.max(0,q.cars*4+q.queued-q.blocked*4):-Infinity;
 }
 function aiSignalQueueWinner(queues,last,lastServed,skip=-1,openExitOnly=false){
@@ -3332,11 +3334,27 @@ function aiSignalQueueWinner(queues,last,lastServed,skip=-1,openExitOnly=false){
   if(openExitOnly&&!queues[j].heads.some(h=>h&&junctionExitAvailable(h.v,h.pos)))continue;
   const score=aiSignalQueueScore(queues[j]),served=Number.isFinite(lastServed[j])?lastServed[j]:-Infinity;
   const turn=(j-last+queues.length)%queues.length||queues.length;
-  // Last-service time only breaks equal-pressure ties; it cannot promote a
-  // lightly used approach over a heavier queue, regardless of how long it waits.
+  // Last-service time only breaks equal-pressure ties in normal scheduling.
   if(score>top||score===top&&(served<oldest||served===oldest&&turn<nearest)){
    winner=j;top=score;oldest=served;nearest=turn;
   }
+ }
+ return winner;
+}
+function aiUpdateWaitSince(st,queues,now){
+ if(!Array.isArray(st.smartWaitSince)||st.smartWaitSince.length!==queues.length)st.smartWaitSince=queues.map(()=>null);
+ for(let j=0;j<queues.length;j++){
+  const green=st.smartPhase==='green'&&st.smartSlot===j;
+  if(green||!queues[j].approaching)st.smartWaitSince[j]=null;
+  else if(!Number.isFinite(st.smartWaitSince[j])||st.smartWaitSince[j]>now)st.smartWaitSince[j]=now;
+ }
+}
+function aiOverdueApproach(st,queues,now,skip=-1){
+ let winner=-1,oldest=Infinity;
+ for(let j=0;j<queues.length;j++){
+  const since=st.smartWaitSince?.[j];
+  if(j===skip||!queues[j].approaching||!Number.isFinite(since)||now-since<AI_MAX_WAIT_MINUTES)continue;
+  if(since<oldest){winner=j;oldest=since;}
  }
  return winner;
 }
@@ -3372,12 +3390,13 @@ function smartSignalStep(){
   if(!slots.length)continue;
   normalizeAISignalTopology(node);
   if(!Array.isArray(st.smartLast)||st.smartLast.length!==slots.length)st.smartLast=slots.map(()=>now-12);
+  aiUpdateWaitSince(st,queues,now);
   const index=Math.max(0,Math.min(slots.length-1,st.smartSlot??-1));
   if(st.smartPhase==='green'){
    if(!st.smartBatch||!st.smartBatch.initial&&queues[index].approaching)startAIBatch(st,queues[index],now);
    const elapsed=Math.max(0,now-(st.smartSince??now));
    if(elapsed<AI_MIN_GREEN)continue;
-   if(!aiShouldChangeGreen(st,queues,index,now)){
+   if(aiOverdueApproach(st,queues,now,index)<0&&!aiShouldChangeGreen(st,queues,index,now)){
     st.smartUntil=now+AI_POLL_MINUTES;continue;
    }
    st.smartPhase='yellow';st.smartUntil=now+SIGNAL_YELLOW_MINUTES;continue;
@@ -3388,13 +3407,14 @@ function smartSignalStep(){
   }
   if(now<st.smartUntil)continue;
   const last=st.smartSlot??-1;
-  let winner=st.smartYieldSlot!=null?aiSignalQueueWinner(queues,last,st.smartLast,st.smartYieldSlot,true):-1;
+  let winner=aiOverdueApproach(st,queues,now);
+  if(winner<0&&st.smartYieldSlot!=null)winner=aiSignalQueueWinner(queues,last,st.smartLast,st.smartYieldSlot,true);
   delete st.smartYieldSlot;
   if(winner<0)winner=aiSignalQueueWinner(queues,last,st.smartLast);
   if(winner<0)winner=(last+1)%slots.length;
   st.smartPhase='green';st.smartSlot=winner;st.smartSince=now;
   startAIBatch(st,queues[winner],now);
-  st.smartUntil=now+AI_MIN_GREEN;st.smartLast[winner]=now;
+  st.smartUntil=now+AI_MIN_GREEN;st.smartLast[winner]=now;st.smartWaitSince[winner]=null;
  }
 }
 function openAISignalUpgrade(i){
@@ -6283,7 +6303,7 @@ function signalInspector(i){
   <label for="signalNS">ทิศแนวตั้ง <span><input class="signal-minutes" id="signalNS" type="number" min="5" max="240" value="${setting.northSouth}"> นาที</span></label></div>
   <p class="signal-note">เปิดเขียวทีละทิศ ทุกเลนออกพร้อมกัน · เหลือง ${SIGNAL_YELLOW_MINUTES} นาที · แดงเคลียร์ ${SIGNAL_CLEAR_MINUTES} นาที · รอบ ${signalCycle(i)} นาทีเกม</p>`+
   (smart?'':action('บันทึกเวลาไฟแยกนี้','signal-save',i))+'</div></details>'+
-  (smart?'<p class="signal-note">AI ให้ฝั่งรถติดมากไปก่อน · ถือเขียวต่อขณะคิวหนักกว่า · คงไฟเหลืองและช่วงเคลียร์แยก</p>':
+  (smart?'<p class="signal-note">AI ให้ฝั่งรถติดมากไปก่อน · ฝั่งที่รอครบ 60 นาทีเกมได้สิทธิ์รอบถัดไป · คงไฟเหลืองและช่วงเคลียร์แยก</p>':
    action('AI + อัปเกรดแยก · ฿1,000,000','signal-ai-buy',i))+
   (smart?action('ถอด AI · คืนโควต้า 1 จุด','signal-ai-detach',i):manual?`<div class="signal-manual">${action('สลับไป '+signalSlotName(next),'signal-switch',i)}${action('กลับสู่ระบบอัตโนมัติ','signal-auto',i)}</div>`:
    action('ควบคุมไฟเอง','signal-manual',i))+
@@ -10782,7 +10802,8 @@ function validateSave(s){
  !Number.isInteger(c.smartSlot)||c.smartSlot< -1||c.smartSlot>3||
  !Number.isFinite(c.smartUntil)||!Number.isFinite(c.smartSince)||
  !Array.isArray(c.smartLast)||c.smartLast.length>4||
- c.smartLast.some(x=>!Number.isFinite(x)))))throw Error('Invalid signal setting');}}
+ c.smartLast.some(x=>!Number.isFinite(x))||
+ (c.smartWaitSince!==undefined&&(!Array.isArray(c.smartWaitSince)||c.smartWaitSince.length>4||c.smartWaitSince.some(x=>x!==null&&!Number.isFinite(x)))))))throw Error('Invalid signal setting');}}
  for(const [,b]of s.buildings)if(!CATALOG[b.key]||!Number.isInteger(b.x)||!Number.isInteger(b.y)||!valid(b.x,b.y)||!valid(b.x+savedBuildingBounds(b).w-1,b.y+savedBuildingBounds(b).h-1)||!Number.isInteger(b.rotation)||b.rotation<0||b.rotation>3||!Array.isArray(b.parkingSlots)||(b.parkingSlots.length!==CATALOG[b.key].parkingCapacity&&!(b.key==='civic_starter'&&b.parkingSlots.length===60))||['residents','workers','visitors','parked','access'].some(k=>!Array.isArray(b[k])))throw Error('Invalid building');
  for(const [,c]of s.citizens)if(!Array.isArray(c.scheduled)||!Array.isArray(c.failKinds))throw Error('Invalid citizen');
  for(const [,v]of s.vehicles)if(!Array.isArray(v.pathSet)||!Array.isArray(v.path))throw Error('Invalid vehicle');
