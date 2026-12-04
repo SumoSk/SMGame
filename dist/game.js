@@ -11789,7 +11789,7 @@ function openGraphicsMenu(){
 }
 function openMainMenu(){
  const developerId=bugReportDeveloperId();
- modal('<div class="menu-heading"><span class="menu-logo">S</span><div><span class="eyebrow">SMCITY</span><h2>เมนูหลัก</h2></div></div><div class="smcity-menu-list" role="group" aria-label="เมนูหลัก"><button type="button" id="lessonMenu"><span class="menu-symbol">▷</span><b>สอนเล่น</b></button><button type="button" id="newCityMenu"><span class="menu-symbol">＋</span><span><b>เริ่มเมืองใหม่</b></span><span class="menu-chevron">›</span></button><button type="button" id="saveMenu"><span class="menu-symbol">▣</span><span><b>เซป/โหลด</b></span><span class="menu-chevron">›</span></button><button type="button" id="accountMenu"><span class="menu-symbol">♙</span><span><b>บัญชีผู้ใช้</b></span><span class="menu-chevron">›</span></button>'+(developerId?'<button type="button" id="reportMenu"><span class="menu-symbol">▤</span><span><b>รายงานรถบัค</b><small>บันทึกหลักฐาน: '+(bugCaptureEnabled?'เปิด':'ปิด')+'</small></span><span class="menu-chevron">›</span></button>':'')+'<button type="button" id="graphicsMenu"><span class="menu-symbol">◈</span><span><b>ตั้งค่ากราฟิก</b></span><span class="menu-chevron">›</span></button></div><button type="button" class="primary menu-resume" id="menuClose">กลับไปเล่น</button>');
+ modal('<div class="menu-heading"><span class="menu-logo">S</span><div><span class="eyebrow">SMCITY</span><h2>เมนูหลัก</h2></div></div><div class="smcity-menu-list" role="group" aria-label="เมนูหลัก"><button type="button" id="lessonMenu"><span class="menu-symbol">▷</span><b>สอนเล่น</b></button><button type="button" id="newCityMenu"><span class="menu-symbol">＋</span><span><b>เริ่มเมืองใหม่</b></span><span class="menu-chevron">›</span></button><button type="button" id="saveMenu"><span class="menu-symbol">▣</span><span><b>เซป/โหลด</b></span><span class="menu-chevron">›</span></button><button type="button" id="accountMenu"><span class="menu-symbol">♙</span><span><b>บัญชีผู้ใช้</b></span><span class="menu-chevron">›</span></button>'+(developerId?'<button type="button" id="reportMenu"><span class="menu-symbol">▤</span><span><b>รายงานรถบัค</b><small>บันทึกหลักฐาน: '+(bugCaptureEnabled?'เปิด':'ปิด')+'</small></span><span class="menu-chevron">›</span></button>':'')+'<button type="button" id="languageMenu"><span class="menu-symbol">🌐</span><span><b>ภาษา / Language</b><small>เปลี่ยนภาษาโดยไม่โหลดเซฟใหม่</small></span><span class="menu-chevron">›</span></button><button type="button" id="graphicsMenu"><span class="menu-symbol">◈</span><span><b>ตั้งค่ากราฟิก</b></span><span class="menu-chevron">›</span></button></div><button type="button" class="primary menu-resume" id="menuClose">กลับไปเล่น</button>');
  const creatorAnchor=$('reportMenu');
  if(creatorAnchor){
   creatorAnchor.dataset.developerId=developerId;
@@ -11806,6 +11806,7 @@ function openMainMenu(){
  $('newCityMenu').onclick=openNewCityDialog;
  $('lessonMenu').onclick=()=>confirmAction('เริ่มบทสอนในเมืองใหม่?','เมืองที่ยังไม่ได้บันทึกจะถูกแทนที่ กรุณาบันทึกก่อนหากต้องการเก็บเมืองนี้',()=>{startNewCity();$('lessonStart').click();});
  $('graphicsMenu').onclick=openGraphicsMenu;
+ $('languageMenu').onclick=()=>window.SMCityLanguage?.choose();
 }
 $('menu').onclick=openMainMenu;
 $('cityLevelButton').onclick=openCityCrateModal;
