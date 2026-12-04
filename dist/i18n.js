@@ -1,10 +1,10 @@
 // 7.4 preview: presentation-only localization. Never translate save data or game identifiers.
-import { EN } from './locales/en.js?v=7.4-preview2';
+import { EN } from './locales/en.js?v=7.4-preview3';
 const KEY='smcity-language-v1';
 let language='th',observer=null,dialog=null;
 const originals=new WeakMap(),attributeOriginals=new WeakMap();
 const ATTRS=['title','aria-label','placeholder','alt'];
-const roots=['tools','subcategories','buildVariantPopup','dialogContent','inspectContent','toast','citySummaryStats','cityCommandBar','cityQuickModes','cityLevelButton','cityAdvisor','citizensDashboard','touristsDashboard','lessonChoice','planningCoverageTitle','missionFailureSummary','cityAiQuotaButton','day','moneyDelta','status','news','hint','mayorRail','mayorScoreHud','missionDailyAuto'];
+const roots=['tools','subcategories','buildVariantPopup','dialogContent','inspectContent','toast','citySummaryStats','cityCommandBar','cityQuickModes','cityLevelButton','cityAdvisor','citizensDashboard','touristsDashboard','lessonChoice','planningCoverageTitle','missionFailureSummary','cityAiQuotaButton','day','moneyDelta','status','news','hint','mayorRail','mayorScoreHud','mayorPanel','missionDailyAuto'];
 const skip='script,style,textarea,[contenteditable],#developerChatOpen,#smcityLanguageDialog,[data-no-localize]';
 const days={'วันจันทร์':'Monday','วันอังคาร':'Tuesday','วันพุธ':'Wednesday','วันพฤหัสบดี':'Thursday','วันศุกร์':'Friday','วันเสาร์':'Saturday','วันอาทิตย์':'Sunday','จ.':'Mon','อ.':'Tue','พ.':'Wed','พฤ.':'Thu','ศ.':'Fri','ส.':'Sat','อา.':'Sun'};
 export function englishText(value){
@@ -24,6 +24,19 @@ export function englishText(value){
    else if((m=trimmed.match(/^วาง(.+)เริ่มต้นใกล้ปลายถนนกลางตามวง ให้ทางเข้าลานจอดติดถนน แล้วกดยืนยัน$/))&&EN[m[1]])out='Place the starter '+EN[m[1]].toLowerCase()+' near the marked end of the medium road, with parking access facing the road, then confirm.';
    else if((m=trimmed.match(/^ทุกวันเวลา 06:00 เกมจะดูภารกิจของแต่ละคน ใครทำสำเร็จต่ำกว่า 40% จะเตรียมย้ายออก เมื่อย้ายออกแล้ว ที่ว่างในบ้านของคนนั้นจะรับคนใหม่ได้อีกครั้งหลัง ([\d.]+) วันในเกม เมืองจะรับคนย้ายเข้าได้เมื่อคะแนนภารกิจรวมถึง ([\d.]+)%$/)))out='At 06:00 each day, the game reviews every citizen’s missions. Citizens below 40% success prepare to move out. Their homes can accept replacements after '+m[1]+' in-game days. Immigration opens at '+m[2]+'% overall mission success.';
    else if((m=trimmed.match(/^กดนักท่องเที่ยวเพื่อดูผู้มาเยือน เมืองจะเริ่มรับนักท่องเที่ยวได้เมื่อคะแนนภารกิจของชาวเมืองถึง ([\d.]+)% ทริปของนักท่องเที่ยวไม่นำมาคิดคะแนนนี้ เตรียมโรงแรมไว้สำหรับผู้ที่ต้องการค้างคืน$/)))out='Open Tourists to see visitors. Tourism starts when citizens reach '+m[1]+'% mission success. Tourist trips do not count toward this score. Build hotels for overnight visitors.';
+   else if((m=trimmed.match(/^รอบวันที่ ([\d,]+) · 06:00–06:00$/)))out='Day '+m[1]+' · 06:00–06:00';
+   else if((m=trimmed.match(/^ข้อมูลสด (\d\d:\d\d) น\.$/)))out='Live data · '+m[1];
+   else if((m=trimmed.match(/^มีประชาชน ([\d,]+) คนที่ต้องติดตาม$/)))out=m[1]+' citizens need attention';
+   else if((m=trimmed.match(/^([\d,]+) คนตามตัวกรอง · (.+)$/))&&EN[m[2]])out=m[1]+' citizens matching filter · '+EN[m[2]];
+   else if((m=trimmed.match(/^รายชื่อนักท่องเที่ยว · ([\d,]+) คน$/)))out='Tourist list · '+m[1]+' people';
+   else if((m=trimmed.match(/^ดูชีวิตประชาชน (\d+)$/)))out='View citizen '+m[1];
+   else if((m=trimmed.match(/^([\d,]+) กิจกรรม$/)))out=m[1]+' activities';
+   else if((m=trimmed.match(/^วันที่ ([\d,]+)$/)))out='Day '+m[1];
+   else if((m=trimmed.match(/^วันที่ ([\d,]+) · (.+)$/))&&EN[m[2]])out='Day '+m[1]+' · '+EN[m[2]];
+   else if((m=trimmed.match(/^สำเร็จ ([\d,]+) \/ ไม่สำเร็จ ([\d,]+)$/)))out='Success '+m[1]+' / Failed '+m[2];
+   else if((m=trimmed.match(/^เงินสนับสนุนค้างคืน ([\d,]+) บาท$/)))out='Outstanding overnight grant ฿'+m[1];
+   else if((m=trimmed.match(/^ถึง (\d\d:\d\d)$/)))out='Until '+m[1];
+   else if((m=trimmed.match(/^ก่อน (\d\d:\d\d)$/)))out='Before '+m[1];
    else if((m=trimmed.match(/^สลับไป (.+)$/))&&EN[m[1]])out='Switch to '+EN[m[1]].toLowerCase();
    else if((m=trimmed.match(/^บันทึก “(.+)” แล้วค่ะ$/)))out='Saved “'+m[1]+'”.';
    else if((m=trimmed.match(/^เขียนทับ “(.+)”$/)))out='Overwrite “'+m[1]+'”';
@@ -75,10 +88,20 @@ function observe(){
   for(const r of records){
    if(r.type==='characterData')textNode(r.target);
    else if(r.type==='attributes')attributes(r.target);
-   else for(const n of r.addedNodes)localize(n);
+   else for(const n of r.addedNodes){
+    if(r.target===document.body){
+     if(n.nodeType!==1||!roots.includes(n.id))continue;
+     observer.observe(n,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATTRS});
+    }
+    localize(n);
+   }
   }
  });
- for(const id of roots){const el=document.getElementById(id);if(el)observer.observe(el,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATTRS});}
+ const config={subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATTRS};
+ for(const id of roots){const el=document.getElementById(id);if(el)observer.observe(el,config);}
+ // Mayor panels and daily reports are created after initialization. Observe
+ // only new direct body children that are explicitly registered UI roots.
+ observer.observe(document.body,{childList:true});
 }
 function welcome(){
  const img=document.getElementById('smcityWelcomeImage'),card=document.getElementById('smcityWelcomeCard');if(!img||!card)return;
