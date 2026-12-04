@@ -8,6 +8,7 @@ function fixture(gap, lastDirection = 1) {
   for (const key of ['roads','vehicles','buildings','occ','reservations','signals','junctionCache','junctionLayoutCache','signalSlotCache']) s[key]?.clear();
   s.version++;
   s.time = 400;
+  s.speed = 1; // Boot pauses for tutorial; this physics fixture must run.
   const path = [];
   function add(x, y, previous) {
     const node = g.id(x,y);
