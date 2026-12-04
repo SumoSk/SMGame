@@ -126,3 +126,21 @@ for(const id of ['life-cat-star','life-drawing-exhibit']){
  const d=MAYOR_EVENTS.find(x=>x.id===id);assert(d.choices.filter(o=>!o.noRisk).every(o=>Object.values(o.success.scores).every(v=>v>=0)&&o.success.money>0));
 }
 console.log('Five options for all 42 new scenes; costly and all-positive variants passed.');
+
+const voluntary=createMayorCore(MAYOR_EVENTS,()=>0.25);
+const vstate=voluntary.fresh(1800);vstate.openingHandled=true;
+const vcity={...city,money:1000000};
+voluntary.advance(vstate,vcity,1800);
+const beforeScores={...vstate.scores},beforeMoney=vcity.money;
+const vSave={...vstate,suspendedUntil:999999};
+assert.equal(voluntary.restore(vSave,1800).suspendedUntil,null);
+assert.equal(voluntary.active(vSave,1800),false);
+voluntary.advance(vstate,vcity,2400);
+assert.deepEqual(vstate.scores,beforeScores);assert.equal(vcity.money,beforeMoney);
+assert(vstate.issues.filter(i=>i.status!=='pending').every(i=>i.status==='skipped'));
+voluntary.advance(vstate,vcity,3240);assert.equal(vstate.suspendedUntil,null);
+assert.deepEqual(vstate.scores,beforeScores);assert.equal(vcity.money,beforeMoney);
+const demo={id:'optional-test',category:'admin',minLevel:1,choices:[{title:'เลือก',success:{scores:{admin:-50},report:'ผลตามที่เลือก'}}]};
+const de=createMayorCore([demo],()=>0),ds=de.fresh(1800);ds.openingHandled=true;
+de.advance(ds,vcity,1800);assert(de.choose(ds,ds.issues[0].id,0,vcity,1801).ok);assert.equal(ds.scores.admin,10);assert.equal(de.active(ds,1801),false);assert.equal(ds.suspendedUntil,null);
+console.log('Voluntary mayor work: skipping and old suspension migration passed; selected outcomes retained.');

@@ -407,3 +407,35 @@ html:root #mayorScoreHud .mayor-hud-icon,html:root #mayorScoreHud .mayor-hud-hea
  #mayorPanel .mayor-story p.mayor-question-text {padding:6px 8px 0}
  #mayorPanel .mayor-story p.mayor-question-extra {padding:2px 8px}
 }
+
+/* Opt-in daily work: one overview, daily list first, optional categories second. */
+#mayorPanel[data-mode="issues"][data-detail="false"] .mayor-body{padding:9px!important}
+#mayorPanel .mayor-work-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;background:#223848;border:1px solid #4b6676;border-radius:9px;color:#ecf5fa}
+#mayorPanel .mayor-work-summary strong{display:block;font-size:19px;line-height:1.2;color:#f5deb0}
+#mayorPanel .mayor-work-summary small{font-size:11px;color:#bed0dc}
+#mayorPanel .mayor-work-summary p{font-size:12px;line-height:1.35;color:#c7d8e1;margin:3px 0 0}
+#mayorPanel .mayor-work-count{text-align:center;min-width:43px;border-left:1px solid #526575;padding-left:8px}
+#mayorPanel .mayor-work-count b{display:block;font-size:25px;color:#ffdda0;line-height:1.1}
+#mayorPanel .mayor-work-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:7px 1px;color:#bed0dc;font-size:11px}
+#mayorPanel .mayor-work-kpis span{display:flex;justify-content:space-between;gap:2px}
+#mayorPanel .mayor-work-kpis b{color:#f4f8fb}
+#mayorPanel h3.mayor-work-heading{display:flex;justify-content:space-between;align-items:baseline;gap:4px;margin:9px 0 5px;font-size:14px;color:#f5deb0}
+#mayorPanel .mayor-work-heading small{font-size:10px;color:#adc2d1;font-weight:500;text-align:right}
+#mayorPanel .mayor-work-list{display:grid;gap:4px}
+#mayorPanel button.mayor-work-item{display:flex;align-items:center;gap:7px;min-height:44px;padding:6px 7px;margin:0;background:#233344;border:1px solid #415365;border-radius:6px;color:#eef5f8}
+#mayorPanel .mayor-work-item-icon{flex:0 0 24px!important;width:24px;height:24px;display:grid;place-items:center;color:#b6cfc9;background:#304a53;border-radius:5px;font-size:15px}
+#mayorPanel .mayor-work-item-text{flex:1!important;min-width:0;display:grid;gap:2px}
+#mayorPanel .mayor-work-item-text small{color:#b1c4d3;font-size:10px;line-height:1.25}
+#mayorPanel .mayor-work-item-text b{font-size:13px;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
+#mayorPanel .mayor-work-state{flex:0 0 auto!important;color:#c5d4df;font-size:10px;white-space:nowrap}
+#mayorPanel .mayor-work-item[data-state="pending"] .mayor-work-state{color:#f8d28a}
+#mayorPanel .mayor-work-item[data-state="success"] .mayor-work-state{color:#8cddba}
+#mayorPanel .mayor-work-item[data-state="skipped"]{opacity:.8}
+#mayorPanel .mayor-work-note,#mayorPanel .mayor-work-empty{font-size:11px;color:#b4c6d3;line-height:1.45;margin:3px 0 6px}
+#mayorPanel .mayor-extra-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#mayorPanel button.mayor-extra-button{display:flex;align-items:center;justify-content:space-between;gap:3px;text-align:left;min-height:37px;background:#1c2c3a;border:1px solid #465b6c;border-radius:6px;padding:5px 6px;color:#dfeaf1}
+#mayorPanel .mayor-extra-button .mayor-category-label{font-size:11px;line-height:1.3}
+#mayorPanel .mayor-extra-button small{font-size:10px;color:#a8c1d0;white-space:nowrap}
+#mayorPanel button.mayor-extra-button:disabled{opacity:.55}
+#mayorPanel .mayor-extra-list{margin-top:6px}
+@media(max-width:600px){#mayorPanel[data-mode="issues"][data-detail="false"] .mayor-body{padding:7px!important}#mayorPanel .mayor-work-item-text b{font-size:12px}#mayorPanel .mayor-work-state{font-size:9px}#mayorPanel .mayor-work-summary p{font-size:11px}}

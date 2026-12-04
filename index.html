@@ -1306,7 +1306,37 @@ html body>.bottom>.control-deck:not(.tools-collapsed){height:116px!important;min
 
 
 
-<style>#cityLesson{position:fixed;z-index:12000;top:calc(env(safe-area-inset-top,0px) + clamp(48px,7dvh,64px));left:50%;transform:translateX(-50%);width:min(360px,82vw);background:#173d37;color:white;padding:9px 32px 9px 12px;border-radius:12px;font:13px/1.45 system-ui;box-shadow:0 3px 14px #0004}#cityLesson button{cursor:pointer;color:#153d35;background:#f3edcf;border:0;border-radius:6px;padding:3px 8px}.lesson-exit{position:absolute;right:5px;top:5px}.lesson-focus{outline:3px solid #ffad23!important;outline-offset:-3px}#lessonPoint{position:fixed;border:4px solid #ffb321;border-radius:100%;width:32px;height:32px;transform:translate(-50%,-50%);pointer-events:none;z-index:900;box-shadow:0 0 0 2px #fff}#cityLesson [hidden],#lessonPoint[hidden]{display:none}</style><style>#lessonChoice{position:fixed;inset:0;margin:auto;width:min(350px,86vw);height:fit-content;padding:22px;border:0;border-radius:15px;background:#fff;color:#183c34;box-shadow:0 12px 50px #0004}#lessonChoice:not([open]){display:none}#lessonChoice::backdrop{background:#10282088}#lessonChoice h2{font-size:19px;margin:0}#lessonChoice p{margin:8px 0 16px}#lessonChoice button{padding:8px 12px;border:0;border-radius:8px;cursor:pointer}#lessonStart{background:#185e48;color:white}</style><link rel="stylesheet" href="dist/city-theme.css?v=mayor-personality-score-20261126"></head>
+<style>#cityLesson{position:fixed;z-index:12000;top:calc(env(safe-area-inset-top,0px) + clamp(48px,7dvh,64px));left:50%;transform:translateX(-50%);width:min(360px,82vw);background:#173d37;color:white;padding:9px 32px 9px 12px;border-radius:12px;font:13px/1.45 system-ui;box-shadow:0 3px 14px #0004}#cityLesson button{cursor:pointer;color:#153d35;background:#f3edcf;border:0;border-radius:6px;padding:3px 8px}.lesson-exit{position:absolute;right:5px;top:5px}.lesson-focus{outline:3px solid #ffad23!important;outline-offset:-3px}#lessonPoint{position:fixed;border:4px solid #ffb321;border-radius:100%;width:32px;height:32px;transform:translate(-50%,-50%);pointer-events:none;z-index:900;box-shadow:0 0 0 2px #fff}#cityLesson [hidden],#lessonPoint[hidden]{display:none}</style><style>#lessonChoice{position:fixed;inset:0;margin:auto;width:min(350px,86vw);height:fit-content;padding:22px;border:0;border-radius:15px;background:#fff;color:#183c34;box-shadow:0 12px 50px #0004}#lessonChoice:not([open]){display:none}#lessonChoice::backdrop{background:#10282088}#lessonChoice h2{font-size:19px;margin:0}#lessonChoice p{margin:8px 0 16px}#lessonChoice button{padding:8px 12px;border:0;border-radius:8px;cursor:pointer}#lessonStart{background:#185e48;color:white}</style><link rel="stylesheet" href="dist/city-theme.css?v=mayor-personality-score-20261126">
+<style id="smcity-optional-lesson-20261204">
+#lessonChoice{width:min(410px,calc(100vw - 30px));max-height:90dvh;overflow:auto;padding:22px 20px;border:1px solid #607b85;border-radius:16px;background:#172936;color:#edf6f8;text-align:center;box-shadow:0 18px 60px #0009}
+#lessonChoice::backdrop{background:#08172299}
+#lessonChoice .lesson-welcome-icon{margin:0 auto 10px;width:46px;height:46px;border-radius:12px;background:#244e50;color:#9eebce;display:grid;place-items:center;font-size:29px}
+#lessonChoice h2{font-size:23px;line-height:1.35;color:#f5f9fb}
+#lessonChoice p{font-size:14px;line-height:1.55;color:#c6d7df;margin:8px 0 16px}
+#lessonChoice .lesson-choice-actions{display:grid;gap:7px}
+#lessonChoice button{width:100%;min-height:43px;font:600 14px/1.3 inherit;padding:9px 12px;border-radius:8px}
+#lessonChoice #lessonStart{background:#80dbc0;color:#143b36;font-size:16px;font-weight:700;display:grid;gap:3px}
+#lessonChoice #lessonStart small{font-size:12px;font-weight:500}
+#lessonChoice #lessonSkip{background:#223745;color:#dce8ed;border:1px solid #465e6b}
+#cityLesson{width:min(330px,calc(100vw - 118px));top:calc(env(safe-area-inset-top,0px) + clamp(52px,8dvh,76px));padding:7px 9px;background:#152a36f5;border:1px solid #5c8e89;border-radius:9px;color:#f1f8f9;box-shadow:0 4px 16px #0005;font:13px/1.45 system-ui}
+#cityLesson .lesson-head{display:flex;align-items:center;gap:6px}
+#cityLesson .lesson-step{color:#9de9cb;font-size:11px;font-weight:700;flex:none}
+#cityLesson .lesson-title{flex:1;min-width:0;font-size:14px;color:#f1f8f9}
+#cityLesson button{font:600 12px/1.3 system-ui;min-height:30px;padding:4px 8px;border-radius:5px;background:#2c4652;color:#f1f8f9}
+#cityLesson .lesson-exit{position:static;flex:none}
+#cityLesson .lesson-minimize{min-width:30px;font-size:17px;padding:0}
+#cityLesson .lesson-progress{height:3px;background:#334b57;border-radius:3px;margin:5px 0;overflow:hidden}
+#cityLesson .lesson-progress i{display:block;background:#80dbc0;height:100%}
+#cityLesson .lesson-content{display:grid;gap:5px}
+#cityLesson [role=status]{color:#e2eff4;font-size:13px;line-height:1.45;max-height:min(23dvh,132px);overflow:auto;overscroll-behavior:contain}
+#cityLesson .lesson-next{justify-self:end;background:#80dbc0;color:#143b36;min-width:68px}
+#cityLesson.lesson-collapsed .lesson-content,#cityLesson.lesson-collapsed .lesson-progress{display:none}
+#lessonPoint{border-width:3px;box-shadow:0 0 0 2px #fff9}
+@media(min-width:850px) and (min-height:600px){#cityLesson{left:calc(76px + env(safe-area-inset-left,0px));transform:none;top:calc(env(safe-area-inset-top,0px) + 78px)}}
+@media(max-height:480px){#lessonChoice{padding:10px 16px}#lessonChoice .lesson-welcome-icon{display:none}#lessonChoice h2{font-size:19px}#lessonChoice p{margin:5px 0 9px}#cityLesson{width:min(280px,calc(100vw - 118px));top:calc(env(safe-area-inset-top,0px) + 48px)}#cityLesson [role=status]{max-height:22dvh}}
+@media(max-width:420px){#cityLesson{width:min(330px,calc(100vw - 86px));padding:6px 7px}}
+</style>
+</head>
 <body>
 <canvas id="world" aria-label="แผนที่เมือง ลากเพื่อเลื่อน เลือกเครื่องมือเพื่อสร้างถนนและอาคาร"></canvas>
 <aside id="cameraPitchRail" aria-label="ควบคุมมุมก้มเงยกล้อง" hidden>
@@ -1411,7 +1441,7 @@ html body>.bottom>.control-deck:not(.tools-collapsed){height:116px!important;min
  </section>
 </dialog>
 
-<dialog id="lessonChoice" aria-labelledby="lessonTitle"><h2 id="lessonTitle">เริ่มสอนเล่นไหม?</h2><p>เริ่มจากต่อถนนกลาง แล้วพาชาวเมืองไปทำงานค่ะ</p><div><button type="button" id="lessonStart">เริ่มสอนเล่น</button> <button type="button" id="lessonSkip">ข้ามและเล่นเอง</button></div></dialog>
+<dialog id="lessonChoice" aria-labelledby="lessonTitle"><div class="lesson-welcome-icon" aria-hidden="true">⌂</div><h2 id="lessonTitle">ยินดีต้อนรับสู่เมืองใหม่</h2><p>อยากเรียนรู้วิธีสร้างเมืองก่อนเริ่มไหม? มีคำแนะนำทีละขั้นตอนระหว่างเล่น และออกจากบทสอนได้ตลอดเวลา</p><div class="lesson-choice-actions"><button type="button" id="lessonStart"><b>เริ่มสอนเล่น</b><small>เรียนรู้พร้อมสร้างเมืองจริง</small></button><button type="button" id="lessonSkip">เล่นเอง · ข้ามบทสอน</button></div></dialog>
 <section id="smcityWelcome" aria-label="ยินดีต้อนรับสู่ SMCITY">
  <div class="smcity-welcome-card" id="smcityWelcomeCard">
   <img class="smcity-welcome-image" id="smcityWelcomeImage" src="assets/smcity-welcome.webp?v=traffic-city" width="1536" height="1024" alt="SMCITY เกมแก้ปัญหารถติดและขยายเมืองในแบบคุณ วางถนน สร้างเมือง ดูแลทุกการเดินทาง อัปเกรดแยก AI อัปเกรดบ้าน อัปเกรดรถ กดเพื่อเริ่มเล่น" role="button" tabindex="0" aria-label="เริ่มสร้างเมืองของคุณ">
@@ -1544,7 +1574,7 @@ html body>.bottom>.control-deck:not(.tools-collapsed){height:116px!important;min
  <button id="landscapeQuickMove" type="button" data-landscape-action="move" aria-label="ย้ายของตกแต่งชิ้นนี้" title="ย้ายชิ้นที่เลือก">✥</button>
  <button id="landscapeQuickDelete" type="button" data-landscape-action="delete" class="decor-delete" aria-label="ลบของตกแต่งชิ้นนี้" title="ลบชิ้นที่เลือก">⌫</button>
 </div>
-<style>.mini-need .demand-kind-icon{font-style:normal;font-size:1em;display:inline;line-height:1;vertical-align:baseline}</style><link rel="stylesheet" href="dist/mayor.css?v=mayor-dialogue-2"><script type="module" src="dist/bootstrap.js?v=event-activity-20261128"></script></body></html>
+<style>.mini-need .demand-kind-icon{font-style:normal;font-size:1em;display:inline;line-height:1;vertical-align:baseline}</style><link rel="stylesheet" href="dist/mayor.css?v=optional-mayor-20261204"><script type="module" src="dist/bootstrap.js?v=optional-mayor-20261204"></script></body></html>
 
 
 

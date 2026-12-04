@@ -2069,8 +2069,8 @@ function mayorScoreHud(s){
 }
 function mayorResultMarkup(i,log,s,progress=''){
  const status=i.status,d=log?.details||{},event=mayorModule.MAYOR_EVENTS.find(x=>x.id===i.eventId),choice=event?.choices?.[i.selected];
- const label=({success:'ดำเนินการสำเร็จ',failed:'ดำเนินการไม่สำเร็จ',expired:'หมดเวลาตัดสินใจ',working:'รับภารกิจแล้ว'})[status]||'ผลการตัดสินใจ';
- const tone=status==='success'?'good':status==='working'?'working':'bad';
+ const label=({success:'ดำเนินการสำเร็จ',failed:'ดำเนินการไม่สำเร็จ',expired:'หมดเวลาตัดสินใจ',skipped:'ไม่ได้รับงาน',working:'รับภารกิจแล้ว'})[status]||'ผลการตัดสินใจ';
+ const tone=status==='success'?'good':status==='working'||status==='skipped'?'working':'bad';
  let out='<section class="mayor-result" data-tone="'+tone+'"><div class="mayor-result-hero"><div class="mayor-result-symbol">'+mayorIcon(status==='success'?'check':status==='working'?'clock':'close')+'</div><div><small>ผลการตัดสินใจ</small><h3>'+label+'</h3></div></div>';
  if(choice)out+='<div class="mayor-result-choice"><small>คุณเลือก</small><b>'+mayorEsc(choice.title)+'</b></div>';
  out+='<p class="mayor-result-report">'+mayorEsc(log?.report||(status==='working'?'รับภารกิจแล้ว':mayorReport||label))+'</p>';
@@ -2123,7 +2123,7 @@ function mayorCity(){
 }
 function mayorEffect(kind){const s=state?.mayor;return !!s?.effects.some(e=>e.kind===kind&&e.expires>state.time);}
 function mayorLocked(){const s=state?.mayor;return !!(s&&mayorEngine.active(s,state.time));}
-function mayorGuard(){if(!mayorLocked())return false;toast('นายกถูกพักอำนาจจนถึงเช้าวันที่ '+(mayorEngine.dayAt(state.mayor.suspendedUntil)+1));return true;}
+function mayorGuard(){return false;}
 function mayorAdvance(){if(mayorEntryBlocked())return;const s=mayorState();if(!s)return;mayorEngine.advance(s,mayorCity(),state.time);mayorRenderKey='';}
 function mayorTaskPulse(force=false){if(mayorEntryBlocked())return;const s=state?.mayor;if(!s||!s.issues.some(i=>i.status==='working'))return;if(!force&&state.time<mayorNextTaskCheck)return;mayorNextTaskCheck=state.time+1;const before=s.history.length;mayorEngine.checkTasks(s,mayorCity(),state.time);if(before!==s.history.length){mayorReport=s.history.at(-1).report;toast(mayorReport);mayorRenderKey='';}}
 function mayorReward(base,kind,tourist=false){if(!state?.mayor)return base;if(tourist){const e=state.mayor.effects.filter(x=>x.kind==='touristMultiplier'&&x.expires>state.time);return Math.floor(base*Math.max(1,...e.map(x=>x.value)));}return mayorEngine.tripReward(state.mayor,base,kind,false,state.time);}
@@ -2190,6 +2190,27 @@ function mayorAfternoonMarkup(s,t,items){
  const duration=Math.floor(minutes/60)+' ชม. '+minutes%60+' นาที';
  return '<section class="mayor-afternoon" role="region" aria-label="แจ้งเตือนงานบริหารค้าง"><div class="mayor-afternoon-head"><span aria-hidden="true">!</span><div><small>แจ้งเตือนก่อนหมดเวลาทำงาน</small><h3>ท่านนายก! ยังมีงานบริหารค้าง '+items.length+' เรื่อง</h3></div></div><p>กรุณาตัดสินใจภายใน 16:00 น. เหลือเวลา <b>'+duration+'</b> ในเกม</p><p>หากปล่อยให้หมดเวลา จะเสียคะแนนหมวดที่เกี่ยวข้อง <b>10 คะแนนต่อเรื่อง</b></p><button type="button" data-mayor-action="afternoon-now">แก้ปัญหาเดี๋ยวนี้ '+mayorIcon('next')+'</button></section>';
 }
+
+function mayorOptionalWorkMarkup(s,t){
+ const daily=s.issues.filter(i=>i.source!=='explore'),extra=s.issues.filter(i=>i.source==='explore');
+ const rank={pending:0,working:1,success:2,failed:3,expired:4,skipped:5};
+ const sorted=rows=>rows.slice().sort((a,b)=>(rank[a.status]??9)-(rank[b.status]??9)||a.id-b.id);
+ const closed=t>=mayorEngine.deadline(s.day);
+ const statusText={pending:'เปิดดู',working:'กำลังทำ',success:'สำเร็จ',failed:'ไม่สำเร็จ',expired:'หมดเวลา',skipped:'ไม่ได้รับ'};
+ const card=i=>'<button type="button" class="mayor-choice mayor-list-item mayor-work-item" data-state="'+i.status+'" data-mayor-open="'+i.id+'"><span class="mayor-work-item-icon">'+mayorIcon(i.source==='night'?'clock':i.category)+'</span><span class="mayor-work-item-text"><small>'+mayorEsc((i.source==='night'?'สายด่วน · ':i.source==='moral'?'วัดใจ · ':'')+(mayorModule.MAYOR_CATEGORIES[i.category]||i.category))+'</small><b>'+mayorEsc(mayorIssueTitle(i))+'</b></span><span class="mayor-work-state">'+(statusText[i.status]||'ดู')+' '+mayorIcon('next')+'</span></button>';
+ const available=daily.filter(i=>i.status==='pending').length,done=daily.filter(i=>i.status==='success').length,working=s.issues.filter(i=>i.status==='working').length;
+ let html='<div class="mayor-work-summary"><div><small>วันที่ '+(s.day+1)+'</small><strong>งานวันนี้</strong><p>เลือกทำได้ตามใจ · ไม่รับงานไม่เสียคะแนน</p></div><div class="mayor-work-count"><b>'+available+'</b><small>รอเลือก</small></div></div><div class="mayor-work-kpis"><span>สำเร็จ <b>'+done+'</b></span><span>กำลังทำ <b>'+working+'</b></span><span>ทั้งหมด <b>'+daily.length+'</b></span></div>';
+ html+='<h3 class="mayor-work-heading">01 · งานประจำวัน <small>'+(closed?'ปิดรับงานวันนี้':'เลือกเรื่องที่สนใจ')+'</small></h3><div class="mayor-work-list">'+(daily.length?sorted(daily).map(card).join(''):'<p class="mayor-work-empty">ยังไม่มีงานประจำวัน</p>')+'</div>';
+ html+='<h3 class="mayor-work-heading">02 · แก้ไขเพิ่มเติม <small>สมัครใจ</small></h3><p class="mayor-work-note">อยากพัฒนาเมืองต่อ เลือกหมวดที่สนใจ (สูงสุด 3 เรื่องต่อหมวด)</p><div class="mayor-extra-grid">';
+ for(const [id,n] of Object.entries(mayorModule.MAYOR_CATEGORIES)){
+  const remaining=mayorEngine.exploreRemaining(s,id),busy=extra.some(i=>i.category===id&&['pending','working'].includes(i.status));
+  html+='<button type="button" class="mayor-extra-button" data-mayor-explore="'+id+'" '+(!remaining||closed||busy?'disabled':'')+'>'+mayorCategoryLabel(id)+'<small>'+(3-remaining)+'/3</small></button>';
+ }
+ html+='</div>';
+ if(extra.length)html+='<div class="mayor-work-list mayor-extra-list">'+sorted(extra).map(card).join('')+'</div>';
+ return html;
+}
+
 function mayorUI(force=false){
  if(!mayorEngine||!state||typeof document.createElement!=='function'||!document.body?.appendChild||!$('cityLeftRail'))return;
  if(mayorEntryBlocked()){mayorClose();if($('mayorRail'))$('mayorRail').hidden=true;if($('mayorScoreHud'))$('mayorScoreHud').hidden=true;return;}
@@ -2205,39 +2226,31 @@ function mayorUI(force=false){
  const urgent=pending.find(i=>i.source==='night'&&!i.alerted);
  const badge=rail.querySelector('[data-mayor-tab="issues"]');if(badge)badge.dataset.pending=pending.length||'';
  if(mayorAutoCity!==state){mayorAutoCity=state;mayorAutoDay=null;mayorSuspensionSeen=null;mayorSuspensionDetails=false;mayorClose();}
- const locked=mayorLocked(),afternoon=mayorAfternoonPending(s,state.time,locked),autoReady=!mayorAutoBlocked();
- if(badge){badge.dataset.suspended=String(locked);if(locked)badge.dataset.pending='!';}
- if(!locked){mayorSuspensionSeen=null;mayorSuspensionDetails=false;}
- else if(mayorSuspensionSeen!==s.suspendedUntil&&autoReady){
-  mayorSuspensionSeen=s.suspendedUntil;mayorSuspensionDetails=false;
-  if(!mayorPanelMode){mayorPanelMode='issues';mayorViewedIssue=null;mayorReport='';}
-  force=true;
- }
- if(!locked&&urgent&&autoReady){urgent.alerted=true;mayorAutoDay=s.day;mayorPanelMode='issues';mayorViewedIssue=urgent.id;mayorReport='';force=true;}
- else if(afternoon.length&&s.afternoonReminderDay!==s.day&&autoReady){
-  s.afternoonReminderDay=s.day;mayorAutoDay=s.day;mayorPanelMode='issues';mayorViewedIssue=null;mayorReport='';force=true;
- }
- else if(!locked&&pending.length&&mayorAutoDay!==s.day&&autoReady){mayorAutoDay=s.day;mayorPanelMode='issues';mayorViewedIssue=pending[0].id;force=true;}
+ // Daily work stays in the rail; do not interrupt city gameplay or open any question automatically.
+ const locked=false,afternoon=[];
+ if(badge)badge.dataset.suspended='false';
+ if(urgent)urgent.alerted=true;
  for(const btn of rail.querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.mayorTab===mayorPanelMode));
  if(!mayorPanelMode){panel.hidden=true;return;}
  const k=mayorPanelMode,signature=[k,mayorViewedIssue,mayorReport,s.day,s.history.length,s.issues.map(i=>i.status).join(','),s.effects.length,s.suspendedUntil,JSON.stringify(s.exploreQuota||{}),Math.floor(state.time/(locked||afternoon.length?1:10)),Math.floor(state.money),ensureCityLevel().level,mayorSuspensionDetails,Object.values(s.scores).join(','),afternoon.length,s.afternoonReminderDay].join('|');
  if(!force&&signature===mayorRenderKey)return;mayorRenderKey=signature;
  const scroll=panel.scrollTop;panel.hidden=false;panel.dataset.mode=k;panel.dataset.suspended=String(locked);panel.dataset.afternoon=String(afternoon.length>0);panel.dataset.detail=String(k==='issues'&&mayorViewedIssue!==null);panel.dataset.result=String(k==='issues'&&s.issues.some(i=>i.id===mayorViewedIssue&&i.status!=='pending'));panel.dataset.urgent=String(k==='issues'&&s.issues.some(i=>i.id===mayorViewedIssue&&i.source==='night'&&i.status==='pending'));let body='';
- const grade=(v)=>'<b class="mayor-grade" data-grade="'+mayorGrade(v)+'">'+(v<=25?'F · วิกฤต':mayorGrade(v))+'</b>';
+ const grade=(v)=>'<b class="mayor-grade" data-grade="'+mayorGrade(v)+'">'+mayorGrade(v)+'</b>';
  if(locked)body+=mayorSuspensionMarkup(s,state.time);
  else if(afternoon.length&&k==='issues'&&mayorViewedIssue===null)body+=mayorAfternoonMarkup(s,state.time,afternoon);
  if(k==='level'){const l=cityLevelStatus();body+='<div class="mayor-hero"><div><small>เลเวลเมือง</small><strong>LV '+l.level+' <i>→ '+(l.level+1)+'</i></strong></div><div class="mayor-hero-icon">'+mayorIcon('level')+'</div></div><div class="mayor-section"><div class="mayor-stat"><span>ประชาชนเพิ่มอีก</span><b>'+mayorFmt(l.remaining)+' คน</b></div><div class="mayor-meter"><i style="width:'+l.progress+'%"></i></div><div class="mayor-stat"><span>ภารกิจสำเร็จ</span><b>'+(l.missionRate===null?'—':Math.round(l.missionRate)+'%')+' / 80%</b></div><div class="mayor-meter"><i style="width:'+Math.min(100,Math.max(0,(l.missionRate||0)/80*100))+'%"></i></div></div><button class="mayor-primary" data-mayor-action="level">ดูรางวัลเลเวล</button>';}
  if(k==='status'){body+=Object.entries(mayorModule.MAYOR_CATEGORIES).map(([id,n])=>'<div class="mayor-status-row"><div class="mayor-stat"><span class="mayor-category-label">'+mayorCategoryLabel(id)+'</span><small>'+s.scores[id]+'/100</small>'+grade(s.scores[id])+'</div><div class="mayor-meter" data-grade="'+mayorGrade(s.scores[id])+'"><i style="width:'+s.scores[id]+'%"></i></div></div>').join('');}
  if(k==='effects'){body+=s.effects.length?s.effects.map(e=>'<div class="mayor-effect-row"><div class="mayor-outcomes">'+mayorChips({effects:[e]})+'</div><small>'+mayorIcon('clock')+' ถึง 06:00</small></div>').join(''):'<div class="mayor-empty">'+mayorIcon('effects')+'<span>ไม่มีสถานะพิเศษ</span></div>';if(s.unpaid)body+='<p>เงินสนับสนุนค้างคืน '+mayorFmt(s.unpaid)+' บาท</p>';}
- if(k==='history'){const recent=s.history.slice(-30);const sums={};for(const h of recent){const day=mayorEngine.dayAt(h.at)+1;const item=sums[day]||={ok:0,fail:0};if(h.status==='success')item.ok++;if(['failed','expired'].includes(h.status))item.fail++;}const days=Object.entries(sums).slice(-7);if(days.length)body+='<small>ผลการบริหาร 7 วันล่าสุด</small>'+days.map(([d,r])=>'<div class="mayor-stat"><small>วันที่ '+d+'</small><span>สำเร็จ '+r.ok+' / ไม่สำเร็จ '+r.fail+'</span></div><div class="mayor-meter"><i style="width:'+(100*r.ok/Math.max(1,r.ok+r.fail))+'%"></i></div>').join('');body+=s.history.slice(-40).reverse().map(h=>'<p><small>วันที่ '+(mayorEngine.dayAt(h.at)+1)+' · '+mayorEsc(mayorModule.MAYOR_CATEGORIES[h.category])+'</small><br>'+mayorEsc(h.report)+'</p>').join('')||'<p>ยังไม่มีประวัติ</p>';}
+ if(k==='history'){const recent=s.history.slice(-30);const sums={};for(const h of recent){const day=mayorEngine.dayAt(h.at)+1;const item=sums[day]||={ok:0,fail:0};if(h.status==='success')item.ok++;if(h.status==='failed'||(h.status==='expired'&&h.details))item.fail++;}const days=Object.entries(sums).slice(-7);if(days.length)body+='<small>ผลการบริหาร 7 วันล่าสุด</small>'+days.map(([d,r])=>'<div class="mayor-stat"><small>วันที่ '+d+'</small><span>สำเร็จ '+r.ok+' / ไม่สำเร็จ '+r.fail+'</span></div><div class="mayor-meter"><i style="width:'+(100*r.ok/Math.max(1,r.ok+r.fail))+'%"></i></div>').join('');body+=s.history.slice(-40).reverse().map(h=>'<p><small>วันที่ '+(mayorEngine.dayAt(h.at)+1)+' · '+mayorEsc(mayorModule.MAYOR_CATEGORIES[h.category])+'</small><br>'+mayorEsc(h.report)+'</p>').join('')||'<p>ยังไม่มีประวัติ</p>';}
  if(k==='issues'){
   const i=s.issues.find(x=>x.id===mayorViewedIssue);
-  if(i){const d=mayorModule.MAYOR_EVENTS.find(x=>x.id===i.eventId);body+='<div class="mayor-issue-top"><button class="mayor-back" data-mayor-action="back">'+mayorIcon('back')+' ทุกหมวด</button><small>'+(s.issues.indexOf(i)+1)+' / '+s.issues.length+'</small></div>'+mayorQuestionScoreMarkup(i,s)+'<div class="mayor-story"><div class="mayor-scene"><h3>' +mayorEsc(mayorIssueTitle(i,d))+'</h3></div>'+(i.status==='pending'?mayorQuestionMarkup(i,d,mayorCity()):'')+'</div>';
+  if(i){const d=mayorModule.MAYOR_EVENTS.find(x=>x.id===i.eventId);body+='<div class="mayor-issue-top"><button class="mayor-back" data-mayor-action="back">'+mayorIcon('back')+' รายการงาน</button><small>'+(s.issues.indexOf(i)+1)+' / '+s.issues.length+'</small></div>'+mayorQuestionScoreMarkup(i,s)+'<div class="mayor-story"><div class="mayor-scene"><h3>' +mayorEsc(mayorIssueTitle(i,d))+'</h3></div>'+(i.status==='pending'?mayorQuestionMarkup(i,d,mayorCity()):'')+'</div>';
    if(i.status==='pending'){if(i.source==='night')body+='<div class="mayor-urgent-call">'+mayorIcon('clock')+'<b>สายด่วนถึงนายก · นอกเวลางาน</b><small>เหลือ '+Math.max(0,Math.ceil(mayorEngine.issueDeadline(i)-state.time))+' นาทีในเกม</small></div>';body+='<div class="mayor-choice-bar"><b>คุณจะตัดสินใจอย่างไร?</b><small>'+mayorIcon('clock')+' ก่อน '+timeText(mayorEngine.issueDeadline(i))+'</small></div>';const c=mayorCity();body+='<div class="mayor-options">'+mayorDisplayOptions(mayorEngine.options(s,i,c),i).map(o=>mayorChoiceMarkup(o,c,s)).join('')+'</div>';}
    else if(i.status==='working'){const t=i.task,city=mayorCity();const progress=t.kind==='build'?(city.buildingIds[t.key]||[]).filter(x=>!i.baseline.includes(x)).length+'/'+t.count:Math.round(currentMissionScore()||0)+'% / '+t.target+'%';const log=s.history.filter(h=>h.id===i.id).at(-1);body+=mayorResultMarkup(i,log,s,progress);}
    else{const log=s.history.filter(h=>h.id===i.id).at(-1);body+=mayorResultMarkup(i,log,s);}
-   const next=pending.find(x=>x.id!==i.id);if(next)body+='<button class="mayor-primary mayor-next" data-mayor-open="'+next.id+'">เรื่องถัดไป '+mayorIcon('next')+'</button>';
-  }else{body+='<div class="mayor-hero"><div><small>เรื่องรอตัดสินใจ</small><strong>'+pending.length+' <i>/ '+s.issues.length+'</i></strong></div><div class="mayor-hero-icon">'+mayorIcon('issues')+'</div></div><div class="mayor-meter mayor-progress"><i style="width:'+(100*(s.issues.length-pending.length)/Math.max(1,s.issues.length))+'%"></i></div><small class="mayor-subtle">'+(state.time>=mayorEngine.deadline(s.day)?'ปิดงานประจำวัน · เฝ้าระวังสายด่วนช่วงค่ำ':'ก่อน 16:00 น.')+'</small>';for(const [id,n] of Object.entries(mayorModule.MAYOR_CATEGORIES)){const list=s.issues.filter(i=>i.category===id),remaining=mayorEngine.exploreRemaining(s,id),used=3-remaining;body+='<div class="mayor-category"><b class="mayor-category-label">'+mayorCategoryLabel(id)+'</b>'+grade(s.scores[id])+'<button data-mayor-explore="'+id+'" '+(!remaining||mayorLocked()||state.time>=mayorEngine.deadline(s.day)||list.some(i=>['pending','working'].includes(i.status))?'disabled':'')+'>'+(!remaining?'ใช้ครบ 3/3':'แก้เพิ่ม · ใช้ '+used+'/3')+'</button></div>'+list.map(i=>'<button class="mayor-choice mayor-list-item" data-state="'+i.status+'" data-mayor-open="'+i.id+'"><span>'+mayorEsc((i.source==='night'?'[ด่วน] ':i.source==='explore'?'[เพิ่มเติม] ':i.source==='moral'?'[วัดใจ] ':'[ประจำวัน] ')+mayorIssueTitle(i))+'</span> <small>'+({pending:'รอตัดสินใจ',working:'กำลังทำ',success:'เสร็จ',failed:'ล้มเหลว',expired:'หมดเวลา'}[i.status]||'')+'</small></button>').join('');}}
+   const next=pending.find(x=>x.id!==i.id&&x.source!=='explore')||pending.find(x=>x.id!==i.id);if(next)body+='<button class="mayor-primary mayor-next" data-mayor-open="'+next.id+'">เรื่องถัดไป '+mayorIcon('next')+'</button>';
+  }else{body+=mayorOptionalWorkMarkup(s,state.time);}
+
  }
  panel.innerHTML='<header><span class="mayor-header-icon">'+mayorModeIcon(k)+'</span><b>'+mayorTitles[k]+'</b><small class="mayor-time">'+mayorIcon('clock')+' '+timeText(state.time)+'</small><button class="mayor-close" data-mayor-action="close" aria-label="ปิด">'+mayorIcon('close')+'</button></header><div class="mayor-body">'+body+'</div>';panel.scrollTop=force?0:scroll;
  panel.onclick=e=>{const btn=e.target.closest('button');if(!btn||btn.disabled)return;const a=btn.dataset.mayorAction;if(a==='close'||a==='ack-suspension')return mayorClose();if(a==='suspension-details'){mayorSuspensionDetails=!mayorSuspensionDetails;mayorRenderKey='';mayorUI(false);return;}if(a==='afternoon-now'){const first=mayorAfternoonPending(s,state.time,mayorLocked())[0];if(first)return mayorOpen('issues',first.id);return mayorOpen('issues');}if(a==='back')return mayorOpen('issues');if(a==='level'){$('cityLevelButton')?.click();return mayorClose();}if(btn.dataset.mayorOpen)return mayorOpen('issues',Number(btn.dataset.mayorOpen));if(btn.dataset.mayorExplore){mayorAdvance();const current=mayorState(),i=mayorEngine.explore(current,mayorCity(),btn.dataset.mayorExplore,state.time);if(i)mayorOpen('issues',i.id);else{toast(mayorEngine.exploreRemaining(current,btn.dataset.mayorExplore)?'วันนี้ไม่มีเรื่องใหม่ที่เข้าเงื่อนไขในหมวดนี้':'ใช้สิทธิ์แก้ปัญหาเพิ่มครบ 3 ครั้งแล้ว');mayorUI(true);}return;}if(btn.dataset.mayorChoice!==undefined){mayorAdvance();const r=mayorEngine.choose(s,mayorViewedIssue,Number(btn.dataset.mayorChoice),mayorCity(),state.time);if(r.ok){renderTools();mayorReport=r.report||'รับภารกิจแล้ว';toast(mayorReport);mayorRenderKey='';mayorUI(true);}else toast('ตัวเลือกไม่พร้อมใช้งาน');}};
@@ -2296,7 +2309,8 @@ function beginGuide(){
  guide={city:state,step:'road',node:null};
  if(mayorEngine){state.mayor=mayorEngine.fresh(state.time);mayorAutoDay=null;mayorClose();if($('mayorRail'))$('mayorRail').hidden=true;}
  const box=document.createElement('aside');box.id='cityLesson';
- box.innerHTML='<button type="button" class="lesson-exit" aria-label="ออกจากบทสอน">×</button><strong>สอนเล่น</strong><div role="status"></div><button type="button" class="lesson-next" hidden>ต่อไป</button>';
+ box.innerHTML='<div class="lesson-head"><span class="lesson-step" aria-hidden="true"></span><strong class="lesson-title">สอนเล่น</strong><button type="button" class="lesson-minimize" aria-expanded="true" aria-label="ย่อคำแนะนำ">−</button><button type="button" class="lesson-exit" aria-label="จบบทสอน">ข้าม</button></div><div class="lesson-progress"><i></i></div><div class="lesson-content"><div role="status" aria-live="polite"></div><button type="button" class="lesson-next" hidden>ต่อไป</button></div>';
+ box.querySelector('.lesson-minimize').onclick=()=>{const compact=box.classList.toggle('lesson-collapsed');const b=box.querySelector('.lesson-minimize');b.textContent=compact?'+':'−';b.setAttribute('aria-expanded',String(!compact));b.setAttribute('aria-label',compact?'ขยายคำแนะนำ':'ย่อคำแนะนำ');};
  const point=document.createElement('i');point.id='lessonPoint';point.hidden=true;
  document.body.append(box,point);box.querySelector('.lesson-exit').onclick=stopGuide;
  box.querySelector('.lesson-next').onclick=()=>{
@@ -2315,7 +2329,7 @@ function finishCityGuide(){
  if(!guide||guide.city!==state)return;
  cancelInteraction();stopGuide();
  if(!mayorEngine){$('cityLevelButton')?.click();return;}
- // Use the same automatic opener as regular play, so reports and dialogs go first.
+ // Finish without opening a work question or blocking city play.
  mayorAutoDay=null;updateUI();
 }
 function updateGuide(){
@@ -2323,6 +2337,10 @@ function updateGuide(){
  const box=guideBox(),point=$('lessonPoint'),next=box.querySelector('.lesson-next');
  let message='',selector='',pos=null,manual=false;
  const step=guide.step;
+ const lessonSteps=['road','cancel','home','office','factory','trip','score','signal','erase','people','residentRules','tourist','hotel','mayor'];
+ const titles=['สร้างถนน','ออกจากเครื่องมือ','สร้างบ้าน','สร้างสำนักงาน','สร้างโรงงาน','ดูการเดินทาง','เป้าหมายเมือง','ไฟแดง AI','รื้อถอน','รู้จักประชาชน','กฎประชากร','นักท่องเที่ยว','โรงแรม','บริหารเมือง'];
+ const stepIndex=lessonSteps.indexOf(step);
+ if(box.dataset.step!==step){box.dataset.step=step;box.querySelector('.lesson-step').textContent=(stepIndex+1)+'/'+lessonSteps.length;box.querySelector('.lesson-title').textContent=titles[stepIndex]||'สอนเล่น';box.querySelector('.lesson-progress i').style.width=((stepIndex+1)/lessonSteps.length*100)+'%';}
  const categoryButton=k=>'#subcategories [data-category="'+k+'"]';
  const shortcut=k=>'[data-city-shortcut="'+k+'"]';
  const has=k=>[...state.buildings.values()].some(b=>b.key===k);
@@ -2413,7 +2431,7 @@ function updateGuide(){
   if(category!=='home'){selector=categoryButton('home');message='กดหมวดที่อยู่อาศัย เพื่อหาที่พักสำหรับนักท่องเที่ยว';}
   else{selector='[data-build-kind="hotel"]';message='กดโรงแรมเพื่อดูขนาดที่สร้างได้ แล้วกดต่อไป';manual=openBuildingKind==='hotel'||CATALOG[tool]?.kind==='hotel';}
  }else if(step==='mayor'){
-  manual=true;message='บริหารเมืองผ่านปุ่มด้านขวา ทุกวัน 06:00 มีปัญหาอย่างน้อย 7 เรื่อง ครบ 7 หมวด มีเรื่องละ 5 ทางเลือก คะแนนนายกส่งผลต่อสิทธิ์เลือก ต้องตัดสินใจหรือกดแก้ปัญหาเพิ่มก่อน 16:00 (4 โมงเย็น) ไม่เลือกเสีย 10 คะแนนต่อเรื่อง หลังเลิกงานอาจมีสายด่วน ต้องตัดสินใจภายใน 2 ชั่วโมงในเกม ผลคะแนนจะแสดงหลังเลือกเท่านั้น ภารกิจที่รับแล้วต้องเสร็จก่อน 06:00 วันถัดไป บัฟและดีบัฟหมดเวลาพร้อมกัน กดจบบทสอนเพื่อเปิดหน้าภารกิจเมือง';
+  manual=true;message='เปิดเมนูบริหารด้านขวาเพื่อดูงานประจำวัน เลือกทำเฉพาะเรื่องที่สนใจ หรือเลือกแก้ไขเพิ่มเติมได้ ไม่รับงานไม่เสียคะแนนและไม่ถูกพักงาน ภารกิจที่รับเองยังมีเงื่อนไขของแต่ละเรื่อง กดจบบทสอนเพื่อกลับไปสร้างเมือง';
  }
  if($('dialog').open&&$('confirmDialog')&&!['signal','erase'].includes(step)){selector='#confirmDialog';pos=null;}
  const target=selector?document.querySelector(selector):null;
