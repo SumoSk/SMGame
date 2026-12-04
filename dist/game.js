@@ -9535,11 +9535,8 @@ function advanceVehicles(realDt,gameDt){
   if(emergencyAlerts.length&&v.kind!=='intercity')emergencyRightReroute(v,emergencyAlerts);
   attemptAdaptiveLaneChange(v);
   if(v.mergeGhostUntil!=null&&motionDistance(v)>=v.mergeGhostUntil-1e-8)v.mergeGhostUntil=null;
-  // Claim only a free lane; a pair-specific recovery cannot steal occupancy.
-  if(!v.occKey&&state.roads.has(v.path[v.pos])){
-   const d=motionDirection(v.path,v.pos),lane=plannedLane(v,v.pos),key=trafficCellKey(v,v.path[v.pos],d,lane);
-   if(!state.occ.has(key)&&!state.reservations.has(key))occupy(v,v.pos);
-  }
+  // Recover our own reservation as occupancy without stealing another owner's cell.
+  if(!v.occKey&&state.roads.has(v.path[v.pos]))occupy(v,v.pos);
   const plan=motionPlan(v),initial=motionDistance(v,plan),type=ROADS[state.roads.get(v.path[v.pos]).type];
   let s=initial;refreshMotionReservations(v,plan,s);
   const barrier=motionBarrier(v,plan,s),braking=4.8*(['speed','smart'].includes(v.vehicleTech)?3:1),acceleration=2.8*(['speed','smart'].includes(v.vehicleTech)?3:1);
@@ -9564,7 +9561,7 @@ function advanceVehicles(realDt,gameDt){
     // Pair-specific recovery never steals the parking car's logical lane.
     release(v,true);v.pos=nextPos;v.progress=0;
     const roadKey=trafficCellKey(v,v.path[nextPos],d,lane);
-    if(!state.occ.has(roadKey)&&!state.reservations.has(roadKey))occupy(v,v.pos);
+    occupy(v,v.pos,roadKey);
     transitions++;
     state.roads.get(v.path[v.pos]).load=Math.min(1.2,state.roads.get(v.path[v.pos]).load+.15);
     refreshMotionReservations(v,plan,s,initial);
