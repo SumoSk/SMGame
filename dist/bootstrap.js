@@ -1,4 +1,4 @@
-import { initLanguage } from './i18n.js?v=7.4-preview14-traffic';
+import { initLanguage } from './i18n.js?v=7.4-preview15';
 await initLanguage();
 import { TrafficRenderer } from './renderer3d.js?v=7.3';
 window.createTrafficRenderer=canvas=>new TrafficRenderer(canvas);

@@ -1,5 +1,6 @@
 // 7.4 preview: presentation-only localization. Never translate save data or game identifiers.
 import { EN } from './locales/en.js?v=7.4-preview14-traffic';
+import { EN_SUPPORT } from './locales/en-support.js?v=7.4-preview15';
 const KEY='smcity-language-v1';
 let language='th',observer=null,dialog=null;
 const originals=new WeakMap(),attributeOriginals=new WeakMap();
@@ -9,7 +10,7 @@ const skip='script,style,textarea,[contenteditable],#developerChatOpen,#smcityLa
 const days={'วันจันทร์':'Monday','วันอังคาร':'Tuesday','วันพุธ':'Wednesday','วันพฤหัสบดี':'Thursday','วันศุกร์':'Friday','วันเสาร์':'Saturday','วันอาทิตย์':'Sunday','จ.':'Mon','อ.':'Tue','พ.':'Wed','พฤ.':'Thu','ศ.':'Fri','ส.':'Sat','อา.':'Sun'};
 export function englishText(value){
  if(typeof value!=='string'||!/[\u0e00-\u0e7f]/.test(value))return value;
- const trimmed=value.trim();let out=EN[trimmed];
+ const trimmed=value.trim();let out=EN[trimmed]??EN_SUPPORT[trimmed];
  if(out===undefined){
   const day=trimmed.match(/^(.+?)\s*·\s*วันที่\s*(\d+)$/);
   const count=trimmed.match(/^([\d,.]+)\s*(คน|ช่อง|ขนาด|รายการ|เลน|ครั้ง)$/);
@@ -19,6 +20,11 @@ export function englishText(value){
   else if(trimmed.startsWith('เลือก')&&EN[trimmed.slice('เลือก'.length)])out='Choose '+EN[trimmed.slice('เลือก'.length)].toLowerCase();
   else {
    let m;
+   const errorPrefixes={'เข้าสู่ระบบไม่ได้:':'Could not sign in:','บันทึกเมืองไม่สำเร็จ:':'Could not save city:'};
+   const errorPrefix=Object.keys(errorPrefixes).find(k=>trimmed.startsWith(k));
+   if(errorPrefix)return value.replace(trimmed,errorPrefixes[errorPrefix]+' '+englishText(trimmed.slice(errorPrefix.length).trim()));
+   if((m=trimmed.match(/^เซิร์ฟเวอร์เซฟเกมตอบกลับ (\d+)$/)))return value.replace(trimmed,'Save server returned HTTP '+m[1]);
+   if((m=trimmed.match(/^ดาวน์โหลดเซฟไม่สำเร็จ \(([^)]+)\)$/)))return value.replace(trimmed,'Save download failed ('+m[1]+')');
    const targetTitle=trimmed.match(/^(ด่วน! ไฟไหม้ที่|ด่วน! ไฟดับที่|แขกร้องเรียนที่) (.+)$/);
    if(targetTitle)out=EN[targetTitle[1]+' {target}'].replace('{target}',englishText(targetTitle[2]));
    else if((m=trimmed.match(/^([+-−]?[\d,.]+) (บาท|แห่ง|จุด|คัน)$/)))out=m[2]==='บาท'?(m[1].startsWith('-')||m[1].startsWith('−')||m[1].startsWith('+')?m[1][0]+'฿'+m[1].slice(1):'฿'+m[1]):m[1]+' '+({'แห่ง':'buildings','จุด':'credits','คัน':'vehicles'}[m[2]]);
