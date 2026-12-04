@@ -1,4 +1,4 @@
-// Player account, save storage, chat and remaining UI strings. Presentation only.
+// Supplemental player UI strings. Presentation only.
 export const EN_SUPPORT = Object.freeze({
   "มืด": "Dark",
   "สลับเป็นโหมดสว่าง": "Switch to light mode",
@@ -10,5 +10,20 @@ export const EN_SUPPORT = Object.freeze({
   "แนบภาพ": "Attach image",
   "พิมพ์ข้อความ…": "Type a message…",
   "ส่งข้อความ": "Send message",
-  "ก่อนหน้า": "Previous"
+  "ก่อนหน้า": "Previous",
+  "สร้างเมืองในแบบคุณ": "Build your city your way",
+  "คะแนนขณะนี้": "Current score",
+  "เงินในคลัง": "Treasury",
+  "ทริป": "Trips",
+  "เกินกำหนด": "Overdue",
+  "วันนี้ตรงเวลา": "On time today",
+  "วันนี้ไม่สำเร็จ": "Failed today",
+  "รายได้รอบนี้": "Revenue this period",
+  "ผลวันก่อน": "Previous day",
+  "กล่องสุ่มรางวัลเมือง": "City reward crate",
+  "คุณปลดล็อกกล่องแล้ว กดเปิดเพื่อรับ 1 จาก 3 รางวัล": "You unlocked a crate. Open it to receive one of three rewards.",
+  "เพิ่มประชากรให้ถึงเป้า และทำภารกิจสำเร็จอย่างน้อย 80% เพื่อเลเวลอัปทันที ไม่ต้องรอปิดวัน": "Reach the population target and at least 80% mission success to level up immediately, without waiting for the day to end.",
+  "ทริปที่ตัดสินผลแล้วในวันนี้ · ไม่ต้องรอ 06:00": "Trips completed or failed today · No need to wait until 06:00",
+  "+1 โควต้า": "+1 credit",
+  "รถ F1 +4 สิทธิ์": "F1 cars: +4 entitlements"
 });

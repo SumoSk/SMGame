@@ -1,11 +1,11 @@
 // 7.4 preview: presentation-only localization. Never translate save data or game identifiers.
 import { EN } from './locales/en.js?v=7.4-preview-city-e8c55e2';
-import { EN_SUPPORT } from './locales/en-support.js?v=7.4-preview16';
+import { EN_SUPPORT } from './locales/en-support.js?v=7.4-preview17';
 const KEY='smcity-language-v1';
 let language='th',observer=null,dialog=null;
 const originals=new WeakMap(),attributeOriginals=new WeakMap();
 const ATTRS=['title','aria-label','placeholder','alt'];
-const roots=["tools","subcategories","buildVariantPopup","dialogContent","inspectContent","toast","citySummaryStats","cityCommandBar","cityQuickModes","cityLevelButton","cityAdvisor","citizensDashboard","touristsDashboard","lessonChoice","planningCoverageTitle","missionFailureSummary","cityAiQuotaButton","day","moneyDelta","status","news","hint","mayorRail","mayorScoreHud","mayorPanel","missionDailyAuto","cityLesson","demand","buildDock","buildingQuickActions","landscapeQuickActions","memberGate","cityLevelCelebration","cityName","citySub","cityLeftRail","creatorMenu","trafficPairDashboard","aiPinPopover","missionSuccessCount","missionFailedCount","missionMoodCollector","missionSuccessDetails","missionFailedDetails","cameraRotateHint","developerChatDialog","developerChatOpen"];
+const roots=["tools","subcategories","buildVariantPopup","dialogContent","inspectContent","toast","citySummaryStats","cityCommandBar","cityQuickModes","cityLevelButton","cityAdvisor","citizensDashboard","touristsDashboard","lessonChoice","planningCoverageTitle","missionFailureSummary","cityAiQuotaButton","day","moneyDelta","status","news","hint","mayorRail","mayorScoreHud","mayorPanel","missionDailyAuto","cityLesson","demand","buildDock","buildingQuickActions","landscapeQuickActions","memberGate","cityLevelCelebration","cityName","citySub","cityLeftRail","creatorMenu","trafficPairDashboard","aiPinPopover","missionSuccessCount","missionFailedCount","missionMoodCollector","missionSuccessDetails","missionFailedDetails","cameraRotateHint","mapLabel","developerChatDialog","developerChatOpen"];
 const skip='script,style,[contenteditable],#smcityLanguageDialog,[data-no-localize]';
 const days={'วันจันทร์':'Monday','วันอังคาร':'Tuesday','วันพุธ':'Wednesday','วันพฤหัสบดี':'Thursday','วันศุกร์':'Friday','วันเสาร์':'Saturday','วันอาทิตย์':'Sunday','จ.':'Mon','อ.':'Tue','พ.':'Wed','พฤ.':'Thu','ศ.':'Fri','ส.':'Sat','อา.':'Sun'};
 export function englishText(value){
@@ -22,11 +22,22 @@ export function englishText(value){
    let m;
    const errorPrefixes={'เข้าสู่ระบบไม่ได้:':'Could not sign in:','บันทึกเมืองไม่สำเร็จ:':'Could not save city:'};
    const errorPrefix=Object.keys(errorPrefixes).find(k=>trimmed.startsWith(k));
-   if(errorPrefix)return value.replace(trimmed,errorPrefixes[errorPrefix]+' '+englishText(trimmed.slice(errorPrefix.length).trim()));
+   if(errorPrefix)return value.replace(trimmed,()=>errorPrefixes[errorPrefix]+' '+englishText(trimmed.slice(errorPrefix.length).trim()));
    if((m=trimmed.match(/^เซิร์ฟเวอร์เซฟเกมตอบกลับ (\d+)$/)))return value.replace(trimmed,'Save server returned HTTP '+m[1]);
    if((m=trimmed.match(/^ดาวน์โหลดเซฟไม่สำเร็จ \(([^)]+)\)$/)))return value.replace(trimmed,'Save download failed ('+m[1]+')');
    const targetTitle=trimmed.match(/^(ด่วน! ไฟไหม้ที่|ด่วน! ไฟดับที่|แขกร้องเรียนที่) (.+)$/);
-   if(targetTitle)out=EN[targetTitle[1]+' {target}'].replace('{target}',englishText(targetTitle[2]));
+   if(targetTitle){const template=EN[targetTitle[1]+' {target}'];if(template)out=template.replace('{target}',()=>englishText(targetTitle[2]));}
+   else if((m=trimmed.match(/^(.+?)\s+(#[0-9]+)$/))&&(EN[m[1]]??EN_SUPPORT[m[1]]))out=(EN[m[1]]??EN_SUPPORT[m[1]])+' '+m[2];
+   else if((m=trimmed.match(/^(.+?) ([+−-]\d+)$/))&&(EN[m[1]]??EN_SUPPORT[m[1]]))out=(EN[m[1]]??EN_SUPPORT[m[1]])+' '+m[2];
+   else if((m=trimmed.match(/^([\d,.]+)\s*(นาที|ชั่วโมง|ชม\.|วินาที)$/)))out=m[1]+' '+({'นาที':'min','ชั่วโมง':'h','ชม.':'h','วินาที':'sec'}[m[2]]);
+   else if((m=trimmed.match(/^(จ\.|อ\.|พ\.|พฤ\.|ศ\.|ส\.|อา\.) · ([\d,]+)$/)))out=days[m[1]]+' · '+m[2];
+   else if(trimmed==='THAILAND · สร้างเมืองในแบบคุณ')out='THAILAND · Build your city your way';
+   else if((m=trimmed.match(/^เพิ่มประชาชนอีก ([\d,]+) คน • ภารกิจ 80%$/)))out='Add '+m[1]+' citizens • 80% missions';
+   else if((m=trimmed.match(/^อีก ([\d,]+) • 80%$/)))out=m[1]+' more • 80%';
+   else if((m=trimmed.match(/^เพิ่มประชาชนอีก ([\d,]+) คน และภารกิจสำเร็จ ≥80% \(ขณะนี้ (.+)\)$/)))out='Add '+m[1]+' citizens and reach ≥80% mission success (now '+m[2]+')';
+   else if((m=trimmed.match(/^เลเวล (\d+) · ต้องมีประชากรสูงสุด ([\d,]+) คน \(อีก ([\d,]+) คน\) และภารกิจสำเร็จอย่างน้อย 80% ณ ขณะนี้ · คะแนน (.+) · กล่องที่ยังไม่เปิด (\d+)$/)))out='Level '+m[1]+' · Population target '+m[2]+' ('+m[3]+' more) · At least 80% mission success · Score '+m[4]+' · Unopened crates '+m[5];
+   else if((m=trimmed.match(/^จัดการเซฟ (.+)$/)))out='Manage save '+m[1];
+   else if((m=trimmed.match(/^(.+) · ความจุ ([\d,]+) · จองแล้ว ([\d,]+) · ขาดความจุจริง ([\d,]+)$/))&&EN[m[1]])out=EN[m[1]]+' · Capacity '+m[2]+' · Reserved '+m[3]+' · Shortage '+m[4];
    else if((m=trimmed.match(/^ใหม่ (\d+)$/)))out='New '+m[1];
    else if((m=trimmed.match(/^([+-−]?[\d,.]+) (บาท|แห่ง|จุด|คัน)$/)))out=m[2]==='บาท'?(m[1].startsWith('-')||m[1].startsWith('−')||m[1].startsWith('+')?m[1][0]+'฿'+m[1].slice(1):'฿'+m[1]):m[1]+' '+({'แห่ง':'buildings','จุด':'credits','คัน':'vehicles'}[m[2]]);
    else if((m=trimmed.match(/^(เงินในคลัง|เงินที่ต้องจ่าย|เงินสนับสนุน|ค่าก่อสร้าง) ([\d,.]+) บาท$/)))out=({'เงินในคลัง':'Treasury','เงินที่ต้องจ่าย':'Payment required','เงินสนับสนุน':'Funding','ค่าก่อสร้าง':'Construction cost'}[m[1]])+' ฿'+m[2];
@@ -84,7 +95,7 @@ export function englishText(value){
   }
  }
  if(out===undefined)return value;
- return value.replace(trimmed,out);
+ return value.replace(trimmed,()=>out);
 }
 function eligible(el){return !!el&&!el.closest(skip);}
 function textNode(n){
@@ -95,6 +106,14 @@ function textNode(n){
  const translated=englishText(current);
  if(translated!==current){originals.set(n,{source:current,translated});n.nodeValue=translated;}
  else originals.delete(n);
+}
+// Compare a UI text node against its untranslated source to avoid rewriting it every frame.
+function setSourceText(el,source){
+ if(!el)return false;
+ source=String(source);
+ const n=el.childNodes.length===1?el.firstChild:null,old=n?.nodeType===3?originals.get(n):null;
+ if(el.textContent===source||(language==='en'&&old?.source===source&&n.nodeValue===old.translated))return false;
+ el.textContent=source;return true;
 }
 function attributes(el){
  if(!eligible(el))return;
@@ -173,4 +192,4 @@ export async function initLanguage(){
  let saved;try{saved=localStorage.getItem(KEY);}catch(_){}
  if(saved==='th'||saved==='en')setLanguage(saved);else await chooseLanguage();
 }
-window.SMCityLanguage={choose:chooseLanguage,get:()=>language,refresh:localize,text:value=>language==='en'?englishText(value):value};
+window.SMCityLanguage={choose:chooseLanguage,get:()=>language,refresh:localize,setSourceText,text:value=>language==='en'?englishText(value):value};

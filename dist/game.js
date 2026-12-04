@@ -1,6 +1,20 @@
 'use strict';
 (() => {
 const $=id=>document.getElementById(id), canvas=$('world');
+// Owned UI fragments compare their raw source, not the translated DOM.
+const localizedHtmlSources=new WeakMap();
+function setUIHtml(el,html,force=false){
+ if(!el)return false;
+ if(!force&&localizedHtmlSources.get(el)===html)return false;
+ localizedHtmlSources.set(el,html);
+ if(!force&&el.innerHTML===html)return false;
+ el.innerHTML=html;return true;
+}
+function setUIText(el,value){
+ if(!el)return;
+ const setter=window.SMCityLanguage?.setSourceText;
+ if(setter)setter(el,value);else if(el.textContent!==value)el.textContent=value;
+}
 let renderer3d=null;try{if(window.createTrafficRenderer)renderer3d=window.createTrafficRenderer(canvas);}catch(e){console.error('3D renderer:',e);}
 const ctx=renderer3d?null:canvas.getContext('2d');
 const GRAPHICS_KEY='smcity-graphics-quality-v1';
@@ -1647,7 +1661,7 @@ function cityLevelStatus(){
 function updateCityLevelHud(currentPopulation){
  updateCityLevel(currentPopulation);
  refreshCityLevelCelebration();
- const l=cityLevelStatus(),set=(id,value)=>{const n=$(id);if(n&&n.textContent!==value)n.textContent=value;};
+ const l=cityLevelStatus(),set=(id,value)=>setUIText($(id),value);
  set('cityLevelValue',String(l.level));
  set('cityLevelProgress','เพิ่มประชาชนอีก '+fmt(l.remaining)+' คน • ภารกิจ 80%');
  set('cityLevelCompact','อีก '+fmt(l.remaining)+' • 80%');
@@ -1800,7 +1814,7 @@ function renderMissionFailureSummary(day,failedCount){
   '<span class="city-mission-failure-badge" title="'+missionDetailEscape(data.reason)+'">'+
   missionDetailEscape(name)+' <b>'+fmt(data.count)+'</b> ครั้ง</span>').join('');
  const html=badges||'<span class="city-mission-failure-badge">ยังไม่มีรายละเอียดสาเหตุ</span>';
- if(holder.innerHTML!==html)holder.innerHTML=html;
+ setUIHtml(holder,html);
 }
 function updateMissionMoodHud(){
  // Every counter comes from the same decided resident journeys as the HUD score.
@@ -4796,8 +4810,8 @@ function updateAIPinPopover(){
  '<p>'+(owned?'ติดตั้งแล้ว · ปรับไฟตามคิวรถ':'ปรับไฟอัตโนมัติตามคิวรถ')+'</p>'+
  (owned?'':'<div class="ai-pin-price"><span>ติดตั้ง 1 แยก</span><b>'+money(AI_SIGNAL_PRICE)+'</b></div>')+
  '<button type="button" class="ai-pin-upgrade" data-ai-upgrade>'+(owned?'ดูสถานะทางแยก':'อัปเกรด AI')+'</button>'+ (owned?'<button type="button" class="ai-pin-upgrade" data-ai-detach>ถอด AI · คืน 1 โควต้า</button>':'');
- if(aiPinPopover.dataset.node!==String(node)||aiPinPopover.innerHTML!==content){
-  aiPinPopover.dataset.node=String(node);aiPinPopover.innerHTML=content;
+ if(setUIHtml(aiPinPopover,content,aiPinPopover.dataset.node!==String(node))){
+  aiPinPopover.dataset.node=String(node);
   aiPinPopover.querySelector('[data-ai-close]').onclick=()=>{collapseAISignalPin();pin.focus?.();};
   aiPinPopover.querySelector('[data-ai-upgrade]').onclick=()=>{collapseAISignalPin();openAISignalUpgrade(node);};
   const detach=aiPinPopover.querySelector('[data-ai-detach]');if(detach)detach.onclick=()=>{collapseAISignalPin();openAISignalDetach(node);};
@@ -4885,7 +4899,7 @@ function updateAISignalPins(){
 }
 
 function draw(){updateMapBuyPin();updateLandscapeQuickActions();normalizeSelectedCar();const roadPreview=getRoadPreview(),placement=hover&&CATALOG[tool]?assistedBuildingPlacement(tool,hover.x,hover.y):null,visualHover=placement?{...hover,x:placement.x,y:placement.y,placement}:hover,demolitionPreview=getDemolitionPreview();
- if(activeRoadDraw()&&!$('dialog').open){const hint=roadDrawHint(tool,true,roadPreview?.error);if($('hint').textContent!==hint)$('hint').textContent=hint;}
+ if(activeRoadDraw()&&!$('dialog').open){const hint=roadDrawHint(tool,true,roadPreview?.error);setUIText($('hint'),hint);}
  // An invalid active road stroke warns once; mere hovering never spams a toast.
  if(drag&&!drag.pan&&ROADS[tool]&&roadPreview?.error===HOME_SIDE_CLEARANCE_ERROR&&!drag.sideGapNoticeShown){drag.sideGapNoticeShown=true;toast(HOME_SIDE_CLEARANCE_ERROR);}
  if(drag&&!drag.pan&&ROADS[tool]&&roadPreview?.error===ROAD_MIXED_BEND_ERROR&&!drag.mixedBendNoticeShown){drag.mixedBendNoticeShown=true;toast(ROAD_MIXED_BEND_ERROR);}
@@ -5027,7 +5041,7 @@ function compactDemandCounts(capacity,booked,requests){
  return {capacity,booked,missing:Math.max(0,requests-Math.max(0,capacity-booked))};
 }
 function updateCityAdvisor(){
- const d=cityDemand(),advice=cityAdvice(d,state.stats),set=(id,html)=>{const el=$(id);if(el&&el.innerHTML!==html)el.innerHTML=html;},e=escapeSaveText;
+ const d=cityDemand(),advice=cityAdvice(d,state.stats),set=(id,html)=>setUIHtml($(id),html),e=escapeSaveText;
  // Three compact figures: capacity / occupied + reserved / actual capacity deficit.
  // Hotel guest reservations include visitors travelling to the hotel as well as those staying.
  const hotels=[...state.buildings.values()].filter(b=>CATALOG[b.key]?.beds);
@@ -11435,7 +11449,7 @@ window.SMGameLoadCreatorSave=(raw,name)=>{
 window.SMGameCaptureLiveSnapshot=()=>snapshot();
 window.SMGameLiveNotice=message=>toast(String(message||'สำเนาเมืองถูกส่งเพื่อวิเคราะห์ปัญหา'));
 function saveSlotSummary(slot){try{const s=JSON.parse(slot.data);return escapeSaveText(CITIES[s.city]?.name||'เมือง')+' · อาคาร '+(s.buildings?.length||0)+' แห่ง · '+(slot.savedAt?escapeSaveText(new Date(slot.savedAt).toLocaleString('th-TH')):'บันทึกจากเวอร์ชันเดิม');}catch{return 'ข้อมูลเซฟอ่านไม่ได้';}}
-function saveSlotRows(slots,mode){return slots.map((slot,i)=>`<div style="padding:10px 0;border-bottom:1px solid #dce4de"><strong style="overflow-wrap:anywhere">${escapeSaveText(slot.name)}</strong><p style="margin:4px 0">${saveSlotSummary(slot)}</p><div class="actions"><button id="slotAction${i}">${mode==='save'?'เขียนทับเซฟนี้':'โหลดเซฟนี้'}</button></div></div>`).join('');}
+function saveSlotRows(slots,mode){return slots.map((slot,i)=>`<div style="padding:10px 0;border-bottom:1px solid #dce4de"><strong data-no-localize style="overflow-wrap:anywhere">${escapeSaveText(slot.name)}</strong><p style="margin:4px 0">${saveSlotSummary(slot)}</p><div class="actions"><button id="slotAction${i}">${mode==='save'?'เขียนทับเซฟนี้':'โหลดเซฟนี้'}</button></div></div>`).join('');}
 async function openSaveDialog(){
  let slots;try{slots=await readDurableSaveSlots();}catch{toast('อ่านรายการเซฟไม่ได้ ข้อมูลเดิมยังเก็บอยู่ค่ะ');return;}
  modal(`<span class="eyebrow">SAVE CITY</span><h2>บันทึกเมือง</h2><label for="saveName">ชื่อเซฟ</label><input id="saveName" maxlength="80" autocomplete="off" style="display:block;box-sizing:border-box;width:100%;margin:8px 0" value="${escapeSaveText((CITIES[state.city].name+' วันที่ '+(Math.floor(state.time/1440)+1)))}"><p id="saveError" role="status" aria-live="polite" style="overflow-wrap:anywhere"></p><div class="actions"><button id="createSave" class="primary">บันทึกเป็นเซฟใหม่</button><button id="saveClose">กลับไปเล่น</button></div>${slots.length?'<h3>เซฟที่มีอยู่</h3>'+saveSlotRows(slots,'save'):''}`);
@@ -11524,7 +11538,7 @@ async function openCloudSaveDialog(){
  }
  const rows=slots.map((slot,i)=>{
   const when=Number.isFinite(slot.savedAt)?new Date(slot.savedAt).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'}):'ไม่ระบุเวลา';
-  return '<article class="save-slot-card" role="listitem"><div class="save-slot-heading"><div><h3 title="'+escapeSaveText(slot.name)+'">'+escapeSaveText(slot.name)+'</h3><time>'+escapeSaveText(when)+'</time></div></div>'+
+  return '<article class="save-slot-card" role="listitem"><div class="save-slot-heading"><div><h3 data-no-localize title="'+escapeSaveText(slot.name)+'">'+escapeSaveText(slot.name)+'</h3><time>'+escapeSaveText(when)+'</time></div></div>'+
    '<div class="save-slot-controls"><button type="button" class="primary" id="onlineLoad'+i+'">โหลด</button>'+
    '<details class="save-slot-more"><summary aria-label="จัดการเซฟ '+escapeSaveText(slot.name)+'" title="จัดการเซฟ">⋯</summary>'+
    '<div class="save-slot-actions"><button type="button" id="onlineOverwrite'+i+'">เขียนทับ</button><button type="button" class="danger" id="onlineDelete'+i+'">ลบเซฟ</button></div></details></div></article>';
