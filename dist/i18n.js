@@ -8,9 +8,34 @@ const ATTRS=['title','aria-label','placeholder','alt'];
 const roots=["tools","subcategories","buildVariantPopup","dialogContent","inspectContent","toast","citySummaryStats","cityCommandBar","cityQuickModes","cityLevelButton","cityAdvisor","citizensDashboard","touristsDashboard","lessonChoice","planningCoverageTitle","missionFailureSummary","cityAiQuotaButton","day","moneyDelta","status","news","hint","mayorRail","mayorScoreHud","mayorPanel","missionDailyAuto","cityLesson","demand","buildDock","buildingQuickActions","landscapeQuickActions","memberGate","cityLevelCelebration","cityName","citySub","cityLeftRail","creatorMenu","trafficPairDashboard","aiPinPopover","missionSuccessCount","missionFailedCount","missionMoodCollector","missionSuccessDetails","missionFailedDetails","cameraRotateHint","mapLabel","developerChatDialog","developerChatOpen","smcityCreator","guide","cancelMoveBuilding"];
 const skip='script,style,[contenteditable],#smcityLanguageDialog,[data-no-localize]';
 const days={'วันจันทร์':'Monday','วันอังคาร':'Tuesday','วันพุธ':'Wednesday','วันพฤหัสบดี':'Thursday','วันศุกร์':'Friday','วันเสาร์':'Saturday','วันอาทิตย์':'Sunday','จ.':'Mon','อ.':'Tue','พ.':'Wed','พฤ.':'Thu','ศ.':'Fri','ส.':'Sat','อา.':'Sun'};
+// 7.4 hotfix: composed UI text, not simulation or saved identifiers.
+const HOTFIX_EN=Object.freeze({
+ 'สร้างถนนเล็ก':'Build small road',
+ 'สร้างถนนกลาง':'Build medium road',
+ 'สร้างถนนใหญ่':'Build large road',
+ 'อาคารจะวางทับพื้นที่ถนนไม่ได้':'Buildings cannot overlap roads.',
+ 'ขณะนี้':'Now',
+ 'เมื่อวาน':'Yesterday',
+ 'เรียงตามเวลาติดรวม':'Sort by congestion time',
+ 'เรียงตามจำนวนรถ':'Sort by vehicle count',
+ 'แชทผู้พัฒนา':'Dev chat'
+});
+function composedEnglish(t){
+ let m;
+ if((m=t.match(/^ความยาว ([\d,.]+) ช่อง · ([\d,.]+) เลน$/)))return 'Length '+m[1]+' tiles · '+m[2]+' lanes';
+ if((m=t.match(/^ค่าก่อสร้าง (฿[\d,.]+)$/)))return 'Construction cost '+m[1];
+ if((m=t.match(/^บันทึกเมือง วันที่ ([\d,]+)$/)))return 'City journal · Day '+m[1];
+ if((m=t.match(/^(เรื่องราวของวันนี้ยังเดินต่อ|จบอีกหนึ่งวันของเมืองเรา) · (06:00–06:00)$/)))return EN[m[1]]+' · '+m[2];
+ if((m=t.match(/^(🪙\s*)?เหรียญเมือง · (เงินในเมืองเพิ่มขึ้น|เงินในเมืองลดลง|เงินในเมืองยังไม่เปลี่ยน)$/u)))return (m[1]||'')+'City coins · '+EN[m[2]];
+ if((m=t.match(/^เฉพาะเที่ยวระหว่างอาคาร · (รถที่รออย่างน้อย 3 นาทีเกมหรือค้างอยู่|ข้อมูลวันที่เก็บไว้ก่อนหน้า|สะสมทุก 5 นาทีเกม ตั้งแต่เริ่มเก็บข้อมูล) · แตะรายการเพื่อโฟกัสอาคารบนแผนที่$/))){
+  const period={'รถที่รออย่างน้อย 3 นาทีเกมหรือค้างอยู่':'Vehicles waiting at least 3 game minutes or stalled','ข้อมูลวันที่เก็บไว้ก่อนหน้า':'Recorded previous-day data','สะสมทุก 5 นาทีเกม ตั้งแต่เริ่มเก็บข้อมูล':'Accumulated every 5 game minutes since tracking began'};
+  return 'Inter-building trips only · '+period[m[1]]+' · Tap a route to focus buildings on the map';
+ }
+ return undefined;
+}
 export function englishText(value){
  if(typeof value!=='string'||!/[\u0e00-\u0e7f]/.test(value))return value;
- const trimmed=value.trim();let out=EN[trimmed]??EN_SUPPORT[trimmed];
+ const trimmed=value.trim();let out=HOTFIX_EN[trimmed]??EN[trimmed]??EN_SUPPORT[trimmed]??composedEnglish(trimmed);
  if(out===undefined){
   const day=trimmed.match(/^(.+?)\s*·\s*วันที่\s*(\d+)$/);
   const count=trimmed.match(/^([\d,.]+)\s*(คน|ช่อง|ขนาด|รายการ|เลน|ครั้ง)$/);
