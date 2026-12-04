@@ -1,11 +1,11 @@
 // 7.4 preview: presentation-only localization. Never translate save data or game identifiers.
-import { EN } from './locales/en.js?v=7.4-preview';
+import { EN } from './locales/en.js?v=7.4-preview2';
 const KEY='smcity-language-v1';
 let language='th',observer=null,dialog=null;
 const originals=new WeakMap(),attributeOriginals=new WeakMap();
 const ATTRS=['title','aria-label','placeholder','alt'];
-const roots=['tools','subcategories','buildVariantPopup','dialogContent','inspectContent','toast','citySummaryStats','cityCommandBar','cityQuickModes','cityLevelButton','cityAdvisor','citizensDashboard','touristsDashboard','lessonChoice','planningCoverageTitle','missionFailureSummary','cityAiQuotaButton'];
-const skip='script,style,textarea,input,[contenteditable],#developerChatOpen,#smcityLanguageDialog,[data-no-localize]';
+const roots=['tools','subcategories','buildVariantPopup','dialogContent','inspectContent','toast','citySummaryStats','cityCommandBar','cityQuickModes','cityLevelButton','cityAdvisor','citizensDashboard','touristsDashboard','lessonChoice','planningCoverageTitle','missionFailureSummary','cityAiQuotaButton','day','moneyDelta','status','news','hint','mayorRail','mayorScoreHud','missionDailyAuto'];
+const skip='script,style,textarea,[contenteditable],#developerChatOpen,#smcityLanguageDialog,[data-no-localize]';
 const days={'วันจันทร์':'Monday','วันอังคาร':'Tuesday','วันพุธ':'Wednesday','วันพฤหัสบดี':'Thursday','วันศุกร์':'Friday','วันเสาร์':'Saturday','วันอาทิตย์':'Sunday','จ.':'Mon','อ.':'Tue','พ.':'Wed','พฤ.':'Thu','ศ.':'Fri','ส.':'Sat','อา.':'Sun'};
 export function englishText(value){
  if(typeof value!=='string'||!/[\u0e00-\u0e7f]/.test(value))return value;
@@ -15,8 +15,25 @@ export function englishText(value){
   const count=trimmed.match(/^([\d,.]+)\s*(คน|ช่อง|ขนาด|รายการ|เลน|ครั้ง)$/);
   if(day&&days[day[1]])out=days[day[1]]+' · Day '+day[2];
   else if(count)out=count[1]+' '+({'คน':'people','ช่อง':'tiles','ขนาด':'sizes','รายการ':'items','เลน':'lanes','ครั้ง':'trips'}[count[2]]);
-  else if(trimmed.startsWith('เลือกขนาด')&&EN[trimmed.slice(9)])out='Choose '+EN[trimmed.slice(9)].toLowerCase()+' size';
-  else if(trimmed.startsWith('เลือก')&&EN[trimmed.slice(5)])out='Choose '+EN[trimmed.slice(5)].toLowerCase();
+  else if(trimmed.startsWith('เลือกขนาด')&&EN[trimmed.slice('เลือกขนาด'.length)])out='Choose '+EN[trimmed.slice('เลือกขนาด'.length)].toLowerCase()+' size';
+  else if(trimmed.startsWith('เลือก')&&EN[trimmed.slice('เลือก'.length)])out='Choose '+EN[trimmed.slice('เลือก'.length)].toLowerCase();
+  else {
+   let m;
+   if((m=trimmed.match(/^กด (.+) เพื่อเลือกขนาด$/))&&EN[m[1]])out='Select '+EN[m[1]]+' to choose a size.';
+   else if((m=trimmed.match(/^เลือก (.+)$/))&&EN[m[1]])out='Select '+EN[m[1]]+'.';
+   else if((m=trimmed.match(/^วาง(.+)เริ่มต้นใกล้ปลายถนนกลางตามวง ให้ทางเข้าลานจอดติดถนน แล้วกดยืนยัน$/))&&EN[m[1]])out='Place the starter '+EN[m[1]].toLowerCase()+' near the marked end of the medium road, with parking access facing the road, then confirm.';
+   else if((m=trimmed.match(/^ทุกวันเวลา 06:00 เกมจะดูภารกิจของแต่ละคน ใครทำสำเร็จต่ำกว่า 40% จะเตรียมย้ายออก เมื่อย้ายออกแล้ว ที่ว่างในบ้านของคนนั้นจะรับคนใหม่ได้อีกครั้งหลัง ([\d.]+) วันในเกม เมืองจะรับคนย้ายเข้าได้เมื่อคะแนนภารกิจรวมถึง ([\d.]+)%$/)))out='At 06:00 each day, the game reviews every citizen’s missions. Citizens below 40% success prepare to move out. Their homes can accept replacements after '+m[1]+' in-game days. Immigration opens at '+m[2]+'% overall mission success.';
+   else if((m=trimmed.match(/^กดนักท่องเที่ยวเพื่อดูผู้มาเยือน เมืองจะเริ่มรับนักท่องเที่ยวได้เมื่อคะแนนภารกิจของชาวเมืองถึง ([\d.]+)% ทริปของนักท่องเที่ยวไม่นำมาคิดคะแนนนี้ เตรียมโรงแรมไว้สำหรับผู้ที่ต้องการค้างคืน$/)))out='Open Tourists to see visitors. Tourism starts when citizens reach '+m[1]+'% mission success. Tourist trips do not count toward this score. Build hotels for overnight visitors.';
+   else if((m=trimmed.match(/^สลับไป (.+)$/))&&EN[m[1]])out='Switch to '+EN[m[1]].toLowerCase();
+   else if((m=trimmed.match(/^บันทึก “(.+)” แล้วค่ะ$/)))out='Saved “'+m[1]+'”.';
+   else if((m=trimmed.match(/^เขียนทับ “(.+)”$/)))out='Overwrite “'+m[1]+'”';
+   else if((m=trimmed.match(/^โหลด “(.+)”$/)))out='Load “'+m[1]+'”';
+   else if((m=trimmed.match(/^วันนี้ (฿[\d,.-]+)$/)))out='Today '+m[1];
+   else if((m=trimmed.match(/^([\d,]+) แยกพร้อมดูแล$/)))out=m[1]+' junctions available';
+   else if((m=trimmed.match(/^เหลือ ([\d,]+) นาทีในเกม$/)))out=m[1]+' in-game minutes remaining';
+   else if((m=trimmed.match(/^เปิดเขียวทีละทิศ ทุกเลนออกพร้อมกัน · เหลือง (\d+) นาที · แดงเคลียร์ (\d+) นาที · รอบ ([\d.]+) นาทีเกม$/)))out='One approach at a time, all lanes together · Yellow '+m[1]+' min · All-red '+m[2]+' min · Cycle '+m[3]+' game min';
+   else if((m=trimmed.match(/^ทีละทิศและทุกเลนพร้อมกัน · เหลือง (\d+) นาที และแดงเคลียร์แยก (\d+) นาทีต่อทิศ · ไม่ปล่อยรถจากฝั่งตรงข้ามสวนกัน$/)))out='One approach, all lanes together · Yellow '+m[1]+' min and all-red '+m[2]+' min per approach · No opposing traffic released together';
+  }
  }
  if(out===undefined)return value;
  return value.replace(trimmed,out);
@@ -98,4 +115,4 @@ export async function initLanguage(){
  let saved;try{saved=localStorage.getItem(KEY);}catch(_){}
  if(saved==='th'||saved==='en')setLanguage(saved);else await chooseLanguage();
 }
-window.SMCityLanguage={choose:chooseLanguage,get:()=>language,refresh:localize};
+window.SMCityLanguage={choose:chooseLanguage,get:()=>language,refresh:localize,text:value=>language==='en'?englishText(value):value};

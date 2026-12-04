@@ -2382,9 +2382,9 @@ function beginGuide(){
  if(mayorEngine){state.mayor=mayorEngine.fresh(state.time);mayorAutoDay=null;mayorClose();if($('mayorRail'))$('mayorRail').hidden=true;}
  const box=document.createElement('aside');box.id='cityLesson';
  box.innerHTML='<div class="lesson-head"><span class="lesson-step" aria-hidden="true"></span><strong class="lesson-title">สอนเล่น</strong><button type="button" class="lesson-minimize" aria-expanded="true" aria-label="ย่อคำแนะนำ">−</button><button type="button" class="lesson-exit" aria-label="จบบทสอน">ข้าม</button></div><div class="lesson-progress"><i></i></div><div class="lesson-content"><div role="status" aria-live="polite"></div><button type="button" class="lesson-next" hidden>ต่อไป</button></div>';
- box.querySelector('.lesson-minimize').onclick=()=>{const compact=box.classList.toggle('lesson-collapsed');const b=box.querySelector('.lesson-minimize');b.textContent=compact?'+':'−';b.setAttribute('aria-expanded',String(!compact));b.setAttribute('aria-label',compact?'ขยายคำแนะนำ':'ย่อคำแนะนำ');};
+ box.querySelector('.lesson-minimize').onclick=()=>{const compact=box.classList.toggle('lesson-collapsed');const b=box.querySelector('.lesson-minimize');b.textContent=compact?'+':'−';b.setAttribute('aria-expanded',String(!compact));b.setAttribute('aria-label',compact?'ขยายคำแนะนำ':'ย่อคำแนะนำ');window.SMCityLanguage?.refresh(b);};
  const point=document.createElement('i');point.id='lessonPoint';point.hidden=true;
- document.body.append(box,point);box.querySelector('.lesson-exit').onclick=stopGuide;
+ document.body.append(box,point);window.SMCityLanguage?.refresh(box);box.querySelector('.lesson-exit').onclick=stopGuide;
  box.querySelector('.lesson-next').onclick=()=>{
   if(!guide)return;
   if(guide.step==='hotel'){cancelInteraction();guide.step='mayor';}
@@ -2508,8 +2508,10 @@ function updateGuide(){
  if($('dialog').open&&$('confirmDialog')&&!['signal','erase'].includes(step)){selector='#confirmDialog';pos=null;}
  const target=selector?document.querySelector(selector):null;
  if(highlighted!==target){highlighted?.classList.remove('lesson-focus');target?.classList.add('lesson-focus');highlighted=target;}
- const label=box.querySelector('[role=status]');if(label.textContent!==message)label.textContent=message;
- next.hidden=!manual;next.textContent=step==='mayor'?'จบบทสอน':'ต่อไป';
+ const tr=value=>window.SMCityLanguage?.text(value)??value;
+ const title=box.querySelector('.lesson-title'),titleText=tr(titles[stepIndex]||'สอนเล่น');if(title.textContent!==titleText)title.textContent=titleText;
+ const label=box.querySelector('[role=status]'),translated=tr(message);if(label.textContent!==translated)label.textContent=translated;
+ next.hidden=!manual;const nextText=tr(step==='mayor'?'จบบทสอน':'ต่อไป');if(next.textContent!==nextText)next.textContent=nextText;
  point.hidden=!pos;if(pos){const [x,y]=screen(...pos);point.style.left=x+'px';point.style.top=y+'px';}
 }
 function link(a,b){if(a===b)return;state.roads.get(a)?.links.add(b);state.roads.get(b)?.links.add(a);}
