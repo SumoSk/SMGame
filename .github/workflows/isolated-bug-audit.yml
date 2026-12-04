@@ -1,0 +1,33 @@
+name: SM City isolated bug audit
+on:
+  push:
+    branches: [qa/bug-audit-20261204]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Parse every JavaScript file
+        run: |
+          for f in dist/*.js; do echo "Checking $f"; node --check "$f" || exit 1; done
+      - name: Mayor regression
+        if: always()
+        run: node tests/mayor/regression.cjs
+      - name: All traffic tests including standalone tests
+        if: always()
+        shell: bash
+        run: |
+          failures=0
+          for f in tests/traffic/test-*.cjs tests/traffic/motion-geometry-tests.cjs; do
+            echo "::group::$f"
+            if timeout 100s node "$f"; then echo "PASS $f"; else echo "FAIL $f"; failures=$((failures+1)); fi
+            echo "::endgroup::"
+          done
+          echo "Failures: $failures"
+          exit "$failures"
