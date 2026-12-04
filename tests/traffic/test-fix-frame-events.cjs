@@ -28,7 +28,7 @@ for(const order of [false,true]){const gaps=result.following.filter(x=>x.frontFi
 console.error('fixed frame matrix passed');
 function people(s,withJobs=false){const g=s.game;g.state.money=1e9;g.state.buildingQuota=Object.fromEntries(Object.keys(g.CATALOG).map(k=>[k,1000]));
  const homes=[160,184,208,232,256].map(x=>g.buildBuilding('home_large',x,148-g.CATALOG.home_large.plotHeight,true));assert(homes.every(Boolean));
- const offices=withJobs?[170,194,218,242,266].map(x=>g.buildBuilding('office_large',x,148-g.CATALOG.office_large.plotHeight,true)):[];assert(offices.every(Boolean));g.state.events=[];const residents=[];
+ const offices=withJobs?[160,184,208,232,256].map(x=>g.buildBuilding('office_large',x,152,true,2)):[];assert(offices.every(Boolean));g.state.events=[];const residents=[];
  for(let hi=0;hi<homes.length;hi++){const home=homes[hi];for(let k=0;k<20;k++){const c=g.newCitizen(home);c.resident=true;c.location='home';c.locationId=home.id;c.profile.trait=0;home.residents.add(c.id);home.parked.add(c.id);g.parkingSpace(home,c.id,true);if(withJobs){const office=offices[hi];c.workId=office.id;office.workers.add(c.id);}residents.push(c);}}g.state.events=[];quiet(g);return residents;
 }
 for(const fps of FPSES)for(const speed of SPEEDS){

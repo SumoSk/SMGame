@@ -25,11 +25,13 @@ function boot(extraExports='', {flat=false}={}){
      if(!grid.roads.has(b))grid.roads.set(b,{type:'large',main:false,links:new Set(),load:0,wait:0});
      grid.roads.get(a).links.add(b);grid.roads.get(b).links.add(a);
     }
+    for(const r of grid.roads.values())r.main=true; // free fixture starter roads
     grid.entryLayout=PHUKET_NORTH_ENTRY;return grid;
    };
    isPhuketWaterTile=()=>false;
    reset=function(){
     qaReset('phuket',false);
+    state.mayorSeed=123456789; // deterministic paired physics fixtures
     for(let y=0;y<MAP_SHEET_COLUMNS;y++)for(let x=0;x<MAP_SHEET_COLUMNS;x++)state.mapExpansion.opened.add(mapSheetId(x,y));
     mayorEntryPending=false;const prompt=$('lessonChoice');if(prompt?.open)prompt.close();
    };

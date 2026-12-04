@@ -16,6 +16,10 @@ test('disconnected loaded move-ins wait with real bounded no-route trips',()=>{
  const {game:g,b}=fixture(),save=JSON.parse(g.snapshot()),a=g.id(150,135),z=g.id(150,136);
  save.roads.find(([n])=>n===a)[1].links=save.roads.find(([n])=>n===a)[1].links.filter(n=>n!==z);
  save.roads.find(([n])=>n===z)[1].links=save.roads.find(([n])=>n===z)[1].links.filter(n=>n!==a);
+ // The current fixture has several entry approaches. Isolate the entire frontage.
+ const south=g.id(150,146),southNext=g.id(150,147);
+ save.roads.find(([n])=>n===south)[1].links=save.roads.find(([n])=>n===south)[1].links.filter(n=>n!==southNext);
+ save.roads.find(([n])=>n===southNext)[1].links=save.roads.find(([n])=>n===southNext)[1].links.filter(n=>n!==south);
  assert(g.loadGame(true,null,JSON.stringify(save)));assert.equal(g.state.citizens.size,6);assert.equal(g.state.vehicles.size,6);
  for(const c of g.state.citizens.values()){const v=g.state.vehicles.get(c.vehicleId);assert(v);assert.equal(v.phase,'gate_waiting');assert(g.missingRoute(v));}
  assert.equal(g.state.buildings.get(b.id).reservedResidents,6);

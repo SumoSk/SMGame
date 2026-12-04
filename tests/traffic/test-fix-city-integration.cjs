@@ -5,8 +5,8 @@ const began=performance.now();g.reset();g.state.money=1e9;
 g.state.buildingQuota=Object.fromEntries(Object.keys(g.CATALOG).map(k=>[k,1000]));
 const homes=[],jobs=[];
 for(const y of [45,75,105,180,210,240,270]){
- const cells=Array.from({length:138},(_,i)=>g.id(151+i,y));
- assert(g.buildRoad(cells,'large',true),'build stress-test street');
+ const cells=Array.from({length:139},(_,i)=>g.id(150+i,y));
+ assert(!g.checkRoad(cells,'large').error,'stress road: '+g.checkRoad(cells,'large').error);assert(g.buildRoad(cells,'large',true),'build stress-test street');
  for(let x=158;x<=278;x+=24){
   for(const [key,list,side] of [['home_grand',homes,0],['office_large',jobs,2]]){
    if(list===homes&&homes.length>=17)continue;
