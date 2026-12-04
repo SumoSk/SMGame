@@ -3545,15 +3545,20 @@ function turnLanePair(v,c,rank){
 function chooseTurnLane(v,c){
  if(c.laneLocked||c.turn===2)return 0;
  const count=Math.min(2,laneCapacity(v.path[c.pos-1],c.incoming),laneCapacity(v.path[c.pos+1],c.outgoing));
+ if(count===1)return 0;
+ const pairs=Array.from({length:count},(_,r)=>turnLanePair(v,c,r));
  const scores=Array(count).fill(0),node=v.path[c.pos];
  for(const other of turnLanePeers(node,c.incoming,c.turn)){
   if(state.vehicles.get(other.id)!==other||other.id===v.id||!other.path?.length||((other.vehicleTech==='fly')!==(v.vehicleTech==='fly')))continue;
   const p=motionPlans.get(other);if(!p)continue;
-  const turn=p.turns.find(t=>other.pos<=t.pos&&other.path[t.pos]===node&&t.incoming===c.incoming&&t.turn===c.turn);
-  if(!turn||turn.pos-other.pos>24)continue;
-  for(let r=0;r<count;r++)if(p.lanes[Math.max(0,turn.pos-1)]===turnLanePair(v,c,r).incoming)scores[r]+=1+(other.speed<.1?.5:0);
+  let lo=0,hi=p.turns.length;
+  while(lo<hi){const mid=(lo+hi)>>1;if(p.turns[mid].pos<other.pos)lo=mid+1;else hi=mid;}
+  let turn=null;
+  for(let j=lo;j<p.turns.length&&p.turns[j].pos<=other.pos+24;j++){const t=p.turns[j];if(other.path[t.pos]===node&&t.incoming===c.incoming&&t.turn===c.turn){turn=t;break;}}
+  if(!turn)continue;
+  for(let r=0;r<count;r++)if(p.lanes[Math.max(0,turn.pos-1)]===pairs[r].incoming)scores[r]+=1+(other.speed<.1?.5:0);
  }
- for(let r=0;r<count;r++){const pair=turnLanePair(v,c,r);for(let k=c.pos+1;k<=Math.min(v.path.length-1,c.pos+4);k++){const key=(v.vehicleTech==='fly'?'air:':'')+occKey(v.path[k],c.outgoing,Math.min(pair.outgoing,laneCapacity(v.path[k],c.outgoing)-1));if(state.occ.has(key)||state.reservations.has(key))scores[r]+=2;}}
+ for(let r=0;r<count;r++){const pair=pairs[r];for(let k=c.pos+1;k<=Math.min(v.path.length-1,c.pos+4);k++){const key=(v.vehicleTech==='fly'?'air:':'')+occKey(v.path[k],c.outgoing,Math.min(pair.outgoing,laneCapacity(v.path[k],c.outgoing)-1));if(state.occ.has(key)||state.reservations.has(key))scores[r]+=2;}}
  const seed=Math.abs(v.laneSeed??v.id??0)%count;let best=seed;for(let r=0;r<count;r++)if(scores[r]<scores[best])best=r;return best;
 }
 function motionPlan(v){
@@ -9015,7 +9020,9 @@ function updateTrafficSpatial(v){
 function laneChangeSegment(v,plan,s){
  if(v.phase!=='driving'||v.path?.length<2)return null;
  const d=motionDirection(v.path,v.pos),axis=DIR[d];
- for(const p of plan.pieces){
+ let lo=0,hi=plan.pieces.length;
+ while(lo<hi){const mid=(lo+hi)>>1;if(plan.pieces[mid].endDistance<s-.08)lo=mid+1;else hi=mid;}
+ for(let j=lo;j<plan.pieces.length;j++){const p=plan.pieces[j];
   if(p.startDistance>s+.12)break;
   if(p.turn||p.endDistance<s-.08)continue;
   const dx=p.p3.x-p.p0.x,dy=p.p3.y-p.p0.y;
@@ -9217,14 +9224,20 @@ function enforceNoUTurn(v){
 // The existing reciprocal-swap rule remains the only normal collision exception.
 function laneChangeCorridorClear(v,plan,distance=ADAPTIVE_LANE_RULES.sweep){
  if(!trafficSpatial||!plan?.total)return false;
- const end=Math.min(plan.total,distance),sample={};
+ const end=Math.min(plan.total,distance),sample={},prefix=trafficSpatialPrefix(v);
+ let lastX=Infinity,lastY=Infinity,near=[];
  for(let travel=.12;travel<=end+.12;travel+=.12){
   const pose=positionOnMotion(plan,Math.min(end,travel),sample),cx=Math.floor(pose.x/2),cy=Math.floor(pose.y/2);
-  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)
-   for(const other of trafficSpatial.cells.get(trafficSpatialPrefix(v)+(cx+dx)+':'+(cy+dy))?.values()||[]){
-    if(other.id===v.id||!sameTrafficLayer(v,state.vehicles.get(other.id))||Math.hypot(other.pose.x-pose.x,other.pose.y-pose.y)>1.15)continue;
-    if(capsulesOverlap(pose,other.pose))return false;
-   }
+  if(cx!==lastX||cy!==lastY){
+   near.length=0;lastX=cx;lastY=cy;
+   for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)
+    for(const other of trafficSpatial.cells.get(prefix+(cx+dx)+':'+(cy+dy))?.values()||[])
+     if(other.id!==v.id&&sameTrafficLayer(v,state.vehicles.get(other.id)))near.push(other);
+  }
+  for(const other of near){
+   if(Math.hypot(other.pose.x-pose.x,other.pose.y-pose.y)>1.15)continue;
+   if(capsulesOverlap(pose,other.pose))return false;
+  }
  }
  return true;
 }
