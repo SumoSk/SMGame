@@ -1,10 +1,10 @@
 // 7.4 preview: presentation-only localization. Never translate save data or game identifiers.
-import { EN } from './locales/en.js?v=7.4-preview13';
+import { EN } from './locales/en.js?v=7.4-preview14';
 const KEY='smcity-language-v1';
 let language='th',observer=null,dialog=null;
 const originals=new WeakMap(),attributeOriginals=new WeakMap();
 const ATTRS=['title','aria-label','placeholder','alt'];
-const roots=['tools','subcategories','buildVariantPopup','dialogContent','inspectContent','toast','citySummaryStats','cityCommandBar','cityQuickModes','cityLevelButton','cityAdvisor','citizensDashboard','touristsDashboard','lessonChoice','planningCoverageTitle','missionFailureSummary','cityAiQuotaButton','day','moneyDelta','status','news','hint','mayorRail','mayorScoreHud','mayorPanel','missionDailyAuto','cityLesson','demand','buildDock','buildingQuickActions','landscapeQuickActions','memberGate','cityLevelCelebration','cityName','citySub','cityLeftRail','creatorMenu','trafficPairDashboard','aiPinPopover'];
+const roots=["tools","subcategories","buildVariantPopup","dialogContent","inspectContent","toast","citySummaryStats","cityCommandBar","cityQuickModes","cityLevelButton","cityAdvisor","citizensDashboard","touristsDashboard","lessonChoice","planningCoverageTitle","missionFailureSummary","cityAiQuotaButton","day","moneyDelta","status","news","hint","mayorRail","mayorScoreHud","mayorPanel","missionDailyAuto","cityLesson","demand","buildDock","buildingQuickActions","landscapeQuickActions","memberGate","cityLevelCelebration","cityName","citySub","cityLeftRail","creatorMenu","trafficPairDashboard","aiPinPopover","missionSuccessCount","missionFailedCount","missionMoodCollector","missionSuccessDetails","missionFailedDetails","cameraRotateHint"];
 const skip='script,style,textarea,[contenteditable],#developerChatOpen,#smcityLanguageDialog,[data-no-localize]';
 const days={'วันจันทร์':'Monday','วันอังคาร':'Tuesday','วันพุธ':'Wednesday','วันพฤหัสบดี':'Thursday','วันศุกร์':'Friday','วันเสาร์':'Saturday','วันอาทิตย์':'Sunday','จ.':'Mon','อ.':'Tue','พ.':'Wed','พฤ.':'Thu','ศ.':'Fri','ส.':'Sat','อา.':'Sun'};
 export function englishText(value){
@@ -53,6 +53,11 @@ export function englishText(value){
    else if((m=trimmed.match(/^เงินสนับสนุนค้างคืน ([\d,]+) บาท$/)))out='Outstanding overnight grant ฿'+m[1];
    else if((m=trimmed.match(/^ถึง (\d\d:\d\d)$/)))out='Until '+m[1];
    else if((m=trimmed.match(/^ก่อน (\d\d:\d\d)$/)))out='Before '+m[1];
+   else if((m=trimmed.match(/^ราคาแผ่นที่ ([\d,]+)$/)))out='Land price · Area '+m[1];
+   else if((m=trimmed.match(/^เงินในเมือง (฿[\d,.−-]+) · แผ่นถัดไป (฿[\d,.−-]+)$/)))out='City funds '+m[1]+' · Next area '+m[2];
+   else if((m=trimmed.match(/^เงินไม่พอ · ต้องเพิ่มอีก (฿[\d,.−-]+)$/)))out='Insufficient funds · Need '+m[1]+' more';
+   else if((m=trimmed.match(/^เงินไม่พอซื้อแผ่นที่ดิน · ต้องใช้\s*(฿[\d,.−-]+)$/)))out='Insufficient funds for land · Requires '+m[1];
+   else if((m=trimmed.match(/^ขยายเมืองอีก 1 แผ่น · ใช้เงิน\s*(฿[\d,.−-]+)$/)))out='Expand city by 1 area · Cost '+m[1];
    else if((m=trimmed.match(/^สลับไป (.+)$/))&&EN[m[1]])out='Switch to '+EN[m[1]].toLowerCase();
    else if((m=trimmed.match(/^บันทึก “(.+)” แล้วค่ะ$/)))out='Saved “'+m[1]+'”.';
    else if((m=trimmed.match(/^เขียนทับ “(.+)”$/)))out='Overwrite “'+m[1]+'”';
