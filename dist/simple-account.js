@@ -206,7 +206,7 @@
     for(const item of matched){
       const tr=document.createElement('tr');
       const label=document.createElement('td');
-      const name=document.createElement('strong');name.textContent=item.username||item.email||'ผู้เล่น';
+      const name=document.createElement('strong');if(item.username||item.email)name.dataset.noLocalize='';name.textContent=item.username||item.email||'ผู้เล่น';
       label.append(name);
       if(item.email&&item.username){
         const email=document.createElement('small');email.textContent=' '+item.email;

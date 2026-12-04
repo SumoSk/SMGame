@@ -1,11 +1,11 @@
 // 7.4 preview: presentation-only localization. Never translate save data or game identifiers.
-import { EN } from './locales/en.js?v=7.4-preview-city-e8c55e2';
+import { EN } from './locales/en.js?v=7.4-preview-qa-1983caf';
 import { EN_SUPPORT } from './locales/en-support.js?v=7.4-preview17';
 const KEY='smcity-language-v1';
 let language='th',observer=null,dialog=null;
 const originals=new WeakMap(),attributeOriginals=new WeakMap();
 const ATTRS=['title','aria-label','placeholder','alt'];
-const roots=["tools","subcategories","buildVariantPopup","dialogContent","inspectContent","toast","citySummaryStats","cityCommandBar","cityQuickModes","cityLevelButton","cityAdvisor","citizensDashboard","touristsDashboard","lessonChoice","planningCoverageTitle","missionFailureSummary","cityAiQuotaButton","day","moneyDelta","status","news","hint","mayorRail","mayorScoreHud","mayorPanel","missionDailyAuto","cityLesson","demand","buildDock","buildingQuickActions","landscapeQuickActions","memberGate","cityLevelCelebration","cityName","citySub","cityLeftRail","creatorMenu","trafficPairDashboard","aiPinPopover","missionSuccessCount","missionFailedCount","missionMoodCollector","missionSuccessDetails","missionFailedDetails","cameraRotateHint","mapLabel","developerChatDialog","developerChatOpen"];
+const roots=["tools","subcategories","buildVariantPopup","dialogContent","inspectContent","toast","citySummaryStats","cityCommandBar","cityQuickModes","cityLevelButton","cityAdvisor","citizensDashboard","touristsDashboard","lessonChoice","planningCoverageTitle","missionFailureSummary","cityAiQuotaButton","day","moneyDelta","status","news","hint","mayorRail","mayorScoreHud","mayorPanel","missionDailyAuto","cityLesson","demand","buildDock","buildingQuickActions","landscapeQuickActions","memberGate","cityLevelCelebration","cityName","citySub","cityLeftRail","creatorMenu","trafficPairDashboard","aiPinPopover","missionSuccessCount","missionFailedCount","missionMoodCollector","missionSuccessDetails","missionFailedDetails","cameraRotateHint","mapLabel","developerChatDialog","developerChatOpen","smcityCreator","guide","cancelMoveBuilding"];
 const skip='script,style,[contenteditable],#smcityLanguageDialog,[data-no-localize]';
 const days={'วันจันทร์':'Monday','วันอังคาร':'Tuesday','วันพุธ':'Wednesday','วันพฤหัสบดี':'Thursday','วันศุกร์':'Friday','วันเสาร์':'Saturday','วันอาทิตย์':'Sunday','จ.':'Mon','อ.':'Tue','พ.':'Wed','พฤ.':'Thu','ศ.':'Fri','ส.':'Sat','อา.':'Sun'};
 export function englishText(value){
@@ -25,6 +25,37 @@ export function englishText(value){
    if(errorPrefix)return value.replace(trimmed,()=>errorPrefixes[errorPrefix]+' '+englishText(trimmed.slice(errorPrefix.length).trim()));
    if((m=trimmed.match(/^เซิร์ฟเวอร์เซฟเกมตอบกลับ (\d+)$/)))return value.replace(trimmed,'Save server returned HTTP '+m[1]);
    if((m=trimmed.match(/^ดาวน์โหลดเซฟไม่สำเร็จ \(([^)]+)\)$/)))return value.replace(trimmed,'Save download failed ('+m[1]+')');
+   if((m=trimmed.match(/^เลเวล (\d+) · ต้องมีประชากรสูงสุด (\d+) คน \(อีก (\d+) คน\) และภารกิจสำเร็จอย่างน้อย 80% ณ ขณะนี้ · คะแนน (.+) · กล่องที่ยังไม่เปิด (\d+)$/)))return value.replace(trimmed,'Level '+m[1]+' · Peak population target '+m[2]+' ('+m[3]+' more) · At least 80% current mission success · Score '+m[4]+' · Unopened boxes '+m[5]);
+   if((m=trimmed.match(/^รถเดินทาง (\d+) คัน · รอคิว (\d+) คัน · คลิกที่รถเพื่อดูชีวิตประชาชน$/)))return value.replace(trimmed,'Traveling vehicles '+m[1]+' · Queued '+m[2]+' · Select a vehicle to view resident life');
+   if((m=trimmed.match(/^รถรอเส้นทาง (\d+) คัน · ข้อมูลเมือง → รายงานเมือง$/)))return value.replace(trimmed,'Vehicles awaiting routes '+m[1]+' · City data → City report');
+   if((m=trimmed.match(/^รถ (\d+) คันรอบนถนนอย่างน้อย 24 นาทีในเกม$/)))return value.replace(trimmed,m[1]+' vehicles waiting on roads for at least 24 game minutes');
+   if((m=trimmed.match(/^เพิ่มตำแหน่งงานให้คนว่างงาน (\d+) คน เช่น สำนักงาน โรงงาน หรือธุรกิจบริการ$/)))return value.replace(trimmed,'Add jobs for '+m[1]+' unemployed residents, such as offices, factories or service businesses');
+   if((m=trimmed.match(/^มีบ้านว่าง (\d+) ที่ รอคนเดินทางเข้าเมือง และเตรียมงานให้พร้อม$/)))return value.replace(trimmed,m[1]+' vacant homes · Wait for new residents to arrive and prepare jobs');
+   if((m=trimmed.match(/^ยังไม่มีงาน (\d+) คน · (?:มีตำแหน่งว่าง (\d+) ตำแหน่ง|ยังไม่มีตำแหน่งว่าง)$/)))return value.replace(trimmed,m[1]+' unemployed · '+(m[2]?m[2]+' vacancies':'No vacancies'));
+   if((m=trimmed.match(/^รถไม่มีเส้นทางหรือรอการกู้ (\d+) คัน และรอเส้นทางก่อนออก (\d+) คัน(?: · ผู้รอเดินทางไปบริการ\/งาน (\d+) คน)?$/)))return value.replace(trimmed,'Vehicles without routes or awaiting recovery: '+m[1]+' · Awaiting departure routes: '+m[2]+(m[3]?' · Residents awaiting service/work trips: '+m[3]:''));
+   if((m=trimmed.match(/^ตอนนี้มีชาวเมือง (\d+) คน Performance (\d+)%(?: และมีบ้านว่าง (\d+) ที่)? · ผู้รอบริการ (\d+) คน · รถทั้งหมด (\d+) คัน( · เวลาหยุดอยู่ กดเล่นต่อเพื่อให้ระบบเดินหน้า)?$/)))return value.replace(trimmed,'Residents '+m[1]+' · Performance '+m[2]+'%'+(m[3]?' · Vacant housing '+m[3]:'')+' · Awaiting services '+m[4]+' · Vehicles '+m[5]+(m[6]?' · Simulation paused. Press play to resume.':''));
+   if((m=trimmed.match(/^กำลังไป (\d+) คน อยู่ (\d+) คน รับได้ (\d+) คน$/)))return value.replace(trimmed,'On the way '+m[1]+' · Present '+m[2]+' · Capacity '+m[3]);
+   if((m=trimmed.match(/^ประตูเมืองทิศ(เหนือ|ตะวันออก|ใต้|ตะวันตก)$/)))return value.replace(trimmed,EN[m[1]]+' city gate');
+   if((m=trimmed.match(/^หมุนของตกแต่ง 90 องศา · ขณะนี้ (\d+) องศา$/)))return value.replace(trimmed,'Rotate decoration 90° · Current '+m[1]+'°');
+   if((m=trimmed.match(/^แจ้งเหตุจราจร · รถต้นเหตุ (\d+) คัน · กดช่วยเหลือ$/)))return value.replace(trimmed,'Traffic incident · '+m[1]+' affected vehicles · Tap to assist');
+   if((m=trimmed.match(/^(.+) กำลังมา (\d+) คัน ถึงอาคารแล้ว (\d+) คัน ความจุ (\d+) คัน$/)))return value.replace(trimmed,englishText(m[1])+' · Incoming '+m[2]+' · Arrived '+m[3]+' · Capacity '+m[4]);
+   if((m=trimmed.match(/^สรุปรอบ 06:00 · รายได้ (\d+)% · สุทธิ (.+)$/)))return value.replace(trimmed,'06:00 settlement · Revenue '+m[1]+'% · Net '+m[2]);
+   if((m=trimmed.match(/^ข้ามวัน · งดรายได้ประจำวัน · ค่าบำรุงรักษา (.+) · สุทธิ (.+)$/)))return value.replace(trimmed,'Day skipped · Daily income forfeited · Maintenance '+m[1]+' · Net '+m[2]);
+   if((m=trimmed.match(/^รื้อถนน (\d+) ช่อง\?$/)))return value.replace(trimmed,'Demolish '+m[1]+' road tiles?');
+   if(trimmed.endsWith('ถนนที่ขาดอาจทำให้อาคารเข้าออกไม่ได้')&&/^(ข้ามถนนหลัก|รวมเศษถนนที่หลุด|รถ \d+ คันจะกลับเข้าเมืองใหม่)/.test(trimmed))return value.replace(trimmed,trimmed.replace(/ข้ามถนนหลัก (\d+) ช่อง · /g,'Skip $1 main road tiles · ').replace(/รวมเศษถนนที่หลุด (\d+) ช่อง · /g,'Include $1 disconnected road tiles · ').replace(/รถ (\d+) คันจะกลับเข้าเมืองใหม่ · /g,'$1 vehicles will re-enter the city · ').replace('ถนนที่ขาดอาจทำให้อาคารเข้าออกไม่ได้',EN['ถนนที่ขาดอาจทำให้อาคารเข้าออกไม่ได้']));
+   if((m=trimmed.match(/^(.+) · อาคาร (\d+) แห่ง · (.+)$/)))return value.replace(trimmed,englishText(m[1])+' · Buildings '+m[2]+' · '+englishText(m[3]));
+   if((m=trimmed.match(/^พื้นที่บันทึกในเบราว์เซอร์เต็มค่ะ \((.+)\)$/)))return value.replace(trimmed,'Browser storage is full ('+m[1]+')');
+   if((m=trimmed.match(/^เบราว์เซอร์ไม่อนุญาตให้เก็บข้อมูลเว็บไซต์ค่ะ \((.+)\)$/)))return value.replace(trimmed,'Browser does not allow website storage ('+m[1]+')');
+   if((m=trimmed.match(/^จัดการเซฟ (.+)$/)))return value.replace(trimmed,'Manage save '+m[1]);
+   if((m=trimmed.match(/^(.+) ↕$/))&&EN[m[1]])return value.replace(trimmed,EN[m[1]]+' ↕');
+   if((m=trimmed.match(/^หน้า ([\d,]+) \/ ([\d,]+) · ([\d,]+) จาก ([\d,]+) ครั้งที่โหลด( \(กำลังโหลด\))?$/)))return value.replace(trimmed,'Page '+m[1]+' / '+m[2]+' · '+m[3]+' of '+m[4]+' loaded visits'+(m[5]?' (Loading)':''));
+   if((m=trimmed.match(/^โหลดแล้ว ([\d,]+) \/ ([\d,]+) ครั้ง$/)))return value.replace(trimmed,'Loaded '+m[1]+' / '+m[2]+' visits');
+   if((m=trimmed.match(/^โหลดครบ ([\d,]+) ครั้ง · อัปเดต (.+)$/)))return value.replace(trimmed,'Loaded all '+m[1]+' visits · Updated '+m[2]);
+   if((m=trimmed.match(/^แสดง 10 อันดับจาก ([\d,]+) กลุ่ม$/)))return value.replace(trimmed,'Top 10 of '+m[1]+' groups');
+   if((m=trimmed.match(/^พบ ([\d,]+) เซฟ \(สูงสุด ([\d,]+) รายการ\)$/)))return value.replace(trimmed,m[1]+' saves found (up to '+m[2]+')');
+   if((m=trimmed.match(/^พบ ([\d,]+) บัญชี \(แสดงสูงสุด 200 รายการ\)$/)))return value.replace(trimmed,m[1]+' accounts found (up to 200)');
+   if((m=trimmed.match(/^อัปเดต (.+)$/)))return value.replace(trimmed,'Updated '+m[1]);
+   if((m=trimmed.match(/^โหลดเซฟ (.+) ของ (.+)$/)))return value.replace(trimmed,'Load save '+m[1]+' by '+m[2]);
    const targetTitle=trimmed.match(/^(ด่วน! ไฟไหม้ที่|ด่วน! ไฟดับที่|แขกร้องเรียนที่) (.+)$/);
    if(targetTitle){const template=EN[targetTitle[1]+' {target}'];if(template)out=template.replace('{target}',()=>englishText(targetTitle[2]));}
    else if((m=trimmed.match(/^(.+?)\s+(#[0-9]+)$/))&&(EN[m[1]]??EN_SUPPORT[m[1]]))out=(EN[m[1]]??EN_SUPPORT[m[1]])+' '+m[2];

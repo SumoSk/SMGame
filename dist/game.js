@@ -2731,7 +2731,7 @@ if(northPhuketEntry()){
  const x=PHUKET_ENTRY_X,z=phuketCoastNorthY(x)+1.5;
  poly([[x-2.45,0],[x+2.45,0],[x+2.45,z],[x-2.45,z]].map(([a,b])=>screen(a,b)),'#d8dfd8','#516870');
  poly([[x-1.86,-18],[x+1.86,-18],[x+1.86,0],[x-1.86,0]].map(([a,b])=>screen(a,b)),'#555957');
- if(cam.z>.65){const [sx,sy]=screen(x-13,-5);ctx.fillStyle='#163e47';ctx.fillRect(sx-49,sy-14,98,28);ctx.fillStyle='#ffe1ac';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 12px Tahoma,sans-serif';ctx.fillText('จังหวัดพังงา',sx,sy,92);}
+ if(cam.z>.65){const [sx,sy]=screen(x-13,-5);ctx.fillStyle='#163e47';ctx.fillRect(sx-49,sy-14,98,28);ctx.fillStyle='#ffe1ac';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 12px Tahoma,sans-serif';ctx.fillText(window.SMCityLanguage?.get()==='en'?'Phang Nga Province':'จังหวัดพังงา',sx,sy,92);}
 }else{
 // A compact Phang Nga headland extends slightly beyond x=0 (the car gate).
 const phangNgaCoast=[];for(let y=120;y<=180;y+=1)phangNgaCoast.push([phangNgaShoreX(y),y]);
@@ -2749,7 +2749,7 @@ if(cam.z>.65){
  ctx.strokeStyle='#d9b565';ctx.lineWidth=2;ctx.strokeRect(sx-w/2,sy-h/2,w,h);
  ctx.fillStyle='#ffe1ac';ctx.textAlign='center';ctx.textBaseline='middle';
  ctx.font=`700 ${Math.max(10,13*Math.min(1.6,cam.z))}px Tahoma,sans-serif`;
- ctx.fillText('จังหวัดพังงา',sx,sy,w-8);
+ ctx.fillText(window.SMCityLanguage?.get()==='en'?'Phang Nga Province':'จังหวัดพังงา',sx,sy,w-8);
 }
 }
 ctx.strokeStyle='#d0e9d68a';ctx.lineWidth=1;for(let yy=Math.max(0,y0);yy<Math.min(300,y1);yy+=5){const p=screen(phuketCoastX(yy)-6,yy);ctx.beginPath();ctx.moveTo(p[0]-32*cam.z,p[1]);ctx.quadraticCurveTo(p[0]-20*cam.z,p[1]-3,p[0]-8*cam.z,p[1]);ctx.stroke();}
@@ -4907,7 +4907,7 @@ if(renderer3d){renderer3d.render({state,cam,mapCover:mapCoverPreview(),hover:vis
 drawPlanningCoverage2D(planningCoverageData(visualHover),'highlights');
  drawDemolitionPreview2D(demolitionPreview);
 if(hover&&tool!=='hand'&&!ROADS[tool]){if(CATALOG[tool])drawBuilding({key:tool,x:visualHover.x,y:visualHover.y,rotation:placement.rotation||0},true);else if(!demolitionPreview){const cells=drag?.cells||[owner(id(hover.x,hover.y))];for(const i of cells){const [x,y]=xy(i),s=screen(x,y);ctx.fillStyle=tool.startsWith('erase')?'#df7e6c99':'#fbe3989c';ctx.fillRect(s[0],s[1],T*cam.z,T*cam.z*.78);}}}
-if(state.buildings.size===0){const p=screen(154,143);ctx.fillStyle='#214c3ac9';ctx.font=`500 ${Math.max(12,14*cam.z)}px 'Noto Sans Thai',Tahoma`;ctx.fillText('เมืองใหม่ เริ่มจากถนนเส้นแรก',p[0],p[1]);ctx.font=`${Math.max(10,11*cam.z)}px 'Noto Sans Thai',Tahoma`;ctx.fillStyle='#3f6148';ctx.fillText('ถนนหลัก 8 เลนพร้อมแล้ว · เลือกถนนกลางเพื่อต่อเข้าเมือง',p[0],p[1]+22*cam.z);}
+if(state.buildings.size===0){const p=screen(154,143);ctx.fillStyle='#214c3ac9';ctx.font=`500 ${Math.max(12,14*cam.z)}px 'Noto Sans Thai',Tahoma`;ctx.fillText(window.SMCityLanguage?.get()==='en'?'A new city starts with its first road':'เมืองใหม่ เริ่มจากถนนเส้นแรก',p[0],p[1]);ctx.font=`${Math.max(10,11*cam.z)}px 'Noto Sans Thai',Tahoma`;ctx.fillStyle='#3f6148';ctx.fillText(window.SMCityLanguage?.get()==='en'?'The eight-lane main road is ready · Connect a medium road':'ถนนหลัก 8 เลนพร้อมแล้ว · เลือกถนนกลางเพื่อต่อเข้าเมือง',p[0],p[1]+22*cam.z);}
 }
 function owner(i){return state.roads.has(i)?i:state.footprint[i]>=0?state.footprint[i]:i;}
 function addNews(text){news.unshift({time:state.time,text});news=news.slice(0,15);}
