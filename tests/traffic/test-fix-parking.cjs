@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path');
 process.env.SMCITY_SOURCE||=path.join(__dirname,'../../dist/game.js');
-const {boot}=require('./audit-harness.cjs');
+const {bootFlat:boot}=require('./audit-harness.cjs');
 const extra='isAirTraffic,cellAvailable,trafficCellKey,occupyParkingExit,activeOppositeExit,rebuildFootprint,lotPathLength,physicalTrafficLimit,beginTrafficSpatial,updateTrafficSpatial,get testTrafficSpatial(){return trafficSpatial;},set testTrafficSpatial(value){trafficSpatial=value;}';
 const output={};
 function fresh(){const {game:g}=boot(extra);g.reset();g.state.money=1e9;g.state.buildingQuota=Object.fromEntries(Object.keys(g.CATALOG).map(k=>[k,1000]));g.state.speed=1;return g;}

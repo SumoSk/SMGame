@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path');
 process.env.SMCITY_SOURCE??=path.join(__dirname,'../../dist/game.js');
-const {boot}=require('./audit-harness.cjs');
+const {bootFlat:boot}=require('./audit-harness.cjs');
 const FPSES=[12.5,30,60,120],SPEEDS=[1,2,5,20],Q=.08,MAX=16;
 const result={source:process.env.SMCITY_SOURCE,following:[],cheap100:[],trips100:[],boundary100:[],caps:[],cpuCap:[],lifecycle:[],classification:[],decay:[]};
 function quiet(g){g.state.lastImmigration=1e9;g.state.lastPass=1e9;g.state.nextActivityCheck=1e9;g.state.morningPlanningDay=0;}

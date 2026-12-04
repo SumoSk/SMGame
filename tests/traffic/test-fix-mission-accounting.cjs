@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),crypto=require('node:crypto');
 process.env.SMCITY_SOURCE??=path.join(__dirname,'../../dist/game.js');
-const {boot}=require('./audit-harness.cjs');
+const {bootFlat:boot}=require('./audit-harness.cjs');
 function fixture(key='restaurant_starter'){
  const {game:g}=boot('startResidentService,finishResidentService,settleExpiredMissionResults,activityKey');g.reset();
  const home=g.buildBuilding('home_starter',152,132,true,1),venue=g.buildBuilding(key,152,141,true,1);assert(home&&venue);

@@ -19,7 +19,7 @@ function encode(value){return JSON.stringify(value,(k,v)=>{
 function stateSnapshot(g,includeCaches=false){return encode(Object.fromEntries(Object.entries(g.state).filter(([k])=>includeCaches||!['routeCache','junctionCache','junctionLayoutCache'].includes(k))));}
 function sameSnapshot(actual,expected,message){if(actual===expected)return;const a=JSON.parse(actual),b=JSON.parse(expected),keys=[...new Set([...Object.keys(a),...Object.keys(b)])].filter(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]));assert.deepEqual(keys,[],message+' changed state keys');}
 function boot(oracle){
- const g=harness.boot('restoreOutingBaseline(){chooseCityOuting=('+originalChoose+');},callChoose(c,r){return chooseCityOuting(c,r);},installOutingHooks(h){chooseCityOuting=h("chooseCityOuting",chooseCityOuting);tripRoute=h("tripRoute",tripRoute);buildingTravelEstimate=h("buildingTravelEstimate",buildingTravelEstimate);}').game;
+ const g=harness.bootFlat('restoreOutingBaseline(){chooseCityOuting=('+originalChoose+');},callChoose(c,r){return chooseCityOuting(c,r);},installOutingHooks(h){chooseCityOuting=h("chooseCityOuting",chooseCityOuting);tripRoute=h("tripRoute",tripRoute);buildingTravelEstimate=h("buildingTravelEstimate",buildingTravelEstimate);}').game;
  if(oracle)g.restoreOutingBaseline();
  g.installOutingHooks((name,fn)=>function(...args){if(active){active.calls[name]=(active.calls[name]||0)+1;if(name==='tripRoute')active.routes.push(args.slice(0,5));}return fn.apply(this,args);});
  return g;

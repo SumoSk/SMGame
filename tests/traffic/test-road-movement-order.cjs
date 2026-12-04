@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 process.env.SMCITY_SOURCE??=path.join(__dirname,'../../dist/game.js');
-const {boot}=require('./audit-harness.cjs');
+const {bootFlat:boot}=require('./audit-harness.cjs');
 const oracle=fs.readFileSync(path.join(__dirname,'roadMovementOrder.oracle.txt'),'utf8');
 const extra='roadMovementOrder,roadCellKey,occupy,beginTrafficSpatial,updateTrafficSpatial,motionPlans,roadEditAnchors,motionDirection,oldRoadMovementOrder:'+oracle+',set auditOrder(fn){roadMovementOrder=fn;},set auditMotionPlan(fn){motionPlan=fn;},set auditMotionDirection(fn){motionDirection=fn;},set auditTrafficSpatial(value){trafficSpatial=value;}';
 const candidate=boot(extra).game,reference=boot(extra).game;

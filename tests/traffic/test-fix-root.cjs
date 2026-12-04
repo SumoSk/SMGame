@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path');
 process.env.SMCITY_SOURCE??=path.join(__dirname,'../../dist/game.js');
-const {boot}=require('./audit-harness.cjs'),results=[];
+const {bootFlat:boot}=require('./audit-harness.cjs'),results=[];
 function fixture(extra=''){const s=boot(extra);const g=s.game;g.reset();const b=g.buildBuilding('home_starter',152,140,true,1);assert(b);g.immigration();return {...s,b};}
 function test(name,fn){fn();results.push({name,passed:true});}
 test('loaded move-in citizens retain real trips and home reservations',()=>{

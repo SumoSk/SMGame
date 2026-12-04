@@ -13,14 +13,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Targeted tests
+      - name: Mayor
+        run: node tests/mayor/regression.cjs
+      - name: All traffic suites
+        if: always()
         shell: bash
         run: |
-          set -e
-          node --check dist/game.js
-          node tests/traffic/motion-geometry-tests.cjs
-          node tests/traffic/test-parallel-bends.cjs
-          node tests/traffic/test-level-celebration.cjs
-          node tests/traffic/test-opaque-water-order.cjs
-          node tests/mayor/regression.cjs
-          node tests/traffic/test-mixed-road-bends.cjs
+          failures=0
+          for f in tests/traffic/test-*.cjs tests/traffic/motion-geometry-tests.cjs; do
+            echo "::group::$f"
+            if timeout 100s node "$f"; then echo "PASS $f"; else echo "FAIL $f"; failures=$((failures+1)); fi
+            echo "::endgroup::"
+          done
+          echo "Failures: $failures"
+          exit "$failures"

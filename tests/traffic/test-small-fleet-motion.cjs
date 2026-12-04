@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path'),crypto=require('node:crypto'),fs=require('node:fs');
 process.env.SMCITY_SOURCE??=path.join(__dirname,'../../dist/game.js');
-const {boot}=require('./audit-harness.cjs');
+const {bootFlat:boot}=require('./audit-harness.cjs');
 // Exact pre-interpolation scheduler. It is injected into the same lexical
 // scope as the candidate, so these controls need no external baseline file.
 const schedulerOracle=`function(dt){
