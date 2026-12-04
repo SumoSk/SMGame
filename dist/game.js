@@ -3738,9 +3738,10 @@ function motionPlan(v){
  }
  const nodes=new Float64Array(n);for(let i=0;i<n;i++)nodes[i]=distanceAt(route[i]);
  for(const c of corners){c.startDistance=distanceAt(c.startU);c.endDistance=distanceAt(c.endU);}
- const junctions=[];
+ const junctions=[];let junctionCornerIndex=0;
  for(let i=1;i<n-1;i++)if(trafficConflictNode(path[i])){
-  const road=state.roads.get(path[i]),turn=corners.find(c=>c.pos===i);
+  while(junctionCornerIndex<corners.length&&corners[junctionCornerIndex].pos<i)junctionCornerIndex++;
+  const turn=corners[junctionCornerIndex]?.pos===i?corners[junctionCornerIndex]:undefined;
   const layout=junctionDetails(path[i]),halfIn=motionDirection(path,i-1)%2===0?layout.halfX:layout.halfY,halfOut=motionDirection(path,i)%2===0?layout.halfX:layout.halfY;
   const endU=Math.min(route[n-1],route[i]+halfOut);
   if(roadAnchor&&endU+TRAFFIC_RULES.vehicleHalfLength<roadAnchor.u&&!ownsJunctionPass(v,i))continue;
@@ -9063,7 +9064,12 @@ function convergingLanePair(v,other,plan,s,otherPose,origin){
  const axis=DIR[d],op=motionPlan(other),os=motionDistance(other,op);
  // Crossing traffic and actual turns keep their existing intersection rules.
  if(plan.turns.some(t=>t.endDistance>s-.2&&t.startDistance<s+3.5)||op.turns.some(t=>t.endDistance>os-.2&&t.startDistance<os+3.5))return null;
- const shifting=(p,at)=>(p.laneShifts??=p.pieces.filter(t=>!t.turn&&!t.line)).find(t=>t.endDistance>at-.5&&t.startDistance<at+3.5&&Math.abs((t.p3.x-t.p0.x)*axis[1]-(t.p3.y-t.p0.y)*axis[0])>.08);
+ const shifting=(p,at)=>{
+  const shifts=p.laneShifts??=p.pieces.filter(t=>!t.turn&&!t.line);
+  let lo=0,hi=shifts.length;
+  while(lo<hi){const mid=(lo+hi)>>1;if(shifts[mid].endDistance<=at-.5)lo=mid+1;else hi=mid;}
+  for(let j=lo;j<shifts.length;j++){const t=shifts[j];if(t.startDistance>=at+3.5)break;if(Math.abs((t.p3.x-t.p0.x)*axis[1]-(t.p3.y-t.p0.y)*axis[0])>.08)return t;}
+ };
  const shift=shifting(plan,s),otherShift=shifting(op,os);if(!shift&&!otherShift)return null;
  if(Math.abs((otherPose.x-origin.x)*axis[1]-(otherPose.y-origin.y)*axis[0])<.08)return null;
  let shared=false;
