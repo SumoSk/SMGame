@@ -93,15 +93,15 @@
   if(!session){updateBadge(0);updateRole(false);return;}
   polling=true;try{const d=await request('unread');updateRole(d.developer===true);updateBadge(d.unread);if(dialog.open)$('dcAdmin').hidden=!dev||mode!=='player';}catch{}finally{polling=false;}
  }
- function switchMode(next,id=null){if(dialog.open)saveDraft();mode=next;peer=id;cursor=null;revision++;$('dcMessages').replaceChildren();$('dcInbox').replaceChildren();$('dcMore').hidden=true;$('dcInbox').hidden=next!=='inbox';$('dcMessages').hidden=next==='inbox';$('dcForm').hidden=next==='inbox';$('dcCategory').hidden=next==='admin';$('dcBack').hidden=next!=='admin'&&next!=='inbox';$('dcBack').textContent=next==='inbox'?'‹ แชทของฉัน':'‹ กล่องข้อความ';$('dcAdmin').hidden=!(dev&&next==='player');$('dcResolve').hidden=next!=='admin';$('dcTitle').textContent=next==='inbox'?'กล่องข้อความผู้พัฒนา':'แชทกับผู้พัฒนา';$('dcText').value='';$('dcImage').value='';$('dcAttachment').textContent='';$('dcRemoveImage').hidden=true;attachment=null;sendId=null;restoreDraft();resizeText();}
+ function switchMode(next,id=null){if(dialog.open)saveDraft();mode=next;peer=id;cursor=null;revision++;$('dcMessages').replaceChildren();$('dcInbox').replaceChildren();$('dcMore').hidden=true;$('dcInbox').hidden=next!=='inbox';$('dcMessages').hidden=next==='inbox';$('dcForm').hidden=next==='inbox';$('dcCategory').hidden=next==='admin';$('dcBack').hidden=next!=='admin'&&next!=='inbox';$('dcBack').textContent=next==='inbox'?'‹ แชทของฉัน':'‹ กล่องข้อความ';$('dcAdmin').hidden=!(dev&&next==='player');$('dcResolve').hidden=next!=='admin';$('dcTitle').removeAttribute('data-no-localize');$('dcTitle').textContent=next==='inbox'?'กล่องข้อความผู้พัฒนา':'แชทกับผู้พัฒนา';$('dcText').value='';$('dcImage').value='';$('dcAttachment').textContent='';$('dcRemoveImage').hidden=true;attachment=null;sendId=null;restoreDraft();resizeText();}
  function scope(){return mode==='admin'?{admin:true,accountId:peer}:{};}
  const names={message:'ข้อความ',bug:'แจ้งบัค',idea:'เสนอไอเดีย'};
  function message(m){
   const item=document.createElement('article'),mine=(mode==='admin'?m.sender==='developer':m.sender==='player');
   if(mine)item.className='mine';
   const bubble=document.createElement('div');bubble.className='dc-bubble';item.append(bubble);
-  const meta=document.createElement('small');meta.textContent=(m.sender==='developer'?'ผู้พัฒนา':'ผู้เล่น')+' · '+(names[m.category]||'ข้อความ')+' · '+new Date(m.created_at).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'});
-  if(m.body){const p=document.createElement('p');p.textContent=m.body;bubble.append(p);}
+  const meta=document.createElement('small');const sender=document.createElement('span'),category=document.createElement('span');sender.textContent=m.sender==='developer'?'ผู้พัฒนา':'ผู้เล่น';category.textContent=names[m.category]||'ข้อความ';meta.append(sender,' · ',category,' · '+new Date(m.created_at).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'}));
+  if(m.body){const p=document.createElement('p');p.dataset.noLocalize='';p.textContent=m.body;bubble.append(p);}
   if(typeof m.image==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(m.image)){const img=document.createElement('img');img.src=m.image;img.alt='ภาพแนบ';img.loading='lazy';bubble.append(img);}
   if(m.category==='bug'&&(m.game_version||m.game_day)){const info=document.createElement('small');info.textContent=[m.game_version,m.game_day].filter(Boolean).join(' · ');bubble.append(info);}
   item.append(meta);return item;
@@ -131,7 +131,7 @@
   try{
    const d=await request('inbox',{page});if(rev!==revision||!dialog.open)return;
    inboxPage=page;const box=$('dcInbox');box.replaceChildren();
-   for(const t of d.threads||[]){const b=document.createElement('button');b.type='button';if(t.unread)b.className='dc-unread';b.textContent=t.username+' · '+(t.status==='resolved'?'แก้ไขแล้ว':'เปิดอยู่')+(t.unread?' · ใหม่ '+t.unread:'');b.onclick=()=>{if(working)return;switchMode('admin',t.account_id);$('dcTitle').textContent=t.username;void read();};box.append(b);}
+   for(const t of d.threads||[]){const b=document.createElement('button');b.type='button';if(t.unread)b.className='dc-unread';const username=document.createElement('span'),state=document.createElement('span');username.dataset.noLocalize='';username.textContent=t.username;state.textContent=t.status==='resolved'?'แก้ไขแล้ว':'เปิดอยู่';b.append(username,' · ',state);if(t.unread){const unread=document.createElement('span');unread.textContent='ใหม่ '+t.unread;b.append(' · ',unread);}b.onclick=()=>{if(working)return;switchMode('admin',t.account_id);$('dcTitle').dataset.noLocalize='';$('dcTitle').textContent=t.username;void read();};box.append(b);}
    for(const [show,label,p] of [[page>0,'‹ ก่อนหน้า',page-1],[d.more,'ถัดไป ›',page+1]])if(show){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>void inbox(p);box.append(b);}
    status(d.threads?.length?'':'ยังไม่มีข้อความจากผู้เล่น');
   }catch(e){if(rev===revision)status(e.message||'โหลดไม่สำเร็จ');}finally{working=false;}

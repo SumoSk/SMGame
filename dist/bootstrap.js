@@ -1,4 +1,4 @@
-import { initLanguage } from './i18n.js?v=7.4-preview15';
+import { initLanguage } from './i18n.js?v=7.4-preview16';
 await initLanguage();
 import { TrafficRenderer } from './renderer3d.js?v=7.3';
 window.createTrafficRenderer=canvas=>new TrafficRenderer(canvas);
@@ -11,4 +11,4 @@ await import('./save-storage.js?v=legacy-save-off-20261110');
 
 
 
-await import('./developer-chat.js?v=manual-chat-20261128');
+await import('./developer-chat.js?v=7.4-preview16');

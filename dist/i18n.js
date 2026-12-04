@@ -1,12 +1,12 @@
 // 7.4 preview: presentation-only localization. Never translate save data or game identifiers.
 import { EN } from './locales/en.js?v=7.4-preview14-traffic';
-import { EN_SUPPORT } from './locales/en-support.js?v=7.4-preview15';
+import { EN_SUPPORT } from './locales/en-support.js?v=7.4-preview16';
 const KEY='smcity-language-v1';
 let language='th',observer=null,dialog=null;
 const originals=new WeakMap(),attributeOriginals=new WeakMap();
 const ATTRS=['title','aria-label','placeholder','alt'];
-const roots=["tools","subcategories","buildVariantPopup","dialogContent","inspectContent","toast","citySummaryStats","cityCommandBar","cityQuickModes","cityLevelButton","cityAdvisor","citizensDashboard","touristsDashboard","lessonChoice","planningCoverageTitle","missionFailureSummary","cityAiQuotaButton","day","moneyDelta","status","news","hint","mayorRail","mayorScoreHud","mayorPanel","missionDailyAuto","cityLesson","demand","buildDock","buildingQuickActions","landscapeQuickActions","memberGate","cityLevelCelebration","cityName","citySub","cityLeftRail","creatorMenu","trafficPairDashboard","aiPinPopover","missionSuccessCount","missionFailedCount","missionMoodCollector","missionSuccessDetails","missionFailedDetails","cameraRotateHint"];
-const skip='script,style,textarea,[contenteditable],#developerChatOpen,#smcityLanguageDialog,[data-no-localize]';
+const roots=["tools","subcategories","buildVariantPopup","dialogContent","inspectContent","toast","citySummaryStats","cityCommandBar","cityQuickModes","cityLevelButton","cityAdvisor","citizensDashboard","touristsDashboard","lessonChoice","planningCoverageTitle","missionFailureSummary","cityAiQuotaButton","day","moneyDelta","status","news","hint","mayorRail","mayorScoreHud","mayorPanel","missionDailyAuto","cityLesson","demand","buildDock","buildingQuickActions","landscapeQuickActions","memberGate","cityLevelCelebration","cityName","citySub","cityLeftRail","creatorMenu","trafficPairDashboard","aiPinPopover","missionSuccessCount","missionFailedCount","missionMoodCollector","missionSuccessDetails","missionFailedDetails","cameraRotateHint","developerChatDialog","developerChatOpen"];
+const skip='script,style,[contenteditable],#smcityLanguageDialog,[data-no-localize]';
 const days={'วันจันทร์':'Monday','วันอังคาร':'Tuesday','วันพุธ':'Wednesday','วันพฤหัสบดี':'Thursday','วันศุกร์':'Friday','วันเสาร์':'Saturday','วันอาทิตย์':'Sunday','จ.':'Mon','อ.':'Tue','พ.':'Wed','พฤ.':'Thu','ศ.':'Fri','ส.':'Sat','อา.':'Sun'};
 export function englishText(value){
  if(typeof value!=='string'||!/[\u0e00-\u0e7f]/.test(value))return value;
@@ -27,6 +27,7 @@ export function englishText(value){
    if((m=trimmed.match(/^ดาวน์โหลดเซฟไม่สำเร็จ \(([^)]+)\)$/)))return value.replace(trimmed,'Save download failed ('+m[1]+')');
    const targetTitle=trimmed.match(/^(ด่วน! ไฟไหม้ที่|ด่วน! ไฟดับที่|แขกร้องเรียนที่) (.+)$/);
    if(targetTitle)out=EN[targetTitle[1]+' {target}'].replace('{target}',englishText(targetTitle[2]));
+   else if((m=trimmed.match(/^ใหม่ (\d+)$/)))out='New '+m[1];
    else if((m=trimmed.match(/^([+-−]?[\d,.]+) (บาท|แห่ง|จุด|คัน)$/)))out=m[2]==='บาท'?(m[1].startsWith('-')||m[1].startsWith('−')||m[1].startsWith('+')?m[1][0]+'฿'+m[1].slice(1):'฿'+m[1]):m[1]+' '+({'แห่ง':'buildings','จุด':'credits','คัน':'vehicles'}[m[2]]);
    else if((m=trimmed.match(/^(เงินในคลัง|เงินที่ต้องจ่าย|เงินสนับสนุน|ค่าก่อสร้าง) ([\d,.]+) บาท$/)))out=({'เงินในคลัง':'Treasury','เงินที่ต้องจ่าย':'Payment required','เงินสนับสนุน':'Funding','ค่าก่อสร้าง':'Construction cost'}[m[1]])+' ฿'+m[2];
    else if((m=trimmed.match(/^อัตราเดินทางสำเร็จตอนนี้ ([\d.]+)%$/)))out='Current travel success rate '+m[1]+'%';
@@ -87,7 +88,7 @@ export function englishText(value){
 }
 function eligible(el){return !!el&&!el.closest(skip);}
 function textNode(n){
- if(!eligible(n.parentElement))return;
+ if(!eligible(n.parentElement)||n.parentElement.closest('textarea'))return;
  const old=originals.get(n),current=n.nodeValue;
  if(language==='th'){if(old&&current===old.translated)n.nodeValue=old.source;originals.delete(n);return;}
  if(old&&current===old.translated)return;
