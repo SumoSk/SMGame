@@ -20,6 +20,85 @@ const HOTFIX_EN=Object.freeze({
  'เรียงตามจำนวนรถ':'Sort by vehicle count',
  'แชทผู้พัฒนา':'Dev chat'
 });
+const CLEANUP_EN=Object.freeze({
+  "รอตารางกิจกรรม": "Awaiting activity schedules",
+  "เมื่อมีประชาชนและแผนเดินทาง จะเห็นช่วงเวลาได้ที่นี่": "Peak times will appear once residents have travel plans.",
+  "เมื่อมีนักท่องเที่ยวและแผนเดินทาง จะเห็นช่วงเวลาได้ที่นี่": "Peak times will appear once tourists have travel plans.",
+  "🧱 เมืองควรเตรียมอะไร": "🧱 What the city needs",
+  "🧱 เตรียมที่เที่ยวและที่พัก": "🧱 Attractions and accommodation needs",
+  "แผนทั้งรอบ + สถานะตอนนี้": "Cycle forecast + current status",
+  "จำนวนกิจกรรมที่เริ่มตามตารางในแต่ละชั่วโมง รวมกลับบ้าน · สีเข้ม = มีกิจกรรมมากในประเภทนั้น · เลื่อนดูได้ถึงเช้าวันถัดไป": "Scheduled activity starts per hour, including trips home. Darker cells mean more activities of that type. Scroll to the next morning.",
+  "เป็นประมาณการจากตารางชีวิต ไม่ใช่ประวัติการใช้บริการจริง และจะเปลี่ยนเมื่อแผนเปลี่ยน": "Estimates from life schedules, not actual service usage. Updated when plans change.",
+  "เป็นประมาณการจากตารางชีวิต ไม่ใช่ประวัติการใช้บริการจริง และจะเปลี่ยนเมื่อแผนเปลี่ยน · ไม่รวมผู้ที่จะเข้าเมืองในอนาคต": "Estimates from life schedules, not actual service usage. Updated when plans change; excludes future arrivals.",
+  "🏢 ไปทำงาน": "🏢 Work",
+  "🍜 ร้านอาหาร": "🍜 Restaurants",
+  "🛍️ ร้านค้า": "🛍️ Shops",
+  "🏬 ห้างสรรพสินค้า": "🏬 Shopping malls",
+  "🌳 สวนสาธารณะ": "🌳 Parks",
+  "🎵 ผับ": "🎵 Pubs",
+  "🎲 คาสิโน": "🎲 Casinos",
+  "🛎️ โรงแรม": "🛎️ Hotels",
+  "🏡 กลับบ้าน": "🏡 Return home",
+  "เตรียมไว้": "Available",
+  "ยังไม่มี": "Not available",
+  "ไปทำงาน": "Work",
+  "กลับบ้าน": "Return home",
+  "ทำงาน": "Work",
+  "ไม่มีคำสั่งทันเวลา ต้องเบิกงบสำรอง": "No decision was made in time; emergency reserves were needed.",
+  "ข้อร้องเรียนเพิ่มขึ้นเพราะไม่ได้รับคำตอบ": "Complaints increased because no response was given.",
+  "เมืองถูกตำหนิว่าขาดการประสานงาน": "The city was criticized for poor coordination.",
+  "ชุมชนไม่ได้คำตอบและร้องเรียนต่อสื่อ": "The community received no response and contacted the media.",
+  "ข้อร้องเรียนแพร่กระจายโดยไม่มีคำชี้แจง": "Complaints spread without an official explanation.",
+  "ข่าวถูกเผยแพร่โดยไม่มีคำชี้แจง": "The news was published without an official explanation.",
+  "เหตุการณ์กลายเป็นข่าว ทั้งสองฝ่ายไม่พอใจ": "The incident made the news, leaving both sides dissatisfied.",
+  "ขอให้เจ้าหน้าที่ตรวจเอกสารก่อนรับ": "Ask officials to review the documents before accepting.",
+  "เอกสารผ่านการตรวจและเงินถูกโอนเข้าคลัง": "The documents passed review and the funds were transferred to the treasury.",
+  "ขอให้ส่งรายละเอียดการใช้งานก่อน": "Request usage details first.",
+  "เอกสารครบและเมืองได้รับโควตาตามสิทธิ์": "The paperwork was complete and the city received its eligible allocation.",
+  "฿ เงิน 1 ล้าน": "฿ 1 million",
+  "🏎️ รถ F1 ทั้ง 4 แบบ": "🏎️ All 4 F1 car types",
+  "✦ แยก AI +1 โควต้า": "✦ +1 AI junction credit",
+  "ใช้ 1 โควต้าแทนเงิน 1,000,000 บาทได้ที่ทางแยกที่ยังไม่มี AI · ถอด AI เพื่อคืนโควต้าไปติดตั้งที่แยกอื่นฟรี · โควต้าไม่หมดอายุ": "Use one credit instead of ฿1,000,000 at a junction without AI. Remove AI to reclaim the credit and install it elsewhere for free. Credits never expire.",
+  "ทุกทริปน้ำหนักเท่ากัน · ถึงสาย = ไม่สำเร็จ · ต่ำกว่า 80% งดรับนักท่องเที่ยว ต่ำกว่า 70% งดรับประชาชนเพิ่ม": "All trips count equally. Late arrival means failure. Below 80%, tourist arrivals stop; below 70%, new resident arrivals stop.",
+  "ภาษีปกติ 500 บาท ทำงานสาย 400 บาท พลาดงาน 250 บาท กิจกรรมอื่นไม่ลดภาษี ถนนหลักไม่มีค่าดูแล": "Standard tax: ฿500; late to work: ฿400; missed work: ฿250. Other activities do not reduce tax. Main roads have no maintenance cost.",
+  "วินาที/บล็อก = เวลาเดินทางรวมของเที่ยวที่ถึง × 60 ÷ ระยะทางรวมที่วัดได้": "Seconds per tile = total travel time of completed trips × 60 ÷ total measured distance.",
+  "เริ่มเมืองบนเกาะภูเก็ต พร้อมถนนหลัก 8 เลนและเงิน 500,000 บาท": "Start a city on Phuket Island with an eight-lane main road and ฿500,000.",
+  "โอกาสออกรางวัลแต่ละประเภทเท่ากัน · 1 กล่องต่อ 1 เลเวล": "All reward types have equal odds · One crate per level",
+  "กิจกรรมตามแผน": "Scheduled activities",
+  "รอจริง": "Currently waiting",
+  "มากสุด": "Peak",
+  "ตำแหน่งงาน": "Jobs",
+  "ความจุ": "Capacity",
+  "ว่างตอนนี้": "Free now"
+});
+
+function lifeEnglish(t){
+ let m;
+ const n='[\\d,.]+', time='\\d{2}:\\d{2}–\\d{2}:\\d{2}';
+ const kinds={'ไปทำงาน':'Work','ทำงาน':'Work','ร้านอาหาร':'Restaurants','ร้านค้า':'Shops','ห้างสรรพสินค้า':'Shopping malls','สวนสาธารณะ':'Parks','ผับ':'Pubs','คาสิโน':'Casinos','โรงแรม':'Hotels','กลับบ้าน':'Return home'};
+ const kindLabel=k=>kinds[k]??EN[k]??EN_SUPPORT[k];
+ if((m=t.match(/^🗓️\s*แผนกิจกรรมของ\s*([\d,.]+) \/ ([\d,.]+) คนที่ยังอยู่ในระบบ(?: · ([\d,.]+) กิจกรรมยังไม่ระบุอาคาร)?$/u)))return '🗓️ Activity plans for '+m[1]+' / '+m[2]+' people in the city'+(m[3]?' · '+m[3]+' activities without an assigned building':'');
+ if((m=t.match(/^([\d,.]+) กิจกรรมตามแผน(?: · มากสุด (\d{2}:\d{2}–\d{2}:\d{2}))?$/)))return m[1]+' scheduled activities'+(m[2]?' · Peak '+m[2]:'');
+ if((m=t.match(/^([\d,.]+) อาคาร · (ตำแหน่งงาน|ความจุ) ([\d,.]+) · ว่างตอนนี้ ([\d,.]+)$/)))return m[1]+' buildings · '+(m[2]==='ตำแหน่งงาน'?'Jobs':'Capacity')+' '+m[3]+' · Free now '+m[4];
+ if((m=t.match(/^รอจริง ([\d,.]+)$/)))return 'Currently waiting: '+m[1];
+ if((m=t.match(/^มากสุด (\d{2}:\d{2}–\d{2}:\d{2})$/)))return 'Peak '+m[1];
+ if((m=t.match(/^(.+?) (\d{2}:\d{2}–\d{2}:\d{2}) · ([\d,.]+) กิจกรรม$/))&&kindLabel(m[1]))return kindLabel(m[1])+' '+m[2]+' · '+m[3]+' activities';
+ if((m=t.match(/^([\d,.]+) กิจกรรม · (.+)$/))){
+  const parts=m[2].split(' · ').map(part=>{const x=part.match(/^(.+?) ([\d,.]+)$/);return x&&kindLabel(x[1])?kindLabel(x[1])+' '+x[2]:null;});
+  if(parts.every(Boolean))return m[1]+' activities · '+parts.join(' · ');
+  if(!m[2].trim())return m[1]+' activities';
+ }
+ if((m=t.match(/^([\d,.]+) กิจกรรม ·$/)))return m[1]+' activities';
+ if((m=t.match(/^โควต้าสร้างได้อีก ([\d,.]+) ตึก$/)))return m[1]+' building credits remaining';
+ if((m=t.match(/^ประชากรสูงสุด ([\d,.]+) \/ ([\d,.]+) คน$/)))return 'Peak population '+m[1]+' / '+m[2];
+ if((m=t.match(/^ภารกิจขณะนี้ ([\d.]+|NaN)% · เกณฑ์ ≥80%$/)))return 'Current mission success '+(m[1]==='NaN'?'—':m[1]+'%')+' · Target ≥80%';
+ if((m=t.match(/^เปิดกล่อง \(([\d,.]+) กล่อง\) ✨$/)))return 'Open crate ('+m[1]+') ✨';
+ if((m=t.match(/^รอรถติด ([\d,.]+) นาทีเกม$/)))return 'Waiting in traffic for '+m[1]+' game minutes';
+ if((m=t.match(/^Performance(ต่ำมาก|ต่ำ) · ปัญหาล่าสุด: (.+)$/)))return (m[1]==='ต่ำมาก'?'Very low performance':'Low performance')+' · Latest issue: '+englishText(m[2]);
+ if((m=t.match(/^เรื่องร้องเรียนค้าง ([\d,.]+) เรื่อง$/)))return m[1]+' unresolved complaints';
+ return undefined;
+}
+
 function composedEnglish(t){
  let m;
  if((m=t.match(/^ความยาว ([\d,.]+) ช่อง · ([\d,.]+) เลน$/)))return 'Length '+m[1]+' tiles · '+m[2]+' lanes';
@@ -35,7 +114,7 @@ function composedEnglish(t){
 }
 export function englishText(value){
  if(typeof value!=='string'||!/[\u0e00-\u0e7f]/.test(value))return value;
- const trimmed=value.trim();let out=HOTFIX_EN[trimmed]??EN[trimmed]??EN_SUPPORT[trimmed]??composedEnglish(trimmed);
+ const trimmed=value.trim();let out=CLEANUP_EN[trimmed]??HOTFIX_EN[trimmed]??EN[trimmed]??EN_SUPPORT[trimmed]??composedEnglish(trimmed)??lifeEnglish(trimmed);
  if(out===undefined){
   const day=trimmed.match(/^(.+?)\s*·\s*วันที่\s*(\d+)$/);
   const count=trimmed.match(/^([\d,.]+)\s*(คน|ช่อง|ขนาด|รายการ|เลน|ครั้ง)$/);
