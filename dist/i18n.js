@@ -72,6 +72,73 @@ const CLEANUP_EN=Object.freeze({
   "ว่างตอนนี้": "Free now"
 });
 
+const RUNTIME_EN=Object.freeze({
+  "ติดตั้งแล้ว · ปรับไฟตามคิวรถ": "Installed · Adapts signals to traffic queues",
+  "ปรับไฟอัตโนมัติตามคิวรถ": "Automatically adjust signals to traffic queues",
+  "ดูสถานะทางแยก": "Junction status",
+  "อัปเกรด AI": "Upgrade AI",
+  "🔴 กำลังบันทึก · กลับไปเล่นได้เลย": "🔴 Recording · You can resume playing",
+  "บันทึกหยุดแล้ว": "Recording stopped",
+  "พร้อมเริ่มบันทึก": "Ready to record",
+  "เดินทางมาถึง": "Arrivals",
+  "🏡 เพื่อนบ้าน": "🏡 Residents",
+  "🛎️ ผู้เข้าพัก": "🛎️ Guests",
+  "👷 ทีมงาน": "👷 Staff",
+  "✨ ผู้ใช้บริการ": "✨ Visitors",
+  "รื้ออาคาร · ฟรี": "Demolish building · Free",
+  "บุคลิก": "Personality",
+  "ติดตามรถและเส้นทาง": "Track vehicle and route",
+  "ออกทำงานวันนี้": "Departed for work today",
+  "จำนวนเลน": "Lanes",
+  "ความจุจริง": "Actual capacity",
+  "รถในช่องนี้": "Vehicles in this tile",
+  "ฟรี": "Free",
+  "ทางแยก": "Junction",
+  "สี่แยก · ไฟจราจร": "Four-way junction · Traffic signals",
+  "สามแยก · ไฟจราจร": "Three-way junction · Traffic signals",
+  "ปลายถนน · กลับรถได้": "Road end · U-turn allowed",
+  "ทางตัน · ยังเชื่อมไม่สมบูรณ์": "Dead end · Incomplete connection",
+  "ถนนต่อเนื่อง": "Continuous road",
+  "ภาษีประชาชน / วัน": "Resident tax / day",
+  "ภาษีธุรกิจ / วัน": "Business tax / day",
+  "ท่องเที่ยวรับจริงวันนี้": "Actual tourism revenue today",
+  "ค่าดูแลทั้งหมด / วัน": "Total maintenance / day",
+  "สุทธิ / วัน": "Net / day",
+  "ที่ว่างในบ้าน": "Housing vacancies",
+  "ตำแหน่งงานทั้งหมด": "Total jobs",
+  "รถทั้งหมด": "Total vehicles",
+  "กำลังรอ": "Waiting",
+  "ความคล่องตัว": "Traffic flow",
+  "เดินทางในเมือง": "City travel",
+  "สถานะเวลา": "Timing status",
+  "รอบเมื่อวาน · 06:00–06:00": "Previous cycle · 06:00–06:00",
+  "รอบวันนี้ · 06:00–06:00": "Current cycle · 06:00–06:00",
+  "◈ บันทึกการเดินทาง · แสดงไม่เกิน 35 รายการ": "◈ Travel log · Up to 35 entries",
+  "เก็บเหตุผลจากถนนและลานจอด · กดเอารถออกเพื่อส่งรายงาน": "Record road and parking causes · Remove a vehicle to submit a report",
+  "ไม่บันทึกหลักฐานและไม่ส่งรายงาน · เกมทำงานปกติ": "No evidence recorded or reports submitted · Game runs normally",
+  "ไม่มี": "None",
+  "/ ไม่สำเร็จ": " / Failed",
+  "คัน / ช่อง": "vehicles / tile"
+});
+
+function runtimeEnglish(t){
+ let m;
+ if((m=t.match(/^(\d[\d,.]*) คัน \/ ช่อง$/)))return m[1]+' vehicles / tile';
+ if((m=t.match(/^\/ ([\d,.]+) คน$/)))return '/ '+m[1]+' people';
+ if((m=t.match(/^ช่วยเหลือ \+(฿[\d,.]+)$/)))return 'Assist +'+m[1];
+ if((m=t.match(/^คืนค่าแนะนำแล้ว ([\d,.]+) แยก · กลับสู่ไฟอัตโนมัติทั้งหมด$/)))return 'Restored recommended timings at '+m[1]+' junctions · All returned to automatic signals';
+ if((m=t.match(/^Performance ([\d.]+)% · ระบบหยุดรับคนย้ายเข้าเมื่อPerformance ต่ำกว่า 70%$/)))return 'Performance '+m[1]+'% · New resident arrivals stop below 70%';
+ if((m=t.match(/^ประมาณการรายรับสุทธิติดลบ (฿[\d,.]+) ต่อวัน$/)))return 'Estimated net deficit '+m[1]+' per day';
+ if((m=t.match(/^พบมากสุด: (.+) \(([\d,.]+) คน\)$/)))return 'Most common: '+englishText(m[1])+' ('+m[2]+' people)';
+ if((m=t.match(/^([\d,.]+) คัน(?: · รอเฉลี่ย ([\d,.]+) นาที)?(?: · ค้างผิดปกติ ([\d,.]+) คัน)?$/)))return m[1]+' vehicles'+(m[2]?' · Average wait '+m[2]+' min':'')+(m[3]?' · '+m[3]+' abnormal stalls':'');
+ if((m=t.match(/^เวลา (.+?) น\.(?: · กำหนดถึง (.+?) น\.)?$/)))return 'Time '+m[1]+(m[2]?' · Due '+m[2]:'');
+ if((m=t.match(/^(.+) · รอจราจร ([\d,.]+) นาที$/)))return englishText(m[1])+' · Traffic wait '+m[2]+' min';
+ if((m=t.match(/^ชีวิตประชาชน #(\d+)$/)))return 'Citizen life #'+m[1];
+ if((m=t.match(/^ยกเลิกเที่ยวเดินทาง · อยู่(.+)$/)))return 'Trip cancelled · At '+englishText(m[1]);
+ if((m=t.match(/^คุณบริหารด้าน(.+)ติด F$/)))return 'Grade F in '+englishText(m[1]);
+ return undefined;
+}
+
 function lifeEnglish(t){
  let m;
  const n='[\\d,.]+', time='\\d{2}:\\d{2}–\\d{2}:\\d{2}';
@@ -114,7 +181,7 @@ function composedEnglish(t){
 }
 export function englishText(value){
  if(typeof value!=='string'||!/[\u0e00-\u0e7f]/.test(value))return value;
- const trimmed=value.trim();let out=CLEANUP_EN[trimmed]??HOTFIX_EN[trimmed]??EN[trimmed]??EN_SUPPORT[trimmed]??composedEnglish(trimmed)??lifeEnglish(trimmed);
+ const trimmed=value.trim();let out=RUNTIME_EN[trimmed]??CLEANUP_EN[trimmed]??HOTFIX_EN[trimmed]??EN[trimmed]??EN_SUPPORT[trimmed]??composedEnglish(trimmed)??lifeEnglish(trimmed)??runtimeEnglish(trimmed);
  if(out===undefined){
   const day=trimmed.match(/^(.+?)\s*·\s*วันที่\s*(\d+)$/);
   const count=trimmed.match(/^([\d,.]+)\s*(คน|ช่อง|ขนาด|รายการ|เลน|ครั้ง)$/);
