@@ -406,6 +406,44 @@ function parkingEntranceOccupied(v,b,entry){
   if(other.id===v.id||other.phase!=='parking_in'||other.toId!==b.id||!other.lotPath)continue;
   const pose=parkingPose(other);
   if(pose&&Math.hypot(pose.x-entry.x,pose.y-entry.y)<.92)return true;
+  // A frontage path may bend back toward the entrance after its first leg.
+  const p=other.lotPath,t=CATALOG[b.key];
+  if(t.stackedParking&&other.parkingStage&&p.length===4&&Math.hypot(p[0].x-entry.x,p[0].y-entry.y)<.3){
+   const clear=Math.hypot(p[1].x-p[0].x,p[1].y-p[0].y)+Math.hypot(p[2].x-p[1].x,p[2].y-p[1].y)+.65;
+   if((other.lotDistance||0)<clear)return true;
+  }
+ }
+ return false;
+}
+function recoverArrivalFrontage(v){
+ if(!v.parkingStage||v.lotPath?.length!==4||state.time-(v.lastMovedAt??state.time)<2)return false;
+ const b=state.buildings.get(v.toId),t=CATALOG[b?.key];
+ if(!t?.stackedParking)return false;
+ const path=v.lotPath,d=v.lotDistance||0,total=lotPathLength(path);
+ if(d>=total-1e-7||!maneuverRetryDue(v,'arrivalFrontage'))return false;
+ const pose=parkingPose(v),next=lotPathPose(path,Math.min(total,d+.04));
+ const local=localParkingPoint(b,pose),modelSize=Math.min(t.size,t.plotWidth-2,t.buildingZoneDepth-1.35);
+ // Only use the open entrance-side strip, never route through the building.
+ if(local.u<.4||local.u>t.plotWidth/2-modelSize/2-.33||Math.abs(local.v-t.frontageV)>.25)return false;
+ for(const other of parkingLotCars(b.id)){
+  if(other===v||other.phase!=='parking_in'||!other.parkingStage||other.toId!==b.id||other.lotPath?.length!==4||(other.lotDistance||0)>=d||state.time-(other.lastMovedAt??state.time)<2)continue;
+  if(path.some((p,i)=>Math.hypot(p.x-other.lotPath[i].x,p.y-other.lotPath[i].y)>.03))continue;
+  const op=parkingPose(other),on=lotPathPose(other.lotPath,Math.min(lotPathLength(other.lotPath),(other.lotDistance||0)+.04));
+  if(lotCarsOverlap(pose,op)||!lotCarsOverlap(next,op)||!lotCarsOverlap(on,pose))continue;
+  for(const offset of [.5,.7,.9]){
+   const depth=local.v-offset;
+   if(depth<=t.parkingAisle+.4)continue;
+   const detour=[pose,lotPoint(b,local.u,depth),lotPoint(b,.45,depth),path[3]],len=lotPathLength(detour);
+   let clear=true;
+   // Check the same swept steps as advanceLot, with live and parked bodies.
+   for(let at=0;at<=len+.04;at+=.04){
+    const p=lotPathPose(detour,Math.min(at,len));
+    if(!lotClear(v,p)||lotCarsOverlap(p,op)){clear=false;break;}
+   }
+   if(!clear)continue;
+   v.lotPath=detour;v.lotDistance=0;v.stopReason='หลบรถที่ขวางทางเข้าลานจอด';
+   return true;
+  }
  }
  return false;
 }
@@ -9447,6 +9485,7 @@ function advanceVehicles(realDt,gameDt){
   trackJourney(v,gameDt);
   if(['air_lift','air_cruise','air_land','warp_charge'].includes(v.phase)){advanceSkyVehicle(v);continue;}
   if(v.phase==='parking_in'){
+   if(v.parkingStage)recoverArrivalFrontage(v);
    const done=advanceLot(v,simDt);
    const gateDistance=Math.hypot(v.lotPath[1].x-v.lotPath[0].x,v.lotPath[1].y-v.lotPath[0].y);
    if(v.lotDistance>=gateDistance+.3){recordEntranceArrival(v);release(v);}
