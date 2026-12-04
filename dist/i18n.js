@@ -5,7 +5,7 @@ const KEY='smcity-language-v1';
 let language='th',observer=null,dialog=null;
 const originals=new WeakMap(),attributeOriginals=new WeakMap();
 const ATTRS=['title','aria-label','placeholder','alt'];
-const roots=["tools","subcategories","buildVariantPopup","dialogContent","inspectContent","toast","citySummaryStats","cityCommandBar","cityQuickModes","cityLevelButton","cityAdvisor","citizensDashboard","touristsDashboard","lessonChoice","planningCoverageTitle","missionFailureSummary","cityAiQuotaButton","day","moneyDelta","status","news","hint","mayorRail","mayorScoreHud","mayorPanel","missionDailyAuto","cityLesson","demand","buildDock","buildingQuickActions","landscapeQuickActions","memberGate","cityLevelCelebration","cityName","citySub","cityLeftRail","creatorMenu","trafficPairDashboard","aiPinPopover","missionSuccessCount","missionFailedCount","missionMoodCollector","missionSuccessDetails","missionFailedDetails","cameraRotateHint","mapLabel","developerChatDialog","developerChatOpen","smcityCreator","guide","cancelMoveBuilding"];
+const roots=["tools","subcategories","buildVariantPopup","dialogContent","inspectContent","toast","citySummaryStats","cityCommandBar","cityQuickModes","cityLevelButton","cityAdvisor","citizensDashboard","touristsDashboard","lessonChoice","planningCoverageControls","toggleDock","missionFailureSummary","cityAiQuotaButton","day","moneyDelta","status","news","hint","mayorRail","mayorScoreHud","mayorPanel","missionDailyAuto","cityLesson","demand","buildDock","buildingQuickActions","landscapeQuickActions","memberGate","cityLevelCelebration","cityName","citySub","cityLeftRail","creatorMenu","trafficPairDashboard","aiPinPopover","missionSuccessCount","missionFailedCount","missionMoodCollector","missionSuccessDetails","missionFailedDetails","cameraRotateHint","mapLabel","developerChatDialog","developerChatOpen","smcityCreator","guide","cancelMoveBuilding"];
 const skip='script,style,[contenteditable],#smcityLanguageDialog,[data-no-localize]';
 const days={'วันจันทร์':'Monday','วันอังคาร':'Tuesday','วันพุธ':'Wednesday','วันพฤหัสบดี':'Thursday','วันศุกร์':'Friday','วันเสาร์':'Saturday','วันอาทิตย์':'Sunday','จ.':'Mon','อ.':'Tue','พ.':'Wed','พฤ.':'Thu','ศ.':'Fri','ส.':'Sat','อา.':'Sun'};
 // 7.4 hotfix: composed UI text, not simulation or saved identifiers.
@@ -121,6 +121,98 @@ const RUNTIME_EN=Object.freeze({
   "คัน / ช่อง": "vehicles / tile"
 });
 
+const BUILD_EN=Object.freeze({
+  "สร้างตึกขั้นก่อนหน้า 1 ตึก จะได้สิทธิ์สร้างตึกนี้ 1 ตึกค่ะ": "Build one building of the previous tier to unlock one of this tier.",
+  "กางแถบเครื่องมือ": "Expand construction tools",
+  "หุบแถบเครื่องมือ": "Collapse construction tools",
+  "ปิดรายการตกแต่ง": "Close decorations",
+  "ปิดรายการขนาด": "Close size options",
+  "เลือกขนาดอาคาร": "Choose building size",
+  "วงอ้างอิงสำหรับวางอาคาร": "Building planning radius",
+  "อาคารหมวดนี้": "Buildings in this category",
+  "บ้านพัก": "Housing",
+  "ระยะฐาน · 20 คน": "Base radius · 20 people",
+  "ความเข้มสีน้ำเงิน": "Blue overlay opacity",
+  "ขนาดวงเปลี่ยนตามจำนวนคนที่อาคารรองรับ": "Radius scales with building capacity",
+  "ระยะฐานของวงอ้างอิงสำหรับความจุ 20 คน หน่วยช่อง": "Reference radius for 20 people, in tiles",
+  "ความเข้มสีน้ำเงินของวงอ้างอิง เปอร์เซ็นต์": "Blue reference overlay opacity, percent",
+  "ซ่อนวงอ้างอิง": "Hide reference radius",
+  "วางแผน ·": "Plan ·",
+  "เครื่องมือของหมวดที่เลือก": "Tools for selected category",
+  "หมวดย่อย": "Subcategories",
+  "เครื่องมือที่เลือกได้": "Available tools",
+  "หมวดเครื่องมือหลัก": "Main tool categories",
+  "✕ ยกเลิกย้ายอาคาร": "✕ Cancel moving building",
+  "แตะเพื่อวางทีละชิ้น": "Tap to place one item",
+  "แตะซ้ำเพื่อวนเลือกชิ้นที่ซ้อนกัน": "Tap again to cycle overlapping items",
+  "ยึดกึ่งกลางช่อง · กดเพื่อปิด": "Snap to tile center · Tap to disable",
+  "วางอิสระละเอียด 0.01 ช่อง · กดเพื่อเปิด": "Free placement to 0.01 tiles · Tap to enable",
+  "แตะเพื่อลบต้นไม้ที่ปลูก หรือเว้นบริเวณต้นไม้อัตโนมัติ": "Tap to remove planted trees or clear automatic trees",
+  "ตกแต่งฟรี": "Free decor",
+  "ไม่มีค่ารื้อ": "No demolition cost",
+  "Snap: เปิด": "Snap: On",
+  "Snap: ปิด": "Snap: Off",
+  "จับ/ย้ายของตกแต่ง": "Select / move decor",
+  "ปลูกเป็นแนว": "Plant in rows",
+  "ปลูกเป็นกลุ่ม": "Plant in groups",
+  "ลบต้นไม้": "Remove trees",
+  "♠ คาสิโน": "♠ Casino",
+  "▣ โรงแรม": "▣ Hotel",
+  "⌂ บ้าน": "⌂ Home",
+  "▤ ร้านค้า": "▤ Shop",
+  "♨ ร้านอาหาร": "♨ Restaurant",
+  "▥ ห้าง": "▥ Mall",
+  "▥ สำนักงาน": "▥ Office",
+  "⚙ โรงงาน": "⚙ Factory",
+  "♧ สวน": "♧ Park",
+  "♫ ผับ": "♫ Pub",
+  "🌳 ต้นไม้": "🌳 Trees",
+  "🌺 ดอกไม้และแปลงดอก": "🌺 Flowers and flowerbeds",
+  "🪴 ไม้พุ่มและกระถาง": "🪴 Shrubs and planters",
+  "🌵 พืชทะเลทราย": "🌵 Desert plants",
+  "💧 บ่อน้ำและน้ำตก": "💧 Ponds and waterfalls",
+  "🪨 หินและสวนกรวด": "🪨 Rocks and gravel gardens",
+  "🧱 พื้นทางเดินและรั้ว": "🧱 Paths and fences",
+  "🚏 อุปกรณ์ริมถนน": "🚏 Roadside fixtures",
+  "💡 โคมไฟ": "💡 Lights",
+  "🗿 งานศิลป์และรูปปั้น": "🗿 Art and statues",
+  "🏪 ร้านค้าไทย": "🏪 Thai shops",
+  "🏭 เขตโรงงาน": "🏭 Industrial area",
+  "🛕 วัดไทย": "🛕 Thai temples",
+  "🏯 แลนด์มาร์กไทย": "🏯 Thai landmarks",
+  "🌱 สวนและธรรมชาติ": "🌱 Gardens and nature",
+  "✋ จัดวางและลบ": "✋ Place and remove",
+  "🏡 บ้าน": "🏡 Home",
+  "🏢 สำนักงาน": "🏢 Office",
+  "🏭 โรงงาน": "🏭 Factory",
+  "🛍️ ร้านค้า": "🛍️ Shop",
+  "🍜 ร้านอาหาร": "🍜 Restaurant",
+  "🏬 ห้าง": "🏬 Mall",
+  "🌳 สวน": "🌳 Park",
+  "🎵 ผับ": "🎵 Pub",
+  "🎲 คาสิโน": "🎲 Casino",
+  "🛎️ โรงแรม": "🛎️ Hotel"
+});
+
+function constructionEnglish(t){
+ let m;
+ const lookup=x=>BUILD_EN[x]??RUNTIME_EN[x]??CLEANUP_EN[x]??HOTFIX_EN[x]??EN[x]??EN_SUPPORT[x];
+ const n='[\\d,.]+';
+ if((m=t.match(/^ต้องสร้าง(.+?)เพิ่มอีก 1 ตึก เพื่อปลดล็อก(.+?) 1 ตึก$/))&&lookup(m[1])&&lookup(m[2]))return 'Build 1 more '+lookup(m[1]).toLowerCase()+' to unlock 1 '+lookup(m[2]).toLowerCase();
+ if((m=t.match(/^ยังสร้าง(.+?)ไม่ได้$/))&&lookup(m[1]))return 'Cannot build '+lookup(m[1]).toLowerCase()+' yet';
+ if((m=t.match(/^สร้าง(.+?)(แล้ว)?$/))&&lookup(m[1]))return m[2]?'Built '+lookup(m[1]).toLowerCase():'Build '+lookup(m[1]).toLowerCase();
+ if((m=t.match(/^เปิด(.+?)ใหม่(?: · เพิ่ม ([\d,.]+) งาน)?$/))&&lookup(m[1]))return 'New '+lookup(m[1]).toLowerCase()+' opened'+(m[2]?' · '+m[2]+' jobs added':'');
+ if((m=t.match(/^สร้างฟรี ×([\d,.]+)$/)))return 'Free build ×'+m[1];
+ if((m=t.match(/^สร้างถนนแล้ว · (฿[\d,.]+)$/)))return 'Road built · '+m[1];
+ if((m=t.match(/^ค่าก่อสร้าง (฿[\d,.]+)( \(ใช้สิทธิ์สร้างฟรี 1 แห่ง\))? · ค่าดูแล (฿[\d,.]+) \/ วัน$/)))return 'Construction cost '+m[1]+(m[2]?' (uses 1 free building credit)':'')+' · Maintenance '+m[3]+' / day';
+ if((m=t.match(/^พื้นที่รวมลานจอด ([\d,.]+) × ([\d,.]+) ช่อง · ที่จอด ([\d,.]+) คัน$/)))return 'Plot incl. parking: '+m[1]+' × '+m[2]+' tiles · '+m[3]+' parking spaces';
+ if((m=t.match(/^รองรับ(ผู้พัก|ผู้อยู่อาศัย) ([\d,.]+) คน$/)))return 'Capacity: '+m[2]+' '+(m[1]==='ผู้พัก'?'guests':'residents');
+ if((m=t.match(/^([\d,.]+) ตำแหน่งงาน(?: · บริการ ([\d,.]+) คน)?$/)))return m[1]+' jobs'+(m[2]?' · Service capacity '+m[2]:'');
+ if((m=t.match(/^(.+?) · แปลง ([\d,.]+)×([\d,.]+) · ที่จอด ([\d,.]+) คัน · (฿[\d,.]+|สร้างฟรี ×[\d,.]+) · ค่าดูแล (฿[\d,.]+) \/ วัน · เกมช่วยจัดตำแหน่งติดถนนใกล้เมาส์หรือนิ้ว$/))&&lookup(m[1]))return lookup(m[1])+' · Plot '+m[2]+'×'+m[3]+' · Parking '+m[4]+' · '+(m[5].startsWith('฿')?m[5]:constructionEnglish(m[5]))+' · Maintenance '+m[6]+' / day · Automatically aligns to a nearby road';
+ if((m=t.match(/^ลากเพื่อปลูกเป็น(แถว|กลุ่ม) · (.+)$/))&&lookup(m[2]))return 'Drag to plant '+(m[1]==='แถว'?'a row':'a group')+' · '+lookup(m[2]);
+ return undefined;
+}
+
 function runtimeEnglish(t){
  let m;
  if((m=t.match(/^(\d[\d,.]*) คัน \/ ช่อง$/)))return m[1]+' vehicles / tile';
@@ -181,7 +273,7 @@ function composedEnglish(t){
 }
 export function englishText(value){
  if(typeof value!=='string'||!/[\u0e00-\u0e7f]/.test(value))return value;
- const trimmed=value.trim();let out=RUNTIME_EN[trimmed]??CLEANUP_EN[trimmed]??HOTFIX_EN[trimmed]??EN[trimmed]??EN_SUPPORT[trimmed]??composedEnglish(trimmed)??lifeEnglish(trimmed)??runtimeEnglish(trimmed);
+ const trimmed=value.trim();let out=BUILD_EN[trimmed]??RUNTIME_EN[trimmed]??CLEANUP_EN[trimmed]??HOTFIX_EN[trimmed]??EN[trimmed]??EN_SUPPORT[trimmed]??composedEnglish(trimmed)??lifeEnglish(trimmed)??runtimeEnglish(trimmed)??constructionEnglish(trimmed);
  if(out===undefined){
   const day=trimmed.match(/^(.+?)\s*·\s*วันที่\s*(\d+)$/);
   const count=trimmed.match(/^([\d,.]+)\s*(คน|ช่อง|ขนาด|รายการ|เลน|ครั้ง)$/);
