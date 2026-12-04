@@ -1,5 +1,5 @@
 // 7.4 preview: presentation-only localization. Never translate save data or game identifiers.
-import { EN } from './locales/en.js?v=7.4-preview14-traffic';
+import { EN } from './locales/en.js?v=7.4-preview-city-e8c55e2';
 import { EN_SUPPORT } from './locales/en-support.js?v=7.4-preview16';
 const KEY='smcity-language-v1';
 let language='th',observer=null,dialog=null;
