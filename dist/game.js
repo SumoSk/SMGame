@@ -659,10 +659,10 @@ function buildingTooClose(b,ignoreId=null){
 }
 // Reserve the junction surface and the immediately opposite roadside strips.
 // A parcel at a diagonal corner remains legal if it does not meet the cross.
-const HOME_JUNCTION_ERROR='ห้ามสร้างบ้านตรงทางแยกหรือฝั่งตรงข้ามแยกค่ะ';
-const ROAD_HOME_JUNCTION_ERROR='เชื่อมถนนไม่ได้ · มีบ้านอยู่ตรงทางแยกหรือฝั่งตรงข้ามค่ะ';
-const HOME_JUNCTION_REACH=3; // largest clearance width is four grid cells, plus one roadside cell
-function junctionHomeCells(node,kind,links,kindAt){
+const BUILDING_JUNCTION_ERROR='ห้ามสร้างอาคารตรงทางแยกหรือฝั่งตรงข้ามแยกค่ะ';
+const ROAD_BUILDING_JUNCTION_ERROR='เชื่อมถนนไม่ได้ · มีอาคารอยู่ตรงทางแยกหรือฝั่งตรงข้ามค่ะ';
+const BUILDING_JUNCTION_REACH=3; // largest clearance width is four grid cells, plus one roadside cell
+function junctionBuildingCells(node,kind,links,kindAt){
  if(new Set([...links].map(n=>dir(node,n))).size<3)return [];
  const [x,y]=xy(node),width=Math.max(roadClearanceWidth(ROADS[kind]),...[...links].map(n=>roadClearanceWidth(ROADS[kindAt(n)||kind]))),lo=Math.floor(width/2),hi=width-lo-1;
  const cells=[];
@@ -673,12 +673,12 @@ function junctionHomeCells(node,kind,links,kindAt){
  }
  return cells;
 }
-function homeMeetsJunction(b){
- if(CATALOG[b.key]?.kind!=='home')return false;
+function buildingMeetsJunction(b){
+ if(!CATALOG[b.key])return false;
  const {w,h}=buildingBounds(b),kindAt=n=>state.roads.get(n)?.type;
- for(let yy=Math.max(0,b.y-HOME_JUNCTION_REACH);yy<Math.min(H,b.y+h+HOME_JUNCTION_REACH);yy++)for(let xx=Math.max(0,b.x-HOME_JUNCTION_REACH);xx<Math.min(W,b.x+w+HOME_JUNCTION_REACH);xx++){
+ for(let yy=Math.max(0,b.y-BUILDING_JUNCTION_REACH);yy<Math.min(H,b.y+h+BUILDING_JUNCTION_REACH);yy++)for(let xx=Math.max(0,b.x-BUILDING_JUNCTION_REACH);xx<Math.min(W,b.x+w+BUILDING_JUNCTION_REACH);xx++){
   const node=id(xx,yy),r=state.roads.get(node);if(!r||r.links.size<3)continue;
-  for(const tile of junctionHomeCells(node,r.type,r.links,kindAt)){
+  for(const tile of junctionBuildingCells(node,r.type,r.links,kindAt)){
    const [tx,ty]=xy(tile);if(tx>=b.x&&tx<b.x+w&&ty>=b.y&&ty<b.y+h)return true;
   }
  }
@@ -694,7 +694,7 @@ function checkParkingBuilding(key,x,y,ignoreId=null,preferredRotation=null){
   if(!mapCanBuildRect(x,y,bounds.w,bounds.h)){error=MAP_SHEET_LOCK_MESSAGE;continue;}
   let inSea=false;for(let yy=y;yy<y+bounds.h&&!inSea;yy++)for(let xx=x;xx<x+bounds.w;xx++)if(isPhuketWaterTile(xx,yy)){inSea=true;break;}if(inSea){error='พื้นที่ในทะเลสร้างไม่ได้ค่ะ · สร้างเฉพาะบนเกาะภูเก็ตนะคะ';continue;}let blocked=false;for(let yy=y;yy<y+bounds.h&&!blocked;yy++)for(let xx=x;xx<x+bounds.w;xx++){const i=id(xx,yy);if(state.footprint[i]>=0||(state.buildGrid[i]>=0&&state.buildGrid[i]!==ignoreId)){blocked=true;break;}}
   if(blocked){error='พื้นที่อาคารและลานจอดทับถนนหรือสิ่งปลูกสร้างค่ะ';continue;}
-  if(homeMeetsJunction(b)){error=HOME_JUNCTION_ERROR;continue;}
+  if(buildingMeetsJunction(b)){error=BUILDING_JUNCTION_ERROR;continue;}
   if(buildingTooClose(b,ignoreId)){error=BUILDING_SPACING_ERROR;continue;}
   if(homeSideClearanceCells(b).some(i=>state.homeSideRoadFootprint?.[i])){error=HOME_SIDE_CLEARANCE_ERROR;continue;}
   const access=parkingAccess(b);if(access.length)return{access,rotation,bounds};
@@ -9886,7 +9886,7 @@ function roadMixedBendError(roads,cells,type){
 }
 
 // Evaluate the proposed graph, including links between already built tiles.
-function roadHomeJunctionError(cells,type,adds){
+function roadBuildingJunctionError(cells,type,adds){
  const selected=new Set(cells),beforeKind=n=>state.roads.get(n)?.type;
  const afterKind=n=>{const old=beforeKind(n);return selected.has(n)&&(!old||ROADS[type].lanes>ROADS[old].lanes)?type:old;};
  const beforeLinks=n=>state.roads.get(n)?.links||new Set(),afterLinks=n=>adds.get(n)||beforeLinks(n);
@@ -9898,12 +9898,12 @@ function roadHomeJunctionError(cells,type,adds){
   const after=afterLinks(node),before=beforeLinks(node),kind=afterKind(node);
   if(!kind||after.size<3)continue;
   const newLink=[...after].some(n=>!before.has(n));
-  const beforeCells=new Set(beforeKind(node)?junctionHomeCells(node,beforeKind(node),before,beforeKind):[]);
-  const afterCells=junctionHomeCells(node,kind,after,afterKind);
+  const beforeCells=new Set(beforeKind(node)?junctionBuildingCells(node,beforeKind(node),before,beforeKind):[]);
+  const afterCells=junctionBuildingCells(node,kind,after,afterKind);
   for(const tile of afterCells){
    if(!newLink&&beforeCells.has(tile))continue; // leave unrelated legacy parcels untouched
    const buildingId=state.buildGrid[tile],b=state.buildings.get(buildingId);
-   if(CATALOG[b?.key]?.kind==='home')return ROAD_HOME_JUNCTION_ERROR;
+   if(b&&CATALOG[b.key])return ROAD_BUILDING_JUNCTION_ERROR;
   }
  }
  return null;
@@ -9932,7 +9932,7 @@ if(newRoadSideTiles.size)for(const b of state.buildings.values()){
  for(const tile of homeSideClearanceCells(b))if(newRoadSideTiles.has(tile))return{error:HOME_SIDE_CLEARANCE_ERROR};
 }
 const adds=new Map();for(let k=1;k<cells.length;k++){const a=cells[k-1],b=cells[k];if(a===b)continue;const pa=xy(a),pb=xy(b);if(pa[0]!==pb[0]&&pa[1]!==pb[1])return{error:'แนวถนนต้องตรงเข้าจุดเชื่อม ลองลากจากกลางถนนเดิมค่ะ'};for(const[p,q]of[[a,b],[b,a]]){if(!adds.has(p))adds.set(p,new Set(state.roads.get(p)?.links||[]));adds.get(p).add(q);if(adds.get(p).size>4)return{error:'จุดเชื่อมนี้มีถนนเกิน 4 แขนง ลองขยับแนวถนนค่ะ'};}}
-const homeJunctionError=roadHomeJunctionError(cells,type,adds);if(homeJunctionError)return{error:homeJunctionError};
+const buildingJunctionError=roadBuildingJunctionError(cells,type,adds);if(buildingJunctionError)return{error:buildingJunctionError};
 const minimumJunctionSpacing=4;
 for(const [node,links] of adds){
  if(links.size<3||(state.roads.get(node)?.links.size??0)>=3)continue;
