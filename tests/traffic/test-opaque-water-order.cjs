@@ -7,7 +7,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  const begin=source.indexOf('const TERRAIN_PALETTES='),end=source.indexOf('function mountainHeight(',begin);
  assert(begin>0&&end>begin,'actual landscape materials found');
  const materials=new Function('THREE',source.slice(begin,end)+'return {landscapeWater,landscapeMaterial,landscapeNoise};')(THREE);
- const groundAt=source.indexOf(' groundShape(points,color,height){'),groundEnd=source.indexOf(' terrain(city){',groundAt);
+ const groundAt=source.indexOf(' groundShape(points,color,height){'),groundEnd=source.indexOf(' terrain(city,northEntry=false){',groundAt);
  assert(groundAt>0&&groundEnd>groundAt);
  const groundShape=new Function('THREE','return ({'+source.slice(groundAt,groundEnd)+'}).groundShape;')(THREE);
  const waterAt=source.indexOf('  const water=new THREE.Mesh(',groundEnd),waterEnd=source.indexOf('  const strip=',waterAt);
@@ -15,7 +15,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  const makeWater=new Function('THREE','landscapeWater','city','noise','clock',source.slice(waterAt,waterEnd)+'return water;');
  const noise=materials.landscapeNoise(),clock={value:0};let checks=0;
  for(const city of ['phuket','bangkok','chiangmai','korat']){
-  const context={scene:new THREE.Scene(),terrainGroup:[]};
+  const context={scene:new THREE.Scene(),terrainGroup:[],northEntry:city==='phuket'};
   const water=makeWater.call(context,THREE,materials.landscapeWater,city,noise,clock),material=water.material;
   assert.equal(material.transparent,false,'sea stays in the opaque pass');
   assert.equal(material.depthTest,true,'sea uses occlusion depth');

@@ -3618,7 +3618,8 @@ function motionPlan(v){
   let radius=Math.max(.75,width*.33),cutIn,cutOut;
   if(!legacy&&c.turn===1)radius+=(Math.hypot(incoming.x,incoming.y)+Math.hypot(outgoing.x,outgoing.y))*.5;
   if(c.turn===3){
-   const bendLayout=!legacy&&isLargeRoadBend(path[i])?junctionDetails(path[i]):null;
+   // Do not use the larger centre tile's radius on legacy narrower approaches.
+   const bendLayout=!legacy&&isLargeRoadBend(path[i])&&state.roads.get(path[i-1])?.type===state.roads.get(path[i])?.type&&state.roads.get(path[i+1])?.type===state.roads.get(path[i])?.type?junctionDetails(path[i]):null;
    if(bendLayout){
     // The old edge-margin clamp narrowed the outer turn too quickly,
     // making adjacent lane trajectories cross. Keep one common tangent
@@ -3632,7 +3633,7 @@ function motionPlan(v){
     radius=Math.min(radius,.98*(inMargin+outMargin+Math.sqrt(2*inMargin*outMargin)));
    }
   }
-  if(c.turn===2){c.deadEnd=isTurnaround(path[i]);c.terminalShape=c.deadEnd||roadAnchor?.terminalPos===i;if(c.terminalShape)radius=Math.max(.2,Math.hypot(outgoing.x-incoming.x,outgoing.y-incoming.y)*.5);const laneWidth=width/(2*Math.min(laneCapacity(path[i-1],c.incoming),laneCapacity(path[i+1],c.outgoing)));const reach=Math.max(.12,width*.5-laneWidth*.5-.12);cutIn=cutOut=c.terminalMulti?Math.min(reach,c.u,route[n-1]-c.u):c.terminalShape?.12:radius;}else if(c.bendLocked&&laneCapacity(path[i-1],c.incoming)>1&&state.roads.get(path[i-1])?.type===state.roads.get(path[i+1])?.type){const layout=junctionDetails(path[i]),boundary=Math.min(layout.halfX,layout.halfY),offset=Math.hypot(incoming.x,incoming.y);radius=Math.max(.2,boundary+(c.turn===1?offset:-offset));cutIn=radius-dot(outgoing,c.incoming);cutOut=radius+dot(incoming,c.outgoing);}else{cutIn=radius-dot(outgoing,c.incoming);cutOut=radius+dot(incoming,c.outgoing);}
+  if(c.turn===2){c.deadEnd=isTurnaround(path[i]);c.terminalShape=c.deadEnd||roadAnchor?.terminalPos===i;if(c.terminalShape)radius=Math.max(.2,Math.hypot(outgoing.x-incoming.x,outgoing.y-incoming.y)*.5);const laneWidth=width/(2*Math.min(laneCapacity(path[i-1],c.incoming),laneCapacity(path[i+1],c.outgoing)));const reach=Math.max(.12,width*.5-laneWidth*.5-.12);cutIn=cutOut=c.terminalMulti?Math.min(reach,c.u,route[n-1]-c.u):c.terminalShape?.12:radius;}else if(c.bendLocked&&laneCapacity(path[i-1],c.incoming)>1&&state.roads.get(path[i-1])?.type===state.roads.get(path[i])?.type&&state.roads.get(path[i+1])?.type===state.roads.get(path[i])?.type){const layout=junctionDetails(path[i]),boundary=Math.min(layout.halfX,layout.halfY),offset=Math.hypot(incoming.x,incoming.y);radius=Math.max(.2,boundary+(c.turn===1?offset:-offset));cutIn=radius-dot(outgoing,c.incoming);cutOut=radius+dot(incoming,c.outgoing);}else{cutIn=radius-dot(outgoing,c.incoming);cutOut=radius+dot(incoming,c.outgoing);}
   // Concentric lanes share a center and tangent boundaries even when two
   // bends meet. Only the fallback geometry scales a lane's lateral offset.
   const before=k?c.u-corners[k-1].u:Infinity,after=k+1<corners.length?corners[k+1].u-c.u:Infinity;

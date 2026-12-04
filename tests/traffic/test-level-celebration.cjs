@@ -1,4 +1,5 @@
 'use strict';
+global.window={};
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../../dist/game.js'),'utf8');
