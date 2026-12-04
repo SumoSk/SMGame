@@ -10115,7 +10115,11 @@ export class TrafficRenderer{
  if(this.mapCoverGroup){const fade=.25+.75*Math.max(0,Math.min(1,(cam.z-.23)/.45));for(const line of this.mapCoverGroup.children)if(line.userData.mapCoverBaseOpacity!=null)line.material.opacity=line.userData.mapCoverBaseOpacity*fade;}
  const buildKey=state.buildings.size+':'+(state.buildingVisualVersion||0);
  // A purchased AI upgrade does not increment the road layout version: refresh its poles immediately.
- const smartSignalKey=[...state.signals].filter(([node,setting])=>setting.mode==='smart'&&state.roads.has(node)).map(([node])=>node).sort((a,b)=>a-b).join(',');
+ const signature=this.smartSignalSignature;
+ if(!signature||signature.state!==state||signature.signals!==state.signals||signature.size!==state.signals.size||signature.version!==state.version||signature.revision!==(state.signalVisualRevision||0)){
+  this.smartSignalSignature={state,signals:state.signals,size:state.signals.size,version:state.version,revision:state.signalVisualRevision||0,key:[...state.signals].filter(([node,setting])=>setting.mode==='smart'&&state.roads.has(node)).map(([node])=>node).sort((a,b)=>a-b).join(',')};
+ }
+ const smartSignalKey=this.smartSignalSignature.key;
  const roadKey=[state.version,state.roads.size,heat,buildKey,smartSignalKey].join(':');if(roadKey!==this.roadKey){this.roadKey=roadKey;this.makeRoads(state,ROADS,junction);}if(buildKey!==this.buildKey){this.buildKey=buildKey;this.makeBuildings(state,CATALOG,KINDS);}if(this.graphicQuality==='low'){this.treeGroup.visible=false;}
  else{this.treeGroup.visible=true;this.trees(state,cam);}
  // Skip all vehicle pose, instance and effect preparation in map-only mode.

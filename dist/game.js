@@ -843,12 +843,18 @@ function parkingEscapePair(road,otherId){
  const parked=state.vehicles.get(otherId);
  return !!parked&&road.parkingEscapeFor===otherId&&parked.mergeEscapeId===road.id;
 }
+// Cache only immutable road geometry; keep all live lot samples and collision decisions.
+const mergeRoadSampleCache=new WeakMap();
 function mergeSamples(v){
  const points=[];
  if(v.lotPath){const len=lotPathLength(v.lotPath);for(let s=v.lotDistance||0;s<len;s+=.12)points.push(lotPathPose(v.lotPath,s));points.push(lotPathPose(v.lotPath,len));}
  const plan=motionPlan(v),end=Math.min(plan.total,PARKING_MERGE_RULES.exitClearance);
- for(let s=0;s<end;s+=.12)points.push(positionOnMotion(plan,s));
- points.push(positionOnMotion(plan,end));return points;
+ let cached=mergeRoadSampleCache.get(plan);
+ if(!cached||cached.end!==end){
+  const samples=[];for(let s=0;s<end;s+=.12)samples.push(positionOnMotion(plan,s));
+  samples.push(positionOnMotion(plan,end));cached={end,samples};mergeRoadSampleCache.set(plan,cached);
+ }
+ return points.length?points.concat(cached.samples):cached.samples;
 }
 function mergeTouches(samples,pose){return !!pose&&samples.some(p=>lotCarsOverlap(p,pose,.07));}
 function mergeRoadKeys(v){
@@ -3277,6 +3283,7 @@ function installAISignal(i){
   smartWaitSince:signalSlots(i).map(()=>null),
   smartIncoming:signalSlots(i).map(slot=>slot.incoming)
  });
+ state.signalVisualRevision=(state.signalVisualRevision||0)+1;
  nextAISignalPoll=-Infinity;
  return true;
 }
@@ -3298,6 +3305,7 @@ function buyAISignal(i,payment='cash'){if(mayorGuard())return false;
 function returnAISignalCredit(i){
  if(state.signals.get(i)?.mode!=='smart')return false;
  state.signals.delete(i);
+ state.signalVisualRevision=(state.signalVisualRevision||0)+1;
  ensureCityLevel().aiCredits++;
  nextAISignalPoll=-Infinity;
  return true;
@@ -7255,9 +7263,11 @@ function arriveTourist(c,v,b){
 }
 function updateTourism(gameDt){
  // Track queue time independently of native recovery, which may reset v.wait.
- for(const c of touristPeople()){
-  const v=state.vehicles.get(c.vehicleId);
-  if(v&&v.arrivedAt==null&&c.enteredAt!=null&&v.kind==='leisure'&&!missingRoute(v)&&(v.wait>1||v.stopReason&&v.speed<.1)&&v.phase!=='gate_waiting')v.congestionMinutes=(v.congestionMinutes||0)+gameDt;
+ // A tourist without an active trip cannot accumulate congestion.
+ for(const v of state.vehicles.values()){
+  if(v.kind!=='leisure'||v.arrivedAt!=null||v.phase==='gate_waiting')continue;
+  const c=state.citizens.get(v.citizenId);
+  if(c?.tourist&&!c.removed&&c.vehicleId===v.id&&c.enteredAt!=null&&!missingRoute(v)&&(v.wait>1||v.stopReason&&v.speed<.1))v.congestionMinutes=(v.congestionMinutes||0)+gameDt;
  }
  if(state.time<(state.nextTouristAt||0))return;
  state.nextTouristAt=state.time+2+habitRandom(state.nextId,Math.floor(state.time),24)*3;
@@ -9650,7 +9660,7 @@ function advanceVehicles(realDt,gameDt){
     const roadKey=trafficCellKey(v,v.path[nextPos],d,lane);
     occupy(v,v.pos,roadKey);
     transitions++;
-    state.roads.get(v.path[v.pos]).load=Math.min(1.2,state.roads.get(v.path[v.pos]).load+.15);
+    const loadedRoad=state.roads.get(v.path[v.pos]);loadedRoad.load=Math.min(1.2,loadedRoad.load+.15);markRoadDecay(loadedRoad);
     refreshMotionReservations(v,plan,s,initial);
     if(v.pos===v.path.length-1){arrive(v);break;}
    }else if(step<1e-10||s>=gate.limit-1e-9){
@@ -9668,7 +9678,7 @@ function advanceVehicles(realDt,gameDt){
   refreshMotionReservations(v,plan,s,initial);
   if(s-initial>1e-7)v.lastMovedAt=state.time;
   if(blocked&&s-initial<1e-7){
-   v.wait+=gameDt;v.stopReason=blocked;rememberTrafficWait(v,plan,s,blockingGate);if(bugCaptureEnabled){v.lastStoppedBarrier={gameTime:state.time,reason:blocked,node:v.path[v.pos],distance:s,limit:barrier.limit,speed:v.speed};rememberVehicleStop(v,plan,s,blocked);}state.roads.get(v.path[v.pos]).wait=Math.min(10,state.roads.get(v.path[v.pos]).wait+simDt);
+   v.wait+=gameDt;v.stopReason=blocked;rememberTrafficWait(v,plan,s,blockingGate);if(bugCaptureEnabled){v.lastStoppedBarrier={gameTime:state.time,reason:blocked,node:v.path[v.pos],distance:s,limit:barrier.limit,speed:v.speed};rememberVehicleStop(v,plan,s,blocked);}const waitingRoad=state.roads.get(v.path[v.pos]);waitingRoad.wait=Math.min(10,waitingRoad.wait+simDt);markRoadDecay(waitingRoad);
   }else{v.wait=0;v.stopReason=blocked||'';trafficWaits.delete(v);}
   updateTrafficSpatial(v);
   }finally{updateParkingRoadSpatial(v);queueVehicleApproaches(v);}
@@ -9759,11 +9769,27 @@ function dispatchDueEvents(gameDt,oldTime){
  }
  for(const e of deferred)eventPush(e);
 }
+// Only roads with a value above the original decay threshold need work.
+let roadDecayIndex=null;
+function markRoadDecay(road){
+ if(roadDecayIndex?.roads===state.roads&&roadDecayIndex.version===state.version)roadDecayIndex.active.add(road);
+}
+function decayActiveRoads(loadDecay,waitDecay){
+ if(roadDecayIndex?.roads!==state.roads||roadDecayIndex.version!==state.version){
+  roadDecayIndex={roads:state.roads,version:state.version,active:new Set()};
+  for(const r of state.roads.values())if(r.load>.001||r.wait>.001)roadDecayIndex.active.add(r);
+ }
+ for(const r of roadDecayIndex.active){
+  if(r.load>.001)r.load*=loadDecay;
+  if(r.wait>.001)r.wait*=waitDecay;
+  if(!(r.load>.001||r.wait>.001))roadDecayIndex.active.delete(r);
+ }
+}
 function tick(dt){if(!state.speed)return;const old=state.time,gameDt=dt*GAME_MINUTES_PER_SECOND*state.speed*NORMAL_SPEED_SCALE;state.time+=gameDt;smartSignalStep();if(performanceDay(old)!==performanceDay())daily();if(Math.floor(old/1440)!==Math.floor(state.time/1440))window.SMGameCreatorActivity?.('progress');if(guide?.city!==state&&mayorEngine&&mayorEngine.needsAdvance(state.mayor,state.time))mayorAdvance();dispatchDueEvents(gameDt,old);
 if(state.time-state.lastImmigration>=1){state.lastImmigration=state.time;immigration();}
 if(Math.floor(old/2)!==Math.floor(state.time/2)){let n=0;for(const c of state.citizens.values()){if(c.pending&&!c.pending.life&&c.pending.next<=state.time&&n++<80){const p=c.pending;if(p.expires<state.time){c.pending=null;continue;}runAction(c,p.action,p);}}}
 if(state.time-state.lastPass>=90){state.lastPass=state.time;if(state.gates.length===4&&computeStats().pop<1200&&state.vehicles.size<3600){const index=Math.floor(state.time/90)%4;createTrip(null,'pass',null,null,state.gates[index],state.gates[(index+2)%4],null);}}
-updateIntercityFreight();updateNightDeliveries();advanceVehicles(dt*NORMAL_SPEED_SCALE,gameDt);updateTourism(gameDt);updateCityActivity();refreshComplaints();scanIncidents();autoRescueIncidents();trafficPairCollect();const decayDt=gameDt/(GAME_MINUTES_PER_SECOND*NORMAL_SPEED_SCALE),loadDecay=Math.pow(.90,decayDt*4),waitDecay=Math.pow(.72,decayDt*4);for(const r of state.roads.values()){if(r.load>.001)r.load*=loadDecay;if(r.wait>.001)r.wait*=waitDecay;}if(state.stats.happy<70&&state.time-(state.lastHappyAlert||0)>180){addNews('คนใหม่หยุดย้ายเข้า ช่วยแก้ปัญหาให้ Performance ตั้งแต่ 70%');state.lastHappyAlert=state.time;}}
+updateIntercityFreight();updateNightDeliveries();advanceVehicles(dt*NORMAL_SPEED_SCALE,gameDt);updateTourism(gameDt);updateCityActivity();refreshComplaints();scanIncidents();autoRescueIncidents();trafficPairCollect();const decayDt=gameDt/(GAME_MINUTES_PER_SECOND*NORMAL_SPEED_SCALE),loadDecay=Math.pow(.90,decayDt*4),waitDecay=Math.pow(.72,decayDt*4);decayActiveRoads(loadDecay,waitDecay);if(state.stats.happy<70&&state.time-(state.lastHappyAlert||0)>180){addNews('คนใหม่หยุดย้ายเข้า ช่วยแก้ปัญหาให้ Performance ตั้งแต่ 70%');state.lastHappyAlert=state.time;}}
 // Road-width footprints can cover a missing centerline node. Do not snap
 // interior gaps away when rebuilding a road.
 function roadConstructionAnchor(i){
