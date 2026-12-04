@@ -1,32 +1,31 @@
-name: SM City isolated bug audit
+name: SM City baseline comparison
 on:
   push:
     branches: [qa/bug-audit-20261204]
 permissions:
   contents: read
 jobs:
-  audit:
+  compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: ['b35d9f456b5978c528924cd6e32ae7980e0ba411', '8e4077d40bcf2f1eae735f8ee758cefb3dbac00f']
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.revision }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Parse every JavaScript file
-        run: |
-          for f in dist/*.js; do echo "Checking $f"; node --check "$f" || exit 1; done
-      - name: Mayor regression
-        if: always()
-        run: node tests/mayor/regression.cjs
-      - name: All traffic tests including standalone tests
-        if: always()
+      - name: Reproduce failing cases
         shell: bash
         run: |
           failures=0
-          for f in tests/traffic/test-*.cjs tests/traffic/motion-geometry-tests.cjs; do
+          for f in tests/traffic/test-city-outing.cjs tests/traffic/test-fix-city-integration.cjs tests/traffic/test-fix-frame-events.cjs tests/traffic/test-fix-mission-accounting.cjs tests/traffic/test-fix-parking.cjs tests/traffic/test-fix-root.cjs tests/traffic/test-level-celebration.cjs tests/traffic/test-opaque-water-order.cjs tests/traffic/test-parallel-bends.cjs tests/traffic/test-parking-forecast-cache.cjs tests/traffic/test-parking-overlap.cjs tests/traffic/test-road-movement-order.cjs tests/traffic/test-small-fleet-motion.cjs tests/traffic/motion-geometry-tests.cjs; do
             echo "::group::$f"
-            if timeout 100s node "$f"; then echo "PASS $f"; else echo "FAIL $f"; failures=$((failures+1)); fi
+            if timeout 60s node "$f"; then echo "PASS $f"; else echo "FAIL $f"; failures=$((failures+1)); fi
             echo "::endgroup::"
           done
           echo "Failures: $failures"
