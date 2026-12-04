@@ -1,5 +1,5 @@
 // 7.4 preview: presentation-only localization. Never translate save data or game identifiers.
-import { EN } from './locales/en.js?v=7.4-preview14';
+import { EN } from './locales/en.js?v=7.4-preview14-traffic';
 const KEY='smcity-language-v1';
 let language='th',observer=null,dialog=null;
 const originals=new WeakMap(),attributeOriginals=new WeakMap();
@@ -35,6 +35,13 @@ export function englishText(value){
    else if((m=trimmed.match(/^([\d,]+) ชม\. ([\d,]+) นาที$/)))out=m[1]+' h '+m[2]+' min';
    else if((m=trimmed.match(/^06:00 น\. วันที่ ([\d,]+)$/)))out='06:00 · Day '+m[1];
    else if((m=trimmed.match(/^ท่านนายก! ยังมีงานบริหารค้าง ([\d,]+) เรื่อง$/)))out='Mayor! '+m[1]+' tasks are pending.';
+   else if((m=trimmed.match(/^(โหลดเมือง|ลบเซฟ) “(.+)”$/)))out=(m[1]==='โหลดเมือง'?'Load city':'Delete save')+' “'+m[2]+'”';
+   else if((m=trimmed.match(/^โหลดเซฟแล้ว · เวลา (.+) · กด ▶ เพื่อเล่นต่อค่ะ$/)))out='Save loaded · Time '+m[1]+' · Press ▶ to resume.';
+   else if((m=trimmed.match(/^โหลดสำเนาเซฟ “(.+)”$/)))out='Loaded save copy “'+m[1]+'”';
+   else if((m=trimmed.match(/^([\d,]+) (กล่อง|ตึก|ชิ้น)$/)))out=m[1]+' '+({'กล่อง':'boxes','ตึก':'buildings','ชิ้น':'items'}[m[2]]);
+   else if((m=trimmed.match(/^เมืองถึงเลเวล ([\d,]+)$/)))out='City reached level '+m[1];
+   else if((m=trimmed.match(/^วางต้นไม้\/ของตกแต่ง ([\d,]+) ชิ้นแล้วค่ะ$/)))out='Placed '+m[1]+' trees or decorations.';
+   else if((m=trimmed.match(/^(บันทึกไม่สำเร็จ|โหลดเซฟไม่ได้|ดาวน์โหลดไม่สำเร็จ|โหลดเมืองไม่สำเร็จ|นำเข้าไม่ได้|เปลี่ยนรหัสผ่านไม่สำเร็จ|เข้าสู่ระบบไม่ได้|บันทึกเมืองไม่สำเร็จ|เชื่อมต่อระบบสมาชิกไม่ได้|ลบเซฟไม่สำเร็จ|เอารถออกแล้ว แต่ส่งรายงานไม่สำเร็จ|อ่านรายงานไม่ได้):\s*(.+)$/)))out=(EN[m[1]+':']||({'เอารถออกแล้ว แต่ส่งรายงานไม่สำเร็จ':'Vehicle removed, but report submission failed:'}[m[1]])||m[1]+':')+' '+englishText(m[2]);
    else if((m=trimmed.match(/^กด (.+) เพื่อเลือกขนาด$/))&&EN[m[1]])out='Select '+EN[m[1]]+' to choose a size.';
    else if((m=trimmed.match(/^เลือก (.+)$/))&&EN[m[1]])out='Select '+EN[m[1]]+'.';
    else if((m=trimmed.match(/^วาง(.+)เริ่มต้นใกล้ปลายถนนกลางตามวง ให้ทางเข้าลานจอดติดถนน แล้วกดยืนยัน$/))&&EN[m[1]])out='Place the starter '+EN[m[1]].toLowerCase()+' near the marked end of the medium road, with parking access facing the road, then confirm.';
