@@ -3616,12 +3616,9 @@ export class TrafficRenderer{
   this.lampGroup.add(lights.build(false));
  }
 
- updateAISignalGlow(state){
+ updateAISignalGlow(state,nodes){
   if(!this.aiSignalGroup)return;
-  const nodes=[];
-  for(const [i,setting]of state.signals)if(setting.mode==='smart'&&state.roads.has(i))nodes.push(i);
-  nodes.sort((a,b)=>a-b);
-  const key=state.city+':'+nodes.join(',');
+  const key=state.city+':'+this.smartSignalSignature.key;
   if(key!==this.aiSignalKey){
    this.aiSignalKey=key;
    this.disposeGroup(this.aiSignalGroup);
@@ -10117,7 +10114,8 @@ export class TrafficRenderer{
  // A purchased AI upgrade does not increment the road layout version: refresh its poles immediately.
  const signature=this.smartSignalSignature;
  if(!signature||signature.state!==state||signature.signals!==state.signals||signature.size!==state.signals.size||signature.version!==state.version||signature.revision!==(state.signalVisualRevision||0)){
-  this.smartSignalSignature={state,signals:state.signals,size:state.signals.size,version:state.version,revision:state.signalVisualRevision||0,key:[...state.signals].filter(([node,setting])=>setting.mode==='smart'&&state.roads.has(node)).map(([node])=>node).sort((a,b)=>a-b).join(',')};
+  const nodes=[...state.signals].filter(([node,setting])=>setting.mode==='smart'&&state.roads.has(node)).map(([node])=>node).sort((a,b)=>a-b);
+  this.smartSignalSignature={state,signals:state.signals,size:state.signals.size,version:state.version,revision:state.signalVisualRevision||0,nodes,key:nodes.join(',')};
  }
  const smartSignalKey=this.smartSignalSignature.key;
  const roadKey=[state.version,state.roads.size,heat,buildKey,smartSignalKey].join(':');if(roadKey!==this.roadKey){this.roadKey=roadKey;this.makeRoads(state,ROADS,junction);}if(buildKey!==this.buildKey){this.buildKey=buildKey;this.makeBuildings(state,CATALOG,KINDS);}if(this.graphicQuality==='low'){this.treeGroup.visible=false;}
@@ -10127,7 +10125,7 @@ export class TrafficRenderer{
  else this.cars(state,vehiclePosition,CATALOG,vehicleTimeliness,selected,showCarDiamonds);
   this.preview(state,hover,drag,tool,selected,CATALOG,ROADS,junction,checkBuilding,roadPreview,demolitionPreview);
   this.updatePlanningCoverage(planningCoverage);
- this.updateSignals(signalColor);this.updateAISignalGlow(state);this.updateGrandSignals();this.updateWeatherLight(state);
+ this.updateSignals(signalColor);this.updateAISignalGlow(state,this.smartSignalSignature.nodes);this.updateGrandSignals();this.updateWeatherLight(state);
  this.updateBuildingDetailLOD(cam);
  const visualNow=performance.now()*.001;
  if(this.landscapeClock)this.landscapeClock.value=visualNow;

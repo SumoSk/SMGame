@@ -258,17 +258,46 @@ function parkingSpace(b,cid,allocate=false){
  return index;
 }
 function freeParkingSpace(b,cid){if(!b?.parkingSlots)return;const i=b.parkingSlots.indexOf(cid);if(i>=0)b.parkingSlots[i]=null;}
-function parkingFree(b){let incoming=0;for(const v of state.vehicles.values())if(v.toId===b.id&&v.citizenId)incoming++;return Math.max(0,CATALOG[b.key].parkingCapacity-b.parked.size-incoming);}
+// Membership and the destination count change together, including during save restore.
+class CityVehicles extends Map{
+ constructor(entries){
+  super();this.incoming=new Map();
+  if(entries)for(const [id,car] of entries)this.set(id,car);
+ }
+ adjust(car,delta){
+  if(!car?.citizenId||car.toId==null)return;
+  const count=(this.incoming.get(car.toId)||0)+delta;
+  if(count)this.incoming.set(car.toId,count);else this.incoming.delete(car.toId);
+ }
+ set(id,car){
+  this.adjust(this.get(id),-1);super.set(id,car);this.adjust(car,1);return this;
+ }
+ delete(id){
+  this.adjust(this.get(id),-1);return super.delete(id);
+ }
+ clear(){super.clear();this.incoming.clear();}
+ retarget(car,destination){
+  const tracked=this.get(car.id)===car;
+  if(tracked)this.adjust(car,-1);
+  car.toId=destination;
+  if(tracked)this.adjust(car,1);
+ }
+}
+function parkingFree(b){
+ const incoming=state.vehicles.incoming.get(b.id)||0;
+ return Math.max(0,CATALOG[b.key].parkingCapacity-b.parked.size-incoming);
+}
 function parkingIsMoving(cid){const c=state.citizens.get(cid),v=state.vehicles.get(c?.vehicleId);return !!v&&(!!v.lotPath||['air_lift','air_cruise','air_land','warp_charge'].includes(v.phase));}
 const parkingMotionPoses=new WeakMap();
 function parkingPose(v){
+ const pose=readParkingPose(v);return pose?{...pose}:null;
+}
+function readParkingPose(v){
  if(!v.lotPath)return null;
  if(v.lotPath.length<2)return lotPathPose(v.lotPath,v.lotDistance||0);
  const shape=parkingPathGeometry(v.lotPath),distance=v.lotDistance||0;let memo=parkingMotionPoses.get(v);
- if(!memo||memo.shape!==shape||memo.distance!==distance){memo={shape,distance,pose:lotPathPose(v.lotPath,distance)};parkingMotionPoses.set(v,memo);}
- // Callers receive their own value, as before; diagnostic or rendering code
- // cannot mutate a cached pose used by a later physical check.
- return {...memo.pose};
+ if(!memo||memo.shape!==shape||memo.distance!==distance){memo={shape,distance,pose:lotPathPose(v.lotPath,distance,shape)};parkingMotionPoses.set(v,memo);}
+ return memo.pose;
 }
 const parkingPathGeometries=new WeakMap();
 function parkingPathGeometry(points){
@@ -292,9 +321,8 @@ function parkingPathGeometry(points){
  }
  parkingPathGeometries.set(points,shape);return shape;
 }
-function lotPathPose(points,distance){
+function lotPathPose(points,distance,shape=parkingPathGeometry(points)){
  let d=Math.max(0,distance);
- const shape=parkingPathGeometry(points);
  const curve=(a,b,c,t)=>{
   const u=1-t,x=u*u*a.x+2*u*t*b.x+t*t*c.x,y=u*u*a.y+2*u*t*b.y+t*t*c.y;
   const dx=u*(b.x-a.x)+t*(c.x-b.x),dy=u*(b.y-a.y)+t*(c.y-b.y);
@@ -473,7 +501,7 @@ function overlappingEntranceLeader(v,other){
 // The bay geometry is static, while its owner and parked membership stay live.
 // Index each bay in the query cells that can reach it within one tile.
 const parkedSlotGrids=new WeakMap();
-function nearbyParkedCitizens(b,pose){
+function parkedSlotGrid(b){
  const slots=lotSlots(b);if(!b.parkingSlots||!slots.length)return null;
  let memo=parkedSlotGrids.get(b);
  if(!memo||memo.x!==b.x||memo.y!==b.y||memo.rotation!==b.rotation||memo.key!==b.key||memo.slots!==slots||memo.length!==slots.length){
@@ -490,37 +518,35 @@ function nearbyParkedCitizens(b,pose){
   }
   memo={x:b.x,y:b.y,rotation:b.rotation,key:b.key,slots,length:slots.length,cells,poses};parkedSlotGrids.set(b,memo);
  }
- const nearby=new Set();if(!Number.isFinite(pose.x)||!Number.isFinite(pose.y))return nearby;
- const cell=memo.cells.get(Math.floor(pose.x)+','+Math.floor(pose.y));
- if(cell)for(const i of cell){
-  const p=memo.poses[i];
-  if(Math.abs(p.x-pose.x)<1&&Math.abs(p.y-pose.y)<1)nearby.add(b.parkingSlots[i]);
- }
- return nearby;
+ return memo;
 }
-function parkedSlotBlocks(b,slot,pose){
- const p=parkingSlotPose(b,slot);
+function parkedSlotBlocks(b,slot,pose,p=parkingSlotPose(b,slot)){
  return p&&Math.abs(p.x-pose.x)<1&&Math.abs(p.y-pose.y)<1&&
   !starterLotOverlapAllowed(b,pose,p)&&lotCarsOverlap(pose,p,CATALOG[b.key].dualParking?0:.015);
 }
 function firstParkedBlocker(b,v,pose){
- const nearby=nearbyParkedCitizens(b,pose);
- if(nearby){
+ const grid=parkedSlotGrid(b);
+ let nearby=null;
+ if(grid){
+  const cell=grid.cells.get(Math.floor(pose.x)+','+Math.floor(pose.y));
+  if(!cell)return;
   const index=parkingIndexCache.get(b);
   let first,needsParkingOrder=false;
-  for(const cid of nearby){
-   if(!b.parked.has(cid)||cid===v.citizenId||parkingIsMoving(cid))continue;
-   const slot=index?.indexes.get(cid);
-   // A lookup may refresh assignments after a move or in a legacy save.
-   // Only the ordered scan may refresh them or break a tie between blockers.
-   if(index?.slots!==b.parkingSlots||slot==null||b.parkingSlots[slot]!==cid){
-    needsParkingOrder=true;break;
-   }
-   if(!parkedSlotBlocks(b,slot,pose))continue;
+  for(const i of cell){
+   const p=grid.poses[i],cid=b.parkingSlots[i];
+   if(Math.abs(p.x-pose.x)>=1||Math.abs(p.y-pose.y)>=1||!b.parked.has(cid)||cid===v.citizenId||parkingIsMoving(cid))continue;
+   if(index?.slots!==b.parkingSlots||index.indexes.get(cid)!==i){needsParkingOrder=true;break;}
+   if(!parkedSlotBlocks(b,i,pose,p))continue;
    if(first!==undefined){needsParkingOrder=true;break;}
    first=cid;
   }
   if(!needsParkingOrder)return first;
+  // Only an ambiguous or legacy assignment needs the original parked-set order.
+  nearby=new Set();
+  for(const i of cell){
+   const p=grid.poses[i];
+   if(Math.abs(p.x-pose.x)<1&&Math.abs(p.y-pose.y)<1)nearby.add(b.parkingSlots[i]);
+  }
  }
  for(const cid of b.parked){
   if((nearby&&!nearby.has(cid))||cid===v.citizenId||parkingIsMoving(cid))continue;
@@ -577,9 +603,10 @@ function parkingForecastPath(v,points,building){
 function parkingForecastSamples(memo,points,kind,distance,limit){
  const cached=memo[kind];if(cached&&cached.distance===distance&&cached.limit===limit)return cached;
  const samples=[],departure=kind==='departure',end=departure?memo.mergeLength:1.5,step=departure ? .12 : .15;
+ const shape=parkingPathGeometry(points);
  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
  for(let d=0;d<=end;d+=step){
-  const at=departure?Math.min(d,limit):Math.max(distance,Math.min(distance+d,limit)),pose=lotPathPose(points,at);samples.push(pose);
+  const at=departure?Math.min(d,limit):Math.max(distance,Math.min(distance+d,limit)),pose=lotPathPose(points,at,shape);samples.push(pose);
   minX=Math.min(minX,pose.x);minY=Math.min(minY,pose.y);maxX=Math.max(maxX,pose.x);maxY=Math.max(maxY,pose.y);
  }
  return memo[kind]={distance,limit,samples,minX,minY,maxX,maxY};
@@ -603,6 +630,11 @@ function canLeaveParkingSpace(v,points){
  const own=parkingForecastSamples(memo,points,'departure',0,ownLimit),samples=own.samples;
  for(const other of parkingLotCars(v.lotBuilding)){
   if(other.id===v.id||other.lotBuilding!==v.lotBuilding||!other.lotPath)continue;
+  // A 1.5-unit forecast cannot leave this box. Straight segments have unit
+  // speed and each rounded tangent is a convex blend of unit directions.
+  // One extra tile covers both bodies, including the .06 collision margin.
+  const center=readParkingPose(other);
+  if(center.x<own.minX-2.51||center.x>own.maxX+2.51||center.y<own.minY-2.51||center.y>own.maxY+2.51)continue;
   const otherMemo=parkingForecastPath(other,other.lotPath,building),distance=other.lotDistance||0,limit=starterExitQueueLimit(other,otherMemo.total);
   const theirs=parkingForecastSamples(otherMemo,other.lotPath,'upcoming',distance,limit),upcoming=theirs.samples;
   // One block exceeds the collision routine's maximum center distance at .06.
@@ -883,7 +915,10 @@ function mergeRoadKeys(v){
  return keys;
 }
 function parkingClaimed(key,vid){
- return parkingMerges.some(g=>g.v.id!==vid&&g.v.mergeCommitted&&g.keys.includes(key)&&!parkingEscapePair(state.vehicles.get(vid)||{},g.v.id));
+ if(!trafficSpatial?.mergeClaims)return parkingMerges.some(g=>g.v.id!==vid&&g.v.mergeCommitted&&g.keys.includes(key)&&!parkingEscapePair(state.vehicles.get(vid)||{},g.v.id));
+ const gates=trafficSpatial.mergeClaims.get(key);
+ if(!gates)return false;
+ return gates.some(g=>g.v.id!==vid&&g.v.mergeCommitted&&!parkingEscapePair(state.vehicles.get(vid)||{},g.v.id));
 }
 function parkingRoadLimit(v,plan,s,lookahead){
  let limit=Infinity;
@@ -902,6 +937,7 @@ function parkingRoadLimit(v,plan,s,lookahead){
 }
 function prepareParkingMerges(dt){
  parkingMerges=[];
+ const claims=new Map();if(trafficSpatial)trafficSpatial.mergeClaims=claims;
  for(const v of state.vehicles.values()){
   // Drop the old blanket ghost exception, including in existing saves.
   if(v.phase==='driving'&&v.mergeGhostUntil!=null)v.mergeExitActive=true;
@@ -915,9 +951,18 @@ function prepareParkingMerges(dt){
   if(v.mergePolicy!==2){v.mergePolicy=2;v.mergeCommitted=!!(v.lotDistance>0||v.phase==='driving');v.mergeWaitSeconds=0;v.mergeAdmitted=null;}
   v.mergeWaitSeconds=(v.mergeWaitSeconds||0)+dt;
   const samples=mergeSamples(v),priority=v.mergeCommitted||v.mergeWaitSeconds>=PARKING_MERGE_RULES.priorityAfter;
-  if(priority&&!v.mergeDrainStarted){v.mergeDrainStarted=true;v.mergeAdmitted=[...state.vehicles.values()].filter(o=>o.id!==v.id&&['driving','stuck','parking_in'].includes(o.phase)&&mergeTouches(samples,vehiclePosition(o))).map(o=>o.id);}
+  if(priority&&!v.mergeDrainStarted){
+   v.mergeDrainStarted=true;v.mergeAdmitted=[];
+   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+   for(const p of samples){minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y);}
+   // One tile exceeds the exact maximum centre separation at margin .07.
+   for(const o of parkingCarsInBounds(minX-1,minY-1,maxX+1,maxY+1))
+    if(o.id!==v.id&&['driving','stuck','parking_in'].includes(o.phase)&&mergeTouches(samples,vehiclePosition(o)))v.mergeAdmitted.push(o.id);
+  }
   v.mergeAdmitted=(v.mergeAdmitted||[]).filter(id=>{const o=state.vehicles.get(id);return o&&mergeTouches(samples,vehiclePosition(o));});
-  parkingMerges.push({v,samples,priority,admitted:v.mergeAdmitted,keys:mergeRoadKeys(v)});
+  const gate={v,samples,priority,admitted:v.mergeAdmitted,keys:mergeRoadKeys(v)};
+  parkingMerges.push(gate);
+  for(const key of gate.keys){const list=claims.get(key);if(list)list.push(gate);else claims.set(key,[gate]);}
  }
  // Resolve overlapping driveways deterministically: older request first.
  parkingMerges.sort((a,b)=>(b.v.mergeWaitSeconds||0)-(a.v.mergeWaitSeconds||0)||a.v.id-b.v.id);
@@ -1257,7 +1302,25 @@ function cleanupParkingVehicle(v,keepDestination=false){
   if(b.id===v.toId&&!keepDestination&&!b.parked.has(v.citizenId))freeParkingSpace(b,v.citizenId);
  }
 }
-function syncParkingSlots(){for(const b of state.buildings.values()){if(!b.parkingSlots)b.parkingSlots=Array(CATALOG[b.key].parkingCapacity).fill(null);const entering=new Set([...state.vehicles.values()].filter(v=>v.toId===b.id&&v.phase==='parking_in').map(v=>v.citizenId));for(let i=0;i<b.parkingSlots.length;i++){const cid=b.parkingSlots[i];if(cid!==null&&!b.parked.has(cid)&&!entering.has(cid))b.parkingSlots[i]=null;}for(const cid of b.parked)parkingSpace(b,cid,true);}}
+function syncParkingSlots(){
+ const enteringByBuilding=new Map();
+ for(const v of state.vehicles.values()){
+  if(v.phase==='parking_in'&&v.toId!=null){
+   let set=enteringByBuilding.get(v.toId);
+   if(!set){set=new Set();enteringByBuilding.set(v.toId,set);}
+   set.add(v.citizenId);
+  }
+ }
+ for(const b of state.buildings.values()){
+  if(!b.parkingSlots)b.parkingSlots=Array(CATALOG[b.key].parkingCapacity).fill(null);
+  const entering=enteringByBuilding.get(b.id);
+  for(let i=0;i<b.parkingSlots.length;i++){
+   const cid=b.parkingSlots[i];
+   if(cid!==null&&!b.parked.has(cid)&&!entering?.has(cid))b.parkingSlots[i]=null;
+  }
+  for(const cid of b.parked)parkingSpace(b,cid,true);
+ }
+}
 function parkingVisuals(b){
  const t=CATALOG[b.key],rects=[];
  const rect=(u,v,w,h,color)=>rects.push({u,v,w,h,color});
@@ -2353,7 +2416,7 @@ clearMissionMoodFlights();
 if(travelRecording)travelLogStop('เปลี่ยนหรือโหลดเมือง');
 movingLandscape=null;parkingMerges=[];oppositeExitPairSince.clear();incidentCases.clear();incidentForVehicle.clear();incidentScanAt=-Infinity;incidentRenderAt=0;
 nextAISignalPoll=-Infinity;
-state={city,mayorSeed:Math.floor(Math.random()*4294967296),mapExpansion:newMapExpansion(city,!legacy),buildingQuota:{},freeMahanakhon:0,demandNotices:{pending:{},acknowledged:{}},money:500000,cityLevel:newCityLevel(),deliveryRun:null,intercityHour:null,intercityRouteCache:null,vehicleTechLevels:freshVehicleTechLevels(),time:360,incidentRewards:{day:0,count:0},speed:1,roads:new Map(),buildings:new Map(),citizens:new Map(),vehicles:new Map(),signals:new Map(),signalDefaults:{eastWest:6,northSouth:6},footprint:new Int32Array(W*H).fill(-1),buildGrid:new Int32Array(W*H).fill(-1),nextId:1,profileSeq:0,version:0,routeCache:new Map(),occ:new Map(),reservations:new Map(),events:[],lastMinute:359,lastDay:0,lastImmigration:0,lastPass:0,stats:{},alerts:[],roadChanges:[],activeTraffic:new Set(),junctionCache:new Map(),skip:false};
+state={city,mayorSeed:Math.floor(Math.random()*4294967296),mapExpansion:newMapExpansion(city,!legacy),buildingQuota:{},freeMahanakhon:0,demandNotices:{pending:{},acknowledged:{}},money:500000,cityLevel:newCityLevel(),deliveryRun:null,intercityHour:null,intercityRouteCache:null,vehicleTechLevels:freshVehicleTechLevels(),time:360,incidentRewards:{day:0,count:0},speed:1,roads:new Map(),buildings:new Map(),citizens:new Map(),vehicles:new CityVehicles(),signals:new Map(),signalDefaults:{eastWest:6,northSouth:6},footprint:new Int32Array(W*H).fill(-1),buildGrid:new Int32Array(W*H).fill(-1),nextId:1,profileSeq:0,version:0,routeCache:new Map(),occ:new Map(),reservations:new Map(),events:[],lastMinute:359,lastDay:0,lastImmigration:0,lastPass:0,stats:{},alerts:[],roadChanges:[],activeTraffic:new Set(),junctionCache:new Map(),skip:false};
 ensurePerformance();state.plantedTrees=[];state.hiddenAutoTrees=[];state.landscapeVersion=0;missionAutoClose();state.missionStats=newMissionStats();
 const initial=initialRoadGraph(city,legacy);state.roads=initial.roads;state.gates=initial.gates;state.entryLayout=initial.entryLayout;state.entryConnectionV2=!legacy;state.legacyHighwayTrimV1=!legacy;state.legacyBridgeStubV1=!legacy;rebuildFootprint();cam={x:149,y:149,z:innerWidth<700?.94:1.24,angle:Math.PI/4,elevation:Math.PI*50/180};selected=null;follow=null;news=[];tool='hand';movingBuildingId=null;$('cancelMoveBuilding').hidden=true;hideCitizenDashboard();hideTouristDashboard();touristSearch='';touristPage=0;touristDashboardAt=0;touristFilter='all';citizenFilter='all';citizenSearch='';citizenPage=0;if($('citizenSearch'))$('citizenSearch').value='';$('inspector').classList.add('hidden');$('cityName').textContent=CITIES[city].name;$('citySub').textContent=CITIES[city].sub;$('mapLabel').innerHTML=CITIES[city].en+'<small>'+'THAILAND'+' · สร้างเมืองในแบบคุณ</small>';addNews('เริ่มเมืองใหม่ เชื่อมถนน สร้างบ้าน และสร้างงาน');updateUI();renderTools();}
 // Independent opt-in showcase: do not alter existing city presets or saves.
@@ -2717,30 +2780,57 @@ function box(x,y,w,h,height,top,side='#bcbaa0',front='#d8d4b7'){
 const a=screen(x,y),b=screen(x+w,y),c=screen(x+w,y+h),d=screen(x,y+h),at=screen(x,y,height),bt=screen(x+w,y,height),ct=screen(x+w,y+h,height),dt=screen(x,y+h,height);
 poly([b,c,ct,bt],side);poly([d,c,ct,dt],front);poly([at,bt,ct,dt],top);return{a:at,b:bt,c:ct,d:dt};}
 function tree(x,y,s=1){if(graphicQuality==='low')return;const [px,py]=screen(x,y),z=cam.z*s;ctx.fillStyle='#244c3330';ctx.beginPath();ctx.ellipse(px+7*z,py+3*z,10*z,5*z,0,0,7);ctx.fill();ctx.fillStyle='#927b50';ctx.fillRect(px-z,py-9*z,2*z,9*z);ctx.fillStyle='#548e59';ctx.beginPath();ctx.ellipse(px,py-13*z,8*z,10*z,0,0,7);ctx.fill();ctx.fillStyle='#74a966';ctx.beginPath();ctx.ellipse(px-2*z,py-17*z,6*z,6*z,0,0,7);ctx.fill();}
+const terrainContourCache=new Map();
+function phuketContourWorld(target){
+ const key=(northPhuketEntry()?'N:':'L:')+target;
+ let pts=terrainContourCache.get(key);
+ if(pts)return pts;
+ pts=[];
+ for(let i=0;i<180;i++){
+  const a=i/180*Math.PI*2,ca=Math.cos(a),sa=Math.sin(a);let lo=0,hi=240;
+  for(let it=0;it<12;it++){const mid=(lo+hi)*.5;if(phuketIslandOutward(198+ca*mid,150+sa*mid)<target)lo=mid;else hi=mid;}
+  const r=(lo+hi)*.5;pts.push([198+ca*r,150+sa*r]);
+ }
+ terrainContourCache.set(key,pts);return pts;
+}
+function phangNgaLandfallWorld(offset){
+ const key='PN:'+offset;
+ let pts=terrainContourCache.get(key);
+ if(pts)return pts;
+ const coast=[];for(let y=120;y<=180;y+=1)coast.push([phangNgaShoreX(y),y]);
+ pts=[
+  ...coast.map(([x,y])=>[x+offset*Math.max(0,1-((y-150)/30)**2),y]),
+  ...coast.slice().reverse().map(([,y])=>[phangNgaWestX(y)-offset*Math.max(0,1-((y-150)/30)**2),y])
+ ];
+ terrainContourCache.set(key,pts);return pts;
+}
+function northLandfallWorld(offset){
+ const key='NL:'+offset;
+ let pts=terrainContourCache.get(key);
+ if(pts)return pts;
+ const coast=[];for(let x=PHUKET_ENTRY_X-32;x<=PHUKET_ENTRY_X+32;x++)coast.push(x);
+ pts=[
+  ...coast.map(x=>[x,northHeadlandFront(x)+offset*Math.max(0,1-((x-PHUKET_ENTRY_X)/32)**2)]),
+  ...coast.slice().reverse().map(x=>[x,northHeadlandBack(x)-offset*Math.max(0,1-((x-PHUKET_ENTRY_X)/32)**2)])
+ ];
+ terrainContourCache.set(key,pts);return pts;
+}
 function drawTerrain(){
 ctx.fillStyle='#8bc8c5';ctx.fillRect(0,0,view.w,view.h);const terrain=CITIES[state.city].terrain;
 const topLeft=world(0,0),bottomRight=world(view.w,view.h),x0=Math.max(0,Math.floor(topLeft[0]-5)),x1=Math.min(300,Math.ceil(bottomRight[0]+5)),y0=Math.max(0,Math.floor(topLeft[1]-5)),y1=Math.min(300,Math.ceil(bottomRight[1]+8));
 if(terrain==='island'){
-const contour=target=>{const pts=[];for(let i=0;i<180;i++){const a=i/180*Math.PI*2,ca=Math.cos(a),sa=Math.sin(a);let lo=0,hi=240;for(let it=0;it<12;it++){const mid=(lo+hi)*.5;if(phuketIslandOutward(198+ca*mid,150+sa*mid)<target)lo=mid;else hi=mid;}const r=(lo+hi)*.5;pts.push(screen(198+ca*r,150+sa*r));}return pts;};
-poly(contour(2.2),'#f1e0ad');
-poly(contour(-1.6),'#9fbd82');
+poly(phuketContourWorld(2.2).map(([wx,wy])=>screen(wx,wy)),'#f1e0ad');
+poly(phuketContourWorld(-1.6).map(([wx,wy])=>screen(wx,wy)),'#9fbd82');
 if(northPhuketEntry()){
- const coast=[];for(let x=PHUKET_ENTRY_X-32;x<=PHUKET_ENTRY_X+32;x++)coast.push(x);
- const landfall=offset=>[...coast.map(x=>screen(x,northHeadlandFront(x)+offset*Math.max(0,1-((x-PHUKET_ENTRY_X)/32)**2))),...coast.slice().reverse().map(x=>screen(x,northHeadlandBack(x)-offset*Math.max(0,1-((x-PHUKET_ENTRY_X)/32)**2)))];
- poly(landfall(2.2),'#f1e0ad');poly(landfall(-1.6),'#9fbd82');
+ poly(northLandfallWorld(2.2).map(([wx,wy])=>screen(wx,wy)),'#f1e0ad');poly(northLandfallWorld(-1.6).map(([wx,wy])=>screen(wx,wy)),'#9fbd82');
  const x=PHUKET_ENTRY_X,z=phuketCoastNorthY(x)+1.5;
  poly([[x-2.45,0],[x+2.45,0],[x+2.45,z],[x-2.45,z]].map(([a,b])=>screen(a,b)),'#d8dfd8','#516870');
  poly([[x-1.86,-18],[x+1.86,-18],[x+1.86,0],[x-1.86,0]].map(([a,b])=>screen(a,b)),'#555957');
  if(cam.z>.65){const [sx,sy]=screen(x-13,-5);ctx.fillStyle='#163e47';ctx.fillRect(sx-49,sy-14,98,28);ctx.fillStyle='#ffe1ac';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 12px Tahoma,sans-serif';ctx.fillText(window.SMCityLanguage?.get()==='en'?'Phang Nga Province':'จังหวัดพังงา',sx,sy,92);}
 }else{
 // A compact Phang Nga headland extends slightly beyond x=0 (the car gate).
-const phangNgaCoast=[];for(let y=120;y<=180;y+=1)phangNgaCoast.push([phangNgaShoreX(y),y]);
-const landfall=offset=>[
- ...phangNgaCoast.map(([x,y])=>screen(x+offset*Math.max(0,1-((y-150)/30)**2),y)),
- ...phangNgaCoast.slice().reverse().map(([,y])=>screen(phangNgaWestX(y)-offset*Math.max(0,1-((y-150)/30)**2),y))
-];
-poly(landfall(2.2),'#f1e0ad');
-poly(landfall(-1.6),'#9fbd82');
+poly(phangNgaLandfallWorld(2.2).map(([wx,wy])=>screen(wx,wy)),'#f1e0ad');
+poly(phangNgaLandfallWorld(-1.6).map(([wx,wy])=>screen(wx,wy)),'#9fbd82');
 poly([[phangNgaShoreX(150)-1.4,147.6],[phuketCoastX(150)+1.5,147.6],[phuketCoastX(150)+1.5,152.4],[phangNgaShoreX(150)-1.4,152.4]].map(([x,y])=>screen(x,y)),'#d8dfd8','#516870');
 // Matching map plaque, offset north of the roadway. Visual only: no collider.
 if(cam.z>.65){
@@ -3086,8 +3176,10 @@ function roadsideVisuals(roadState=state,roadDetails=junctionDetails){
  for(const gate of gates)emit(gate.corners,'#58666a',.103,.045,'driveway',gate.building,gate.grade);
  roadsideVisualCache.set(roadState,{stamp,details:roadDetails,faces});return faces;
 }
-function drawRoads(roadState=state,roadDetails=junctionDetails){
- const state=roadState,PREMIUM_CONCRETE='#555957',CONCRETE_JOINT='#4e5250',PREMIUM_LANE='#f0ede4',PREMIUM_CENTER='#d6b36a',PREMIUM_EDGE='#cfd0ca';
+let roadSurfaceCache2D=null;
+function roadSurfaceGeometry2D(state,roadDetails){
+ const cached=roadSurfaceCache2D;
+ if(cached&&cached.state===state&&cached.roads===state.roads&&cached.version===state.version&&cached.count===state.roads.size&&cached.details===roadDetails)return cached;
  const layouts=new Map(),nearby=new Map(),hidden=new Set(),edgeKey=(a,b)=>a<b?a+':'+b:b+':'+a;
  for(const [node]of state.roads){const layout=roadDetails(node);for(const [a,b]of layout.hiddenEdges)hidden.add(edgeKey(a,b));if(layout.arms.length>=3||layout.bend)layouts.set(node,roadArtLayout(layout));}
  for(const l of layouts.values())for(let yy=Math.floor(l.y-l.halfY-2);yy<=Math.ceil(l.y+l.halfY+2);yy++)for(let xx=Math.floor(l.x-l.halfX-2);xx<=Math.ceil(l.x+l.halfX+2);xx++){const key=id(xx,yy);if(!nearby.has(key))nearby.set(key,[]);nearby.get(key).push(l);}
@@ -3097,6 +3189,13 @@ function drawRoads(roadState=state,roadDetails=junctionDetails){
  for(const l of new Set([...(nearby.get(i)||[]),...(nearby.get(n)||[])])){const horizontal=Math.abs(dx)>Math.abs(dy),d=horizontal?((x+nx)/2>=l.x?0:2):((y+ny)/2>=l.y?1:3),arm=l.arms.find(a=>a.dir===d);if(!arm||(horizontal?Math.abs(y-l.y):Math.abs(x-l.x))>.01)continue;wa=wb=arm.width;let lo=0,hi=1;for(const [start,delta,min,max]of [[x,dx,l.x-l.halfX,l.x+l.halfX],[y,dy,l.y-l.halfY,l.y+l.halfY]]){if(Math.abs(delta)<1e-9){if(start<min||start>max)hi=-1;}else{const a=(min-start)/delta,b=(max-start)/delta;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));}}if(hi>lo){const next=[];for(const [a,b]of intervals){if(hi<=a||lo>=b)next.push([a,b]);else{if(lo>a)next.push([a,lo]);if(hi<b)next.push([hi,b]);}}intervals=next;}}
  intervals=intervals.flatMap(([lo,hi])=>trimTurnaroundPaint(lo,hi,surfaceCuts.get(edgeKey(i,n))));
  const px=-dy/length,py=dx/length,point=(t,off)=>[x+dx*t+px*off,y+dy*t+py*off];segments.push({r,other,x,y,dx,dy,length,wa,wb,intervals,point,paintCuts:paintCuts.get(edgeKey(i,n))});
+ }
+ return roadSurfaceCache2D={state,roads:state.roads,version:state.version,count:state.roads.size,details:roadDetails,segments,ends,layouts,nearby};
+}
+function drawRoads(roadState=state,roadDetails=junctionDetails){
+ const state=roadState,PREMIUM_CONCRETE='#555957',CONCRETE_JOINT='#4e5250',PREMIUM_LANE='#f0ede4',PREMIUM_CENTER='#d6b36a',PREMIUM_EDGE='#cfd0ca';
+ const {segments,ends,layouts,nearby}=roadSurfaceGeometry2D(state,roadDetails);
+ for(const {r,other,wa,wb,intervals,point} of segments){
  for(const [lo,hi]of intervals)for(const border of [.14,0]){const a=wa+(wb-wa)*lo,b=wa+(wb-wa)*hi;poly([point(lo,-a/2-border),point(hi,-b/2-border),point(hi,b/2+border),point(lo,a/2+border)].map(([x,y])=>screen(x+.5,y+.5)),border?'#c9c8b5':heat?roadColor(r):r.type==='large'&&other?.type==='large'?PREMIUM_CONCRETE:'#47565c');}}
  for(const [node,end]of ends){if(!state.roads.has(node))continue;const r=state.roads.get(node);for(const margin of [.14,0])poly(roadArtTerminalArc(end,margin).map(([x,y])=>screen(x+.5,y+.5)),margin?'#c9c8b5':heat?roadColor(r):r.type==='large'?PREMIUM_CONCRETE:'#47565c');}
  for(const l of layouts.values())poly(l.polygon.map(([x,y])=>screen(l.x+.5+x,l.y+.5+y)),!heat&&l.arms.length>=2&&l.arms.every(a=>Math.abs(a.width-ROADS.large.visualWidth)<.02)?PREMIUM_CONCRETE:'#47565c');
@@ -5109,7 +5208,7 @@ function syncAvailableSpeeds(){
   button.hidden=unavailable;button.style.display=unavailable?'none':'';
  }
 }
-function updateUI(){syncAvailableSpeeds();travelLogPulse();missionAutoPulse();mayorUI();const s=computeStats();missionPeakSample(s);updateCityLevelHud(s.pop);updateMissionMoodHud();$('money').textContent=money(state.money);updateMoneyDelta();const dailyCounts=missionDay();$('population').innerHTML=dailyPopulationMetric(s.pop,(dailyCounts?.populationIn||0)-(dailyCounts?.populationOut||0));if($('tourists'))$('tourists').innerHTML=dailyPopulationMetric(touristPeople().filter(c=>c.enteredAt!=null).length,(dailyCounts?.touristsIn||0)-(dailyCounts?.touristsOut||0));/* Mission percentage is refreshed with the collector by updateMissionMoodHud(). */$('flow').innerHTML=Math.round(s.flow)+'<em>%</em>';$('clock').textContent=timeText(state.time);$('day').textContent=(innerWidth<=500?['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.']:['วันจันทร์','วันอังคาร','วันพุธ','วันพฤหัสบดี','วันศุกร์','วันเสาร์','วันอาทิตย์'])[Math.floor(state.time/1440)%7]+(innerWidth<=500?' · ':' · วันที่ ')+(Math.floor(state.time/1440)+1);$('sun').style.left=(state.time%1440)/1440*100+'%';$('net').textContent=(s.net>=0?'+':'')+money(s.net);$('net').classList.toggle('warning',s.net<0);const steps=[{done:[...state.roads.values()].some(r=>!r.main),text:'ต่อถนนเล็กจากถนนหลัก'},{done:s.homes>0,text:'สร้างบ้านติดถนน รอคนย้ายเข้า'},{done:s.jobs>0,text:'สร้างงานให้ประชาชน'}];$('steps').textContent=steps.filter(s=>s.done).length+' / 3';$('guide').innerHTML=steps.map((s,i)=>`<div class="guide-item ${s.done?'done':'current'}"><b>${s.done?'✓':i+1}</b><span>${s.text}</span></div>`).join('');updateCityAdvisor();$('news').innerHTML=news.slice(0,3).map(n=>`<div class="news-item"><time>${timeText(n.time)}</time>${n.text}</div>`).join('');const stranded=[...state.vehicles.values()].filter(v=>v.phase==='stuck'||v.departureNoRoute).length;$('status').textContent=stranded?'รถรอเส้นทาง '+stranded+' คัน · ข้อมูลเมือง → รายงานเมือง':s.pop?`รถเดินทาง ${state.vehicles.size} คัน · รอคิว ${s.waiting} คัน · คลิกที่รถเพื่อดูชีวิตประชาชน`:'ลากเพื่อเลื่อนแผนที่ · เลื่อนล้อเพื่อซูม';document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===state.speed));$('pause').textContent=state.speed?'Ⅱ':'▶';if(selected&&!document.activeElement?.classList?.contains?.('signal-minutes')&&(!['building','vehicle','parked'].includes(selected.kind)||!$('inspector').classList.contains('hidden')))renderInspector();renderCitizenDashboard();renderTouristDashboard();trafficPairPaint();}
+function updateUI(){syncAvailableSpeeds();travelLogPulse();missionAutoPulse();mayorUI();const s=computeStats();missionPeakSample(s);updateCityLevelHud(s.pop);updateMissionMoodHud();$('money').textContent=money(state.money);updateMoneyDelta();const dailyCounts=missionDay();$('population').innerHTML=dailyPopulationMetric(s.pop,(dailyCounts?.populationIn||0)-(dailyCounts?.populationOut||0));if($('tourists'))$('tourists').innerHTML=dailyPopulationMetric(touristPeople().filter(c=>c.enteredAt!=null).length,(dailyCounts?.touristsIn||0)-(dailyCounts?.touristsOut||0));/* Mission percentage is refreshed with the collector by updateMissionMoodHud(). */$('flow').innerHTML=Math.round(s.flow)+'<em>%</em>';$('clock').textContent=timeText(state.time);$('day').textContent=(innerWidth<=500?['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.']:['วันจันทร์','วันอังคาร','วันพุธ','วันพฤหัสบดี','วันศุกร์','วันเสาร์','วันอาทิตย์'])[Math.floor(state.time/1440)%7]+(innerWidth<=500?' · ':' · วันที่ ')+(Math.floor(state.time/1440)+1);$('sun').style.left=(state.time%1440)/1440*100+'%';$('net').textContent=(s.net>=0?'+':'')+money(s.net);$('net').classList.toggle('warning',s.net<0);let hasPlayerRoad=false;for(const r of state.roads.values()){if(!r.main){hasPlayerRoad=true;break;}}const steps=[{done:hasPlayerRoad,text:'ต่อถนนเล็กจากถนนหลัก'},{done:s.homes>0,text:'สร้างบ้านติดถนน รอคนย้ายเข้า'},{done:s.jobs>0,text:'สร้างงานให้ประชาชน'}];$('steps').textContent=steps.filter(s=>s.done).length+' / 3';setUIHtml($('guide'),steps.map((s,i)=>`<div class="guide-item ${s.done?'done':'current'}"><b>${s.done?'✓':i+1}</b><span>${s.text}</span></div>`).join(''));updateCityAdvisor();setUIHtml($('news'),news.slice(0,3).map(n=>`<div class="news-item"><time>${timeText(n.time)}</time>${n.text}</div>`).join(''));let stranded=0;for(const v of state.vehicles.values())if(v.phase==='stuck'||v.departureNoRoute)stranded++;$('status').textContent=stranded?'รถรอเส้นทาง '+stranded+' คัน · ข้อมูลเมือง → รายงานเมือง':s.pop?`รถเดินทาง ${state.vehicles.size} คัน · รอคิว ${s.waiting} คัน · คลิกที่รถเพื่อดูชีวิตประชาชน`:'ลากเพื่อเลื่อนแผนที่ · เลื่อนล้อเพื่อซูม';document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===state.speed));$('pause').textContent=state.speed?'Ⅱ':'▶';if(selected&&!document.activeElement?.classList?.contains?.('signal-minutes')&&(!['building','vehicle','parked'].includes(selected.kind)||!$('inspector').classList.contains('hidden')))renderInspector();renderCitizenDashboard();renderTouristDashboard();trafficPairPaint();}
 function timeText(t){t=Math.floor(t%1440);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
 function computeStats(taxDay=Math.floor(state.time/1440)){let pop=0,happy=0,homes=0,freeHomes=0,jobs=0,unemployed=0,serviceNeed=0,tax=0,business=0,maint=0,waiting=0;for(const b of state.buildings.values()){const t=CATALOG[b.key];homes+=t.residents;freeHomes+=Math.max(0,t.residents-(b.residents?.size||0)-(b.reservedResidents||0)-(t.residents?homeImmigrationLocks(b):0));jobs+=t.jobs;maint+=t.maint;business+=(b.workers?.size||0)*50;}for(const c of state.citizens.values()){if(!c.resident||c.removed)continue;pop++;happy+=c.happy;if(c.profile.trait!==3&&!c.workId&&!c.movingOut)unemployed++;if(c.pending&&['shop','restaurant','mall','park','pub','casino'].includes(c.pending.kind))serviceNeed++;if(!c.movingOut)tax+=workTax(c,taxDay);}for(const r of state.roads.values())if(!r.main)maint+=ROADS[r.type].maint;for(const v of state.vehicles.values())if(v.wait>1||!['driving','air_lift','air_cruise','air_land','warp_charge'].includes(v.phase))waiting++;const flow=state.vehicles.size?100*(1-waiting/state.vehicles.size):100;const missionRate=currentMissionScore(),effectivePerformance=missionRate===null?ensurePerformance().official:missionRate;return state.stats={pop,happy:effectivePerformance,homes,freeHomes,jobs,unemployed,serviceNeed,tax,business,maint,net:(tax+business)*incomeFactor()-maint,performance:effectivePerformance,incomeFactor:incomeFactor(),waiting,flow};}
 
@@ -7198,7 +7297,7 @@ function prepareTouristDemolition(b){
     c.tourIndex=Math.max(c.tourIndex,(v.tourIndex??c.tourIndex)+1);touristSchedule(c,state.time+1);
    }else{
     if(v.serviceReservation)b.reservedService=Math.max(0,b.reservedService-1);
-    v.serviceReservation=false;freeParkingSpace(b,c.id);v.toId=null;v.toGate=state.gates.slice().sort((a,z)=>distance(a,v.path[v.pos])-distance(z,v.path[v.pos]))[0];
+    v.serviceReservation=false;freeParkingSpace(b,c.id);state.vehicles.retarget(v,null);v.toGate=state.gates.slice().sort((a,z)=>distance(a,v.path[v.pos])-distance(z,v.path[v.pos]))[0];
     v.kind='touristOut';v.deadline=null;c.returning=true;releaseHotel(c);strandVehicle(v,'จุดหมายถูกรื้อ · หาเส้นทางกลับนอกเมือง');recoverVehicle(v,true);
    }
   }
@@ -8125,7 +8224,7 @@ function startDeliveryReturn(v){
  }
  if(!selected){cancelVehicle(v);return;}
  release(v);
- v.fromId=null;v.toId=null;v.fromGate=selected.node;v.toGate=selected.gate;
+ v.fromId=null;state.vehicles.retarget(v,null);v.fromGate=selected.node;v.toGate=selected.gate;
  invalidateTurnLaneIndex();v.path=[...routePath];v.pathSet=new Set(routePath);
  v.pos=0;v.progress=0;v.lane=0;v.speed=0;v.wait=0;
  v.phase='gate_waiting';v.delivery.stage='outbound';v.deliveryPose=null;
@@ -9039,7 +9138,7 @@ function beginTrafficSpatial(){
  scratch.cellPool.length=0;
  for(const cell of scratch.cells.values()){cell.clear();scratch.cellPool.push(cell);}
  scratch.cells.clear();scratch.cars.clear();scratch.candidates.clear();
- scratch.lots=null;scratch.poseMemo=new WeakMap();scratch.parkingGrid=null;
+ scratch.mergeClaims=null;scratch.lots=null;scratch.poseMemo=new WeakMap();scratch.parkingGrid=null;
  scratch.physicalMemo=null;scratch.epoch=0;
  return scratch;
 }
@@ -9060,15 +9159,19 @@ function updateParkingRoadSpatial(v){
  let cell=grid.cells.get(key);if(!cell)grid.cells.set(key,cell=new Map());
  cell.set(v.id,record);grid.cars.set(v.id,record);
 }
-function* nearbyParkingCars(pose,radius){
- if(!trafficSpatial||!pose){yield* state.vehicles.values();return;}
+function nearbyParkingCars(pose,radius){
+ if(!pose)return state.vehicles.values();
+ return parkingCarsInBounds(pose.x-radius,pose.y-radius,pose.x+radius,pose.y+radius);
+}
+function* parkingCarsInBounds(minX,minY,maxX,maxY){
+ if(!trafficSpatial){yield* state.vehicles.values();return;}
  if(!trafficSpatial.parkingGrid){
   trafficSpatial.parkingGrid={cells:new Map(),cars:new Map(),orders:new WeakMap(),nextOrder:0};
   for(const car of state.vehicles.values())updateParkingRoadSpatial(car);
  }
  const grid=trafficSpatial.parkingGrid,records=[];
- for(let x=Math.floor((pose.x-radius)/2);x<=Math.floor((pose.x+radius)/2);x++)
-  for(let y=Math.floor((pose.y-radius)/2);y<=Math.floor((pose.y+radius)/2);y++)
+ for(let x=Math.floor(minX/2);x<=Math.floor(maxX/2);x++)
+  for(let y=Math.floor(minY/2);y<=Math.floor(maxY/2);y++)
    for(const record of grid.cells.get(x+':'+y)?.values()||[])
     if(state.vehicles.get(record.car.id)===record.car)records.push(record);
  // Preserve original selection order when choosing a mutually blocked pair.
@@ -11406,7 +11509,7 @@ function loadGame(silent=false,slotId=null,rawOverride=null){const previous={sta
  restoreMapExpansion(s.mapExpansion);
  if(legacyEntrance&&!s.mapExpansion)for(let y=0;y<=150-PHUKET_START_SHIFT;y++){const x=PHUKET_ENTRY_X;if(state.roads.has(id(x,y))&&!isPhuketWaterTile(x,y))state.mapExpansion.opened.add(mapSheetId(Math.floor(x/MAP_SHEET_SIZE),Math.floor(y/MAP_SHEET_SIZE)));}
  for(const b of state.buildings.values())if(b.key==='civic_starter'&&b.parkingSlots.length===60)b.key='civic_legacy';
- state.buildingQuota=restoreBuildingQuota(s.buildingQuota);state.freeMahanakhon=Math.min(s.freeMahanakhon||0,state.buildingQuota.home_mahanakhon||0);state.demandNotices=restoreDemandNotices(s.demandNotices);state.citizens=new Map(s.citizens.map(([i,c])=>[i,{...c,scheduled:new Set(c.scheduled),failKinds:new Set(c.failKinds)}]));state.cityLevel=restoreCityLevel(s.cityLevel);state.vehicles=new Map(s.vehicles.map(([i,v])=>[i,{...v,trafficModel:v.trafficModel??1,pathSet:new Set(v.pathSet)}]));trafficPairRestore(s.trafficPairStats);state.signals=new Map(s.signals||[]);nextAISignalPoll=-Infinity;state.signalDefaults=s.signalDefaults||state.signalDefaults;state.events=s.events;eventHeapify();cam=s.cam||cam;news=s.news||[];migrateCompactHomes();migrateMahanakhonSpaciousLots();migrateJourneyRules();migrateActivity251();rebuildFootprint();state.buildGrid.fill(-1);for(const b of state.buildings.values()){markBuildingPlot(b,b.id);b.access=accessFor(b);}// Previously saved grand homes share the exact same 11x13 footprint, so
+ state.buildingQuota=restoreBuildingQuota(s.buildingQuota);state.freeMahanakhon=Math.min(s.freeMahanakhon||0,state.buildingQuota.home_mahanakhon||0);state.demandNotices=restoreDemandNotices(s.demandNotices);state.citizens=new Map(s.citizens.map(([i,c])=>[i,{...c,scheduled:new Set(c.scheduled),failKinds:new Set(c.failKinds)}]));state.cityLevel=restoreCityLevel(s.cityLevel);state.vehicles=new CityVehicles(s.vehicles.map(([i,v])=>[i,{...v,trafficModel:v.trafficModel??1,pathSet:new Set(v.pathSet)}]));trafficPairRestore(s.trafficPairStats);state.signals=new Map(s.signals||[]);nextAISignalPoll=-Infinity;state.signalDefaults=s.signalDefaults||state.signalDefaults;state.events=s.events;eventHeapify();cam=s.cam||cam;news=s.news||[];migrateCompactHomes();migrateMahanakhonSpaciousLots();migrateJourneyRules();migrateActivity251();rebuildFootprint();state.buildGrid.fill(-1);for(const b of state.buildings.values()){markBuildingPlot(b,b.id);b.access=accessFor(b);}// Previously saved grand homes share the exact same 11x13 footprint, so
  // relocate only internal geometry and reset in-flight lot manoeuvres.
  // Preserve citizens, parking reservations and every existing save.
  for(const b of state.buildings.values())if(b.key==='home_grand'&&!b.grandFrontageV3){
