@@ -1533,9 +1533,9 @@ export class TrafficRenderer{
  }
  updateWeatherLight(state){
   const sun=lightAt(state.time),air=climateAt(state.time,state.city),visibility=cityVisibilityAt(state.time);
-  this.scene.background.copy(sun.sky).lerp(new THREE.Color('#738999'),air.cloud*.22+air.rain*.38);
+  this.scene.background.copy(sun.sky).lerp((this.weatherCloudTint??=new THREE.Color('#738999')),air.cloud*.22+air.rain*.38);
   this.skyLight.intensity=Math.max(.68,visibility.ambient*(1-air.cloud*.14-air.rain*.24));
-  this.light.color.copy(sun.sun).lerp(new THREE.Color('#dfe9f0'),air.cloud*.25);
+  this.light.color.copy(sun.sun).lerp((this.weatherSunTint??=new THREE.Color('#dfe9f0')),air.cloud*.25);
   this.light.intensity=Math.max(.22,sun.strength*(1-air.cloud*.18-air.rain*.36));
   this.renderer.toneMappingExposure=Math.max(.82,visibility.exposure*(1-air.rain*.09));
   const solar=Math.max(0,Math.sin((sun.minute-360)/720*Math.PI)),az=sun.minute/1440*Math.PI*2;
@@ -3618,11 +3618,10 @@ export class TrafficRenderer{
 
  updateAISignalGlow(state){
   if(!this.aiSignalGroup)return;
-  const nodes=[];
-  for(const [i,setting]of state.signals)if(setting.mode==='smart'&&state.roads.has(i))nodes.push(i);
-  nodes.sort((a,b)=>a-b);
-  const key=state.city+':'+nodes.join(',');
+  const nodeKey=this.smartSignalSignature.key;
+  const key=state.city+':'+nodeKey;
   if(key!==this.aiSignalKey){
+   const nodes=nodeKey?nodeKey.split(',').map(Number):[];
    this.aiSignalKey=key;
    this.disposeGroup(this.aiSignalGroup);
    this.aiSignalGlows=[];
@@ -9730,7 +9729,8 @@ export class TrafficRenderer{
    this.camera.projectionMatrix,this.camera.matrixWorldInverse));
    this.carFrustumVersion=this.cameraViewVersion;this.carFrustumReady=true;
   }
-  const centrePixelsPerUnit=this.camera.isPerspectiveCamera?this.h/(2*this.camera.position.distanceTo(point.set(cam.x,0,cam.y))*Math.tan(this.camera.fov*Math.PI/360)):this.h/(this.camera.top-this.camera.bottom);
+  const tanHalfFov=this.camera.isPerspectiveCamera?Math.tan(this.camera.fov*Math.PI/360):0;
+  const centrePixelsPerUnit=this.camera.isPerspectiveCamera?this.h/(2*this.camera.position.distanceTo(point.set(cam.x,0,cam.y))*tanHalfFov):this.h/(this.camera.top-this.camera.bottom);
   this.carLODStats={near:0,medium:0,far:0,culled:0};
   const add=(x,z,angle,c,id,fallback,v=null,buildingId=null,altitude=0,parkedPose=null)=>{
    const tech=v?.vehicleTech??c?.vehicleTech??'normal';
@@ -9745,7 +9745,7 @@ export class TrafficRenderer{
    }
    upgraded=Object.hasOwn(VEHICLE_TECH_COLORS,tech);
    kind=carClassFor(c,id,tech,v);car={x,z,angle,color:upgraded?VEHICLE_TECH_COLORS[tech]:carPaintFor(c,id,kind,fallback),kind,altitude,surfaceY:this.carSurfaceY(state,CATALOG,v,buildingId,x,z)};
-   const pixelScale=this.camera.isPerspectiveCamera?this.h/(2*Math.max(.1,this.camera.position.distanceTo(point))*Math.tan(this.camera.fov*Math.PI/360)):centrePixelsPerUnit;
+   const pixelScale=this.camera.isPerspectiveCamera?this.h/(2*Math.max(.1,this.camera.position.distanceTo(point))*tanHalfFov):centrePixelsPerUnit;
    const apparentLength=VEHICLE_STYLES[kind][0]*VEHICLE_VISUAL_SCALE*pixelScale;
    distance=Math.hypot(x-(cam?.x??0),z-(cam?.y??0));
    // Very high never downgrades a visible car; medium downgrades sooner than v3.0.
@@ -9778,6 +9778,7 @@ export class TrafficRenderer{
    });
   };
   for(const v of state.vehicles.values()){
+   if(v.phase==='warp_charge'&&v.airFrom&&v.airTo)warpPoints.push(v.airFrom,v.airTo);
    if(!['driving','stuck','parking_in','parking_out','delivery_unload','air_lift','air_cruise','air_land','warp_charge'].includes(v.phase)&&!(v.phase==='departing'&&v.lotPath))continue;
    const p=vehiclePosition(v);if(p)add(p.x-.5,p.y-.5,Math.atan2(Math.sin(p.angle)/.78,Math.cos(p.angle)),state.citizens.get(v.citizenId),v.citizenId??v.id,v.color,v,null,p.altitude||0);
   }
@@ -9794,7 +9795,6 @@ export class TrafficRenderer{
    if(p)add(p.x-.5,p.y-.5,Math.atan2(Math.sin(p.angle)/.78,Math.cos(p.angle)),state.citizens.get(id),id,this.parking.citizenCarColor(id),state.vehicles.get(state.citizens.get(id)?.vehicleId),b.id,0,p);
    }
   }
-  for(const v of state.vehicles.values())if(v.phase==='warp_charge'&&v.airFrom&&v.airTo){warpPoints.push(v.airFrom,v.airTo);}
   this.updateCarTechEffects(techEffects,warpPoints);
   this.updateCarIndicators(indicators,showDiamonds);
   this.updateSimpleCars('medium',medium);
