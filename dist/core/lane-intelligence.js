@@ -1,0 +1,229 @@
+// core/lane-intelligence.js
+// ระบบเลือกเลนอัจฉริยะ v3.2.1: CS2 Backward DP + MOBIL (Kesting et al. 2007) + Zero-Alloc Zipper Merge
+'use strict';
+
+import { LANE_KIND } from './road-network.js';
+import {
+  CAR_LENGTH, CAR_MIN_GAP, BASE_ACCEL, BASE_BRAKING,
+  getMaxBrakingSpeed, getLaneSwitchCost
+} from './traffic-kernel.js';
+import { findLeaderOccBucketed, queryNeighborsAtSBucketed } from './perf-index.js';
+
+export const MOBIL_CONFIG = Object.freeze({
+  POLITENESS: 0.30,
+  SAFE_DECEL: 3.2,
+  ACCEL_THRESHOLD: 0.25,
+  COURTESY_MAX_DECEL: 2.2,
+  ZIPPER_LOOK_AHEAD: 2.6,
+  LANE_CHANGE_COOLDOWN: 2.5
+});
+
+export function createLaneIntelligenceState(maxVehicles = 16384) {
+  return {
+    mergeIntentLane: new Int32Array(maxVehicles).fill(-1),
+    mergeIntentUrgency: new Float32Array(maxVehicles),
+    lastLaneChangeAt: new Float64Array(maxVehicles).fill(-999)
+  };
+}
+
+export function estimateLongitudinalAccel(v, vMax, gap, vLead, accelMax, brakeMax, safeTime = 0.55) {
+  let vTarget = vMax;
+  if (gap < 1e8) {
+    if (gap <= 0) return -brakeMax;
+    const vSafe = getMaxBrakingSpeed(brakeMax, gap, vLead, safeTime);
+    if (vSafe < vTarget) vTarget = vSafe;
+  }
+  const raw = (vTarget - v) / 0.5;
+  return raw > accelMax ? accelMax : (raw < -brakeMax ? -brakeMax : raw);
+}
+
+const _nbBuf = { frontOcc: -1, rearOcc: -1 };
+const _zipBuf = { frontOcc: -1, rearOcc: -1 };
+const _dpCur = new Float32Array(16);
+const _dpNext = new Float32Array(16);
+
+export function planDesiredLaneCS2(soa, net, table, slot) {
+  const curLaneId = soa.laneId[slot];
+  if (curLaneId < 0 || soa.ghostOcc[slot] >= 0) return { targetLaneId: -1, urgency: 0 };
+  const curLane = net.lanes[curLaneId];
+  if ((curLane.kind === LANE_KIND.EDGE) === false) return { targetLaneId: -1, urgency: 0 };
+
+  const gPath = soa.groupPaths[slot];
+  const gIdx = soa.groupPathIdx[slot];
+  if (gPath === null || gIdx >= gPath.length) return { targetLaneId: -1, urgency: 0 };
+
+  const curGroup = net.edgeGroups[curLane.groupId];
+  const laneCount = curGroup.lanes.length;
+  if (laneCount < 2) return { targetLaneId: -1, urgency: 0 };
+
+  const horizon = Math.min(6, gPath.length - gIdx);
+  const lastGrp = net.edgeGroups[gPath[gIdx + horizon - 1]];
+  for (let i = 0; i < lastGrp.lanes.length; i++) {
+    _dpNext[i] = table.laneOccCounts[lastGrp.lanes[i]] * 0.49;
+  }
+
+  for (let h = horizon - 2; h >= 0; h--) {
+    const grp = net.edgeGroups[gPath[gIdx + h]];
+    const nextGrp = net.edgeGroups[gPath[gIdx + h + 1]];
+    const n = grp.lanes.length;
+    const nextN = nextGrp.lanes.length;
+    const turnAhead = h === 0 && (curLane.length - soa.s[slot]) < 4.5;
+    const switchBase = 0.25 + h * 0.05;
+
+    let minConn = 999, maxConn = -1;
+    for (let i = 0; i < n; i++) {
+      const candLane = net.lanes[grp.lanes[i]];
+      const connId = candLane.outgoingByTargetGroup.get(nextGrp.id);
+      if (connId === undefined) {
+        _dpCur[i] = 1e6;
+      } else {
+        const targetIdx = net.lanes[net.lanes[connId].nextLaneId].laneIndex;
+        let bestFut = 1e6;
+        for (let m = 0; m < nextN; m++) {
+          const score = _dpNext[m] + getLaneSwitchCost(m - targetIdx, switchBase, true, false);
+          if (score < bestFut) bestFut = score;
+        }
+        _dpCur[i] = bestFut + table.laneOccCounts[candLane.id] * 0.49;
+        if (i < minConn) minConn = i;
+        if (i > maxConn) maxConn = i;
+      }
+    }
+    if (minConn <= maxConn) {
+      for (let i = 0; i < n; i++) {
+        if (i < minConn) _dpCur[i] = _dpCur[minConn] + getLaneSwitchCost(minConn - i, switchBase, true, turnAhead);
+        else if (i > maxConn) _dpCur[i] = _dpCur[maxConn] + getLaneSwitchCost(i - maxConn, switchBase, true, turnAhead);
+      }
+    }
+    for (let i = 0; i < n; i++) _dpNext[i] = _dpCur[i];
+  }
+
+  // คำนวณระยะเข้าตึกจริง (mid-road portal) บนช่วงถนนสุดท้าย
+  let portalRemain = curLane.length - soa.s[slot];
+  if (horizon === 1 && soa.toPortalId[slot] >= 0) {
+    const curbIdx = laneCount - 1;
+    for (let i = 0; i < laneCount; i++) _dpNext[i] += getLaneSwitchCost(curbIdx - i, 0.45, true, true);
+    const destPortal = net.portals.get(soa.toPortalId[slot]);
+    if (destPortal !== undefined && destPortal.entryGroupId === curLane.groupId) {
+      portalRemain = Math.max(0, destPortal.entryS - soa.s[slot]);
+    }
+  }
+
+  const curIdx = curLane.laneIndex;
+  const remain = curLane.length - soa.s[slot];
+  const curConnects = gIdx + 1 >= gPath.length ? true : curLane.outgoingByTargetGroup.has(gPath[gIdx + 1]);
+
+  let bestIdx = curIdx;
+  let bestScore = _dpNext[curIdx];
+  for (let i = 0; i < laneCount; i++) {
+    if (i === curIdx) continue;
+    const total = _dpNext[i] + getLaneSwitchCost(i - curIdx, 0.25, true, remain < 3.5);
+    if (total < bestScore) { bestScore = total; bestIdx = i; }
+  }
+  if (bestIdx === curIdx) return { targetLaneId: -1, urgency: 0 };
+
+  const stepLaneId = bestIdx > curIdx ? curLane.leftLaneId : curLane.rightLaneId;
+  if (stepLaneId < 0) return { targetLaneId: -1, urgency: 0 };
+
+  let urgency = 0;
+  if (curConnects === false) {
+    urgency = 0.55 + (1.0 - Math.min(1.0, remain / Math.max(4.0, curLane.length * 0.65))) * 0.45;
+  } else if (horizon === 1 && soa.toPortalId[slot] >= 0 && curIdx < laneCount - 1) {
+    urgency = 0.45 + (1.0 - Math.min(1.0, portalRemain / 12.0)) * 0.55;
+  } else if (soa.canOvertake[slot] === 0 || remain < 2.2) {
+    return { targetLaneId: -1, urgency: 0 };
+  }
+  return { targetLaneId: stepLaneId, urgency };
+}
+
+export function evaluateMOBILLaneChange(soa, pool, table, net, liState, slot, targetLaneId, urgency, nowSeconds) {
+  if (targetLaneId < 0 || soa.ghostOcc[slot] >= 0) return { allow: false, signalMerge: false };
+  if (urgency < 0.4 && (nowSeconds - liState.lastLaneChangeAt[slot]) < MOBIL_CONFIG.LANE_CHANGE_COOLDOWN) {
+    return { allow: false, signalMerge: false };
+  }
+
+  const curLane = net.lanes[soa.laneId[slot]];
+  const tgtLane = net.lanes[targetLaneId];
+  const mul = soa.speedMul[slot];
+  const myS = soa.s[slot];
+  const myV = soa.speed[slot];
+
+  queryNeighborsAtSBucketed(pool, table, targetLaneId, myS, _nbBuf);
+  const newFrontOcc = _nbBuf.frontOcc;
+  const newRearOcc = _nbBuf.rearOcc;
+
+  const minClear = CAR_LENGTH + CAR_MIN_GAP + (urgency >= 0.75 ? 0.12 : 0.30);
+  let newFrontGap = 1e9;
+  let newFrontV = tgtLane.speedLimit * mul;
+  if (newFrontOcc >= 0) {
+    newFrontGap = pool.occS[newFrontOcc] - myS - CAR_LENGTH - CAR_MIN_GAP;
+    if (pool.occS[newFrontOcc] - myS < minClear) return { allow: false, signalMerge: urgency >= 0.45 };
+    const fSlot = pool.occVehicle[newFrontOcc];
+    newFrontV = fSlot >= 0 ? soa.speed[fSlot] : 0;
+  }
+
+  let aNewRearBefore = 0;
+  let aNewRearAfter = 0;
+  if (newRearOcc >= 0) {
+    const newRearGap = myS - pool.occS[newRearOcc] - CAR_LENGTH - CAR_MIN_GAP;
+    if (myS - pool.occS[newRearOcc] < minClear) return { allow: false, signalMerge: urgency >= 0.45 };
+    const rSlot = pool.occVehicle[newRearOcc];
+    const rV = rSlot >= 0 ? soa.speed[rSlot] : 0;
+    const rMul = rSlot >= 0 ? soa.speedMul[rSlot] : 1.0;
+    const gapRearBefore = newFrontOcc >= 0 ? pool.occS[newFrontOcc] - pool.occS[newRearOcc] - CAR_LENGTH - CAR_MIN_GAP : 1e9;
+
+    aNewRearBefore = estimateLongitudinalAccel(rV, tgtLane.speedLimit * rMul, gapRearBefore, newFrontV, BASE_ACCEL * rMul, BASE_BRAKING * rMul);
+    aNewRearAfter = estimateLongitudinalAccel(rV, tgtLane.speedLimit * rMul, newRearGap, myV, BASE_ACCEL * rMul, BASE_BRAKING * rMul);
+
+    const safeLimit = urgency >= 0.85 ? -(MOBIL_CONFIG.SAFE_DECEL * 1.15) : -MOBIL_CONFIG.SAFE_DECEL;
+    if (aNewRearAfter < safeLimit) return { allow: false, signalMerge: urgency >= 0.45 };
+  }
+
+  if (urgency >= 0.45) return { allow: true, signalMerge: false };
+
+  const curLeaderOcc = findLeaderOccBucketed(pool, table, soa.primaryOcc[slot]);
+  let curFrontGap = 1e9;
+  let curFrontV = curLane.speedLimit * mul;
+  if (curLeaderOcc >= 0) {
+    curFrontGap = pool.occS[curLeaderOcc] - myS - CAR_LENGTH - CAR_MIN_GAP;
+    const lSlot = pool.occVehicle[curLeaderOcc];
+    curFrontV = lSlot >= 0 ? soa.speed[lSlot] : 0;
+  }
+
+  const aSelfBefore = estimateLongitudinalAccel(myV, curLane.speedLimit * mul, curFrontGap, curFrontV, BASE_ACCEL * mul, BASE_BRAKING * mul);
+  const aSelfAfter = estimateLongitudinalAccel(myV, tgtLane.speedLimit * mul, newFrontGap, newFrontV, BASE_ACCEL * mul, BASE_BRAKING * mul);
+  const score = (aSelfAfter - aSelfBefore) + MOBIL_CONFIG.POLITENESS * (aNewRearAfter - aNewRearBefore);
+
+  return { allow: score > MOBIL_CONFIG.ACCEL_THRESHOLD, signalMerge: false };
+}
+
+function evalZipperFromSide(soa, pool, table, liState, curLaneId, adjId, myS, myV, simDt, bestLimit) {
+  if (adjId < 0 || table.laneOccCounts[adjId] === 0) return bestLimit;
+  queryNeighborsAtSBucketed(pool, table, adjId, myS + 0.15, _zipBuf);
+  const candOcc = _zipBuf.frontOcc;
+  if (candOcc < 0) return bestLimit;
+
+  const candSlot = pool.occVehicle[candOcc];
+  if (candSlot < 0 || liState.mergeIntentLane[candSlot] !== curLaneId) return bestLimit;
+
+  const deltaS = pool.occS[candOcc] - myS;
+  if (deltaS < 0.15 || deltaS > MOBIL_CONFIG.ZIPPER_LOOK_AHEAD) return bestLimit;
+
+  const targetGap = deltaS - CAR_LENGTH - CAR_MIN_GAP - 0.15;
+  const vYield = getMaxBrakingSpeed(MOBIL_CONFIG.COURTESY_MAX_DECEL, Math.max(0.05, targetGap), soa.speed[candSlot], simDt + 0.35);
+  const safeYield = Math.max(Math.max(0, myV - MOBIL_CONFIG.COURTESY_MAX_DECEL * 0.6), vYield);
+  return safeYield < bestLimit ? safeYield : bestLimit;
+}
+
+// Zero-Allocation Zipper Merge Yield (ไม่สร้าง Array ชั่วคราวในลูป 10,000 คัน)
+export function computeZipperYieldSpeed(soa, pool, table, net, liState, slot, currentVLimit, simDt) {
+  const curLaneId = soa.laneId[slot];
+  if (curLaneId < 0) return currentVLimit;
+  const curLane = net.lanes[curLaneId];
+  if ((curLane.kind === LANE_KIND.EDGE) === false) return currentVLimit;
+
+  const myS = soa.s[slot];
+  const myV = soa.speed[slot];
+  let bestLimit = evalZipperFromSide(soa, pool, table, liState, curLaneId, curLane.leftLaneId, myS, myV, simDt, currentVLimit);
+  bestLimit = evalZipperFromSide(soa, pool, table, liState, curLaneId, curLane.rightLaneId, myS, myV, simDt, bestLimit);
+  return bestLimit;
+}
