@@ -1,4 +1,4 @@
-import {parkingPathGeometry,lotPathPose,lotPathLength,lotCarsOverlap} from './parking-geometry.js?v=20261211-lab1';
+import {parkingPathGeometry,lotPathPose,lotPathLength,lotCarsOverlap,lotBodyAxes} from './parking-geometry.js?v=20261211-lab1';
 'use strict';
 (() => {
 const $=id=>document.getElementById(id), canvas=$('world');

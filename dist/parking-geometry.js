@@ -82,4 +82,4 @@ function lotCarsOverlap(a,b,margin=.035){
  return lotBodyIntersects(dx,dy,hl,hw,lotBodyAxes(a.angle),lotBodyAxes(b.angle));
 }
 
-export {parkingPathGeometry,lotPathPose,lotPathLength,lotCarsOverlap};
+export {parkingPathGeometry,lotPathPose,lotPathLength,lotCarsOverlap,lotBodyAxes};

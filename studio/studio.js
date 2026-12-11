@@ -296,6 +296,7 @@ async function publishGame(rollback=false){
 }
 $('publishGame').onclick=()=>publishGame(false);$('rollbackGame').onclick=()=>publishGame(true);
 let baseLayout=null,functionalLayout=null,layoutFlight=null,trafficGroup=null,routeGroup=null,labSim=null,labFrame=0,labLast=0,labDebt=0,labReportAt=0,labCarMesh=null,labCabMesh=null,labRunning=false;
+const labColors={stalled:new THREE.Color(0xf44336),in:new THREE.Color(0x62b3ff),out:new THREE.Color(0xffb35d),parked:new THREE.Color(0xe8e9de)};
 const layoutKey=key=>draftKey(SOURCE_REVISION,key)+':functional-lab-v1';
 const functionalChanged=()=>!!(baseLayout&&functionalLayout&&JSON.stringify(baseLayout)!==JSON.stringify(functionalLayout));
 async function loadFunctionalLayout(key){
@@ -319,7 +320,7 @@ function syncTrafficUI(){
 }
 function updateSlotInputs(){const s=functionalLayout?.slots[Number($('funcSlot').value)];for(const k of ['u','v','aisle']){$('slot-'+k).disabled=!s;$('slot-'+k).value=s?.[k]??'';}}
 async function editLayout(fn){
- if(!functionalLayout||loading||switching)return;
+ if(!functionalLayout||loading||switching||layoutFlight||publishBusy)return;
  const next=clone(functionalLayout);try{fn(next);validateLayout(CATALOG[active],baseLayout,next);}catch(e){notice(e.message);syncTrafficUI();return;}
  resetTraffic();const old=functionalLayout;functionalLayout=next;
  if(!await storeFunctionalLayout()){functionalLayout=old;}
@@ -335,6 +336,8 @@ function rebuildTrafficOverlay(){
  clear(routeGroup);const isTool=['functional','traffic'].some(name=>!document.querySelector('[data-page="'+name+'"]').hidden);
  if(!isTool&&!labRunning){draw();return;}
  const t=CATALOG[active],l=functionalLayout,routes=makeRoutes(t,l),slot=Number($('funcSlot').value)||0;
+ // Original parking surface stays visible; experimental road width is only a preview overlay.
+ if(functionalChanged()&&l.slots.length){const lo=Math.min(...l.slots.map(s=>s.aisle),l.frontage),hi=Math.max(...l.slots.map(s=>s.aisle),l.frontage);routeMarker(l.spineIn,(lo+hi)/2,l.width,Math.max(.03,hi-lo),0x45aef5);routeMarker(l.spineOut,(lo+hi)/2,l.width,Math.max(.03,hi-lo),0x45aef5);for(const v of new Set(l.slots.map(s=>s.aisle).concat(l.frontage))){const us=[l.spineIn,l.spineOut,...l.slots.filter(s=>s.aisle===v).map(s=>s.u)],left=Math.min(...us),right=Math.max(...us);routeMarker((left+right)/2,v,Math.max(.03,right-left),l.width,0x45aef5)}}
  if(functionalChanged()||isTool){
   routeMarker(l.entry,t.plotHeight,.27,.30,0x54e59b);routeMarker(l.exit,t.plotHeight,.27,.30,0xff856a);
   for(const s of l.slots)routeMarker(s.u,s.v,Math.max(.12,t.parkingPitch-.045),.58,s.index===slot?0xffffff:0xf6cc62);
@@ -343,7 +346,7 @@ function rebuildTrafficOverlay(){
  for(const r of routes)if(r!==selected){routeLine(r.in,0x3ccba1,.14);routeLine(r.out,0xe48963,.14);}}
  draw();
 }
-function clearLabCars(){if(!trafficGroup)return;clear(trafficGroup);labCarMesh=null;labCabMesh=null;}
+function clearLabCars(){if(!trafficGroup)return;for(const mesh of [labCarMesh,labCabMesh])if(mesh)mesh.material.dispose();clear(trafficGroup);labCarMesh=null;labCabMesh=null;}
 function initLabCars(count){
  clearLabCars();const n=Math.max(1,count);
  labCarMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(.57,.15,.26),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.55}),n);
@@ -352,7 +355,7 @@ function initLabCars(count){
 }
 function updateLabCars(){
  if(!labSim)return;const cars=labSim.cars;if(!labCarMesh||labCarMesh.instanceMatrix.count<cars.length)initLabCars(Math.max(128,cars.length*2));
- for(let i=0;i<cars.length;i++){const c=cars[i],p=c.pose,angle=-Math.atan2(Math.sin(p.angle||0)/.78,Math.cos(p.angle||0));dummy.scale.set(1,1,1);dummy.rotation.set(0,angle,0);dummy.position.set(p.x-.5,.22,p.y-.5);dummy.updateMatrix();labCarMesh.setMatrixAt(i,dummy.matrix);labCarMesh.setColorAt(i,new THREE.Color(c.wait>=20?0xf44336:c.phase==='in'?0x62b3ff:c.phase==='out'?0xffb35d:0xe8e9de));dummy.position.y=.33;dummy.updateMatrix();labCabMesh.setMatrixAt(i,dummy.matrix);}
+ for(let i=0;i<cars.length;i++){const c=cars[i],p=c.pose,angle=-Math.atan2(Math.sin(p.angle||0)/.78,Math.cos(p.angle||0));dummy.scale.set(1,1,1);dummy.rotation.set(0,angle,0);dummy.position.set(p.x-.5,.22,p.y-.5);dummy.updateMatrix();labCarMesh.setMatrixAt(i,dummy.matrix);labCarMesh.setColorAt(i,labColors[c.wait>=20?'stalled':c.phase]||labColors.parked);dummy.position.y=.33;dummy.updateMatrix();labCabMesh.setMatrixAt(i,dummy.matrix);}
  for(const mesh of [labCarMesh,labCabMesh]){mesh.count=cars.length;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;}
 }
 function reportTraffic(){
@@ -362,7 +365,7 @@ function reportTraffic(){
 function stopTraffic(){labRunning=false;if(labFrame)cancelAnimationFrame(labFrame);labFrame=0;labLast=0;labDebt=0;$('trafficStart').disabled=!functionalLayout?.slots.length;$('trafficStop').disabled=true;}
 function resetTraffic(){stopTraffic();labSim=null;clearLabCars();for(const id of ['labTime','labIn','labOut','labParked','labQueue','labStalled','labOverlap','labAllowed','labVisited','labWait'])$(id).textContent='—';draw();}
 function startTraffic(){
- if(!active||!functionalLayout?.slots.length||loading||switching||labRunning)return;
+ if(!active||!functionalLayout?.slots.length||loading||switching||layoutFlight||labRunning)return;
  if(!labSim){labSim=new TrafficLab(CATALOG[active],functionalLayout,{rate:Number($('trafficRate').value),scenario:$('trafficScenario').value});initLabCars(Math.max(128,functionalLayout.slots.length*3));}
  labRunning=true;$('trafficStart').disabled=true;$('trafficStop').disabled=false;labLast=0;labDebt=0;labReportAt=0;
  function tick(now){
