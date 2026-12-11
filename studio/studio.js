@@ -9,7 +9,7 @@ import {resolveFinal} from '../dist/studio-final-runtime.js';
 import {plotGrid} from './plot-grid.js?v=20261211-grid1';
 import {cameraDragMode} from './camera-input.js?v=20261211-pan1';
 import {openDraftDB,draftKey,readLocalDraft,writeLocalDraft} from './local-drafts.js?v=20261211-local1';
-import {defaultLayout,validateLayout,makeRoutes,layoutIssues,TrafficLab} from './traffic-lab.js?v=20261211-lab1';
+import {defaultLayout,validateLayout,makeRoutes,layoutIssues,TrafficLab} from './traffic-lab.js?v=20261211-lab2';
 const $=id=>document.getElementById(id), clone=v=>structuredClone(v);
 const base='https://jeqbyhzbpivscsduwkcj.supabase.co/functions/v1/', apiKey='sb_publishable_yEaGo1wDqb4qehdi702eMQ_ZqyVcHuf';
 const token=()=>{let bridge=null;try{bridge=readStudioBridge(sessionStorage);}catch{}if(bridge)return bridge;try{return readStudioToken(localStorage);}catch{return null;}};

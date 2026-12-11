@@ -45,7 +45,7 @@ function interior(t,p){
 }
 export class TrafficLab{
  constructor(t,l,{scenario='stress',rate=30,seed=12345}={}){
-  this.t=t;this.layout=copy(l);this.routes=makeRoutes(t,l);this.scenario=scenario;this.rate=rate;this.seed=seed>>>0;this.time=0;this.nextArrival=0;this.nextId=1;this.owners=Array(l.slots.length).fill(null);this.cars=[];this.visited=new Set();this.stats={arrived:0,parked:0,exited:0,queue:0,rejected:0,blockedSteps:0,allowedOverlapSteps:0,maxWait:0,overlapPairs:0};this.queue=0;
+  this.t=t;this.layout=copy(l);this.routes=makeRoutes(t,l);this.scenario=scenario;this.rate=rate;this.seed=seed>>>0;this.time=0;this.nextArrival=0;this.nextId=1;this.owners=Array(l.slots.length).fill(null);this.cars=[];this.visited=new Set();this.stats={arrived:0,parked:0,exited:0,queue:0,rejected:0,blockedSteps:0,allowedOverlapSteps:0,maxWait:0,overlapPairs:0};this.queue=0;this.exitQueue=[];
   if(scenario==='full'||scenario==='exit')for(let i=0;i<l.slots.length;i++)this.seedParked(i,scenario==='exit'?0:2+this.random()*12);
  }
  random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296}
@@ -61,25 +61,28 @@ export class TrafficLab{
   this.time+=dt;
   if(this.scenario!=='exit'&&this.rate>0){while(this.nextArrival<=this.time){if(this.queue<500)this.queue++;else this.stats.rejected++;this.nextArrival+=60/this.rate}}
   if(this.queue&&this.admit())this.queue--;
+  // The live game keeps a stable starter exit queue ordered by remaining distance.
+  const ready=this.cars.filter(c=>c.phase==='out'||c.phase==='parked'&&c.until<=this.time);
+  this.exitQueue=this.exitQueue.filter(id=>ready.some(c=>c.id===id));
+  this.exitQueue.push(...ready.filter(c=>!this.exitQueue.includes(c.id)).sort((a,b)=>(this.routes[a.slot].outLength-a.distance)-(this.routes[b.slot].outLength-b.distance)||a.id-b.id).map(c=>c.id));
   // Isolated lot harness: departures first, exclusive bay claims, swept 0.04 steps.
   // Road merge reservations, replan and city junction logic are not simulated here.
   const order=[...this.cars].sort((a,b)=>(a.phase==='out'?0:a.phase==='parked'?1:2)-(b.phase==='out'?0:b.phase==='parked'?1:2)||b.distance-a.distance||a.id-b.id);
   for(const c of order){
    const r=this.routes[c.slot];
-   if(c.phase==='parked'){if(c.until>this.time)continue;c.phase='out';c.distance=0;}
+   if(c.phase==='parked'){if(c.until>this.time)continue;
+    if(!this.t.starterTier){const samples=[];for(let at=0;at<=Math.min(r.outLength,1.5);at+=.12)samples.push(lotPathPose(r.out,at));
+     const conflict=this.cars.some(o=>o!==c&&o.phase!=='parked'&&o.phase!=='done'&&samples.some(p=>lotCarsOverlap(p,o.pose,.06)));if(conflict){c.wait+=dt;this.stats.maxWait=Math.max(this.stats.maxWait,c.wait);continue;}}
+    c.phase='out';c.distance=0;}
    const path=c.phase==='in'?r.in:r.out,total=c.phase==='in'?r.inLength:r.outLength;
    let limit=total;
    if(this.t.starterTier&&c.phase==='out'){
-    const ahead=this.cars.filter(o=>o!==c&&o.phase==='out').sort((a,b)=>b.distance-a.distance||a.id-b.id)[0];
-    if(ahead&&(ahead.distance>c.distance+1e-8||Math.abs(ahead.distance-c.distance)<1e-8&&ahead.id<c.id)){
-     const left=total-c.distance,otherLeft=this.routes[ahead.slot].outLength-ahead.distance;
-     if(left<1.65&&otherLeft<1.65)limit=Math.max(c.distance,total-otherLeft-.65);
-    }
+    const rank=this.exitQueue.indexOf(c.id);if(rank>0)limit=Math.max(c.distance,total-1.1*rank);
    }
    const target=Math.min(total,limit,c.distance+1.35*dt);let distance=c.distance,pose=c.pose;
    while(distance<target-1e-8){const next=Math.min(target,distance+.04),candidate=lotPathPose(path,next);let blocked=false;
     for(const other of this.cars){if(other===c||other.phase==='done')continue;if(!lotCarsOverlap(candidate,other.pose))continue;
-     if(this.t.starterTier&&interior(this.t,candidate)&&interior(this.t,other.pose)){this.stats.allowedOverlapSteps++;continue}
+     if(this.t.starterTier&&((interior(this.t,candidate)&&interior(this.t,other.pose))||(c.phase==='out'&&this.exitQueue[0]===c.id&&other.phase==='out'&&interior(this.t,other.pose)&&lotCarsOverlap(c.pose,other.pose)))){this.stats.allowedOverlapSteps++;continue}
      blocked=true;break;
     }
     if(blocked)break;distance=next;pose=candidate;
@@ -91,5 +94,5 @@ export class TrafficLab{
   }
   this.cars=this.cars.filter(c=>c.phase!=='done');this.stats.queue=this.queue;
  }
- snapshot(){let overlaps=0,allowed=0;for(let i=0;i<this.cars.length;i++)for(let j=0;j<i;j++){const a=this.cars[i].pose,b=this.cars[j].pose;if(lotCarsOverlap(a,b,0)){if(this.t.starterTier&&interior(this.t,a)&&interior(this.t,b))allowed++;else overlaps++;}}return {...this.stats,time:round(this.time),moving:this.cars.filter(c=>c.phase!=='parked').length,occupancy:this.owners.filter(x=>x!==null).length,stalled:this.cars.filter(c=>c.phase!=='parked'&&c.wait>=20).length,visited:this.visited.size,overlapPairs:overlaps,allowedPairs:allowed}}
+ snapshot(){let overlaps=0,allowed=0;for(let i=0;i<this.cars.length;i++)for(let j=0;j<i;j++){const a=this.cars[i].pose,b=this.cars[j].pose;if(lotCarsOverlap(a,b,0)){if(this.t.starterTier&&interior(this.t,a)&&interior(this.t,b))allowed++;else overlaps++;}}return {...this.stats,time:round(this.time),moving:this.cars.filter(c=>c.phase!=='parked').length,occupancy:this.owners.filter(x=>x!==null).length,stalled:this.cars.filter(c=>(c.phase!=='parked'||c.until<=this.time)&&c.wait>=20).length,visited:this.visited.size,overlapPairs:overlaps,allowedPairs:allowed}}
 }
