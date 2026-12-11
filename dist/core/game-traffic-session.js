@@ -65,7 +65,7 @@ export function createGameTrafficSession(city,width=300,options={}){
  hooks.allowLateralProgress=(slot,progress)=>{const r=bySlot.get(slot);return !!r&&externalClear(r,projectedPose(slot,soa.s[slot],progress));};
  hooks.limitPosition=(slot,target)=>{
   const r=bySlot.get(slot);if(!r)return soa.s[slot];
-  const start=soa.s[slot],end=Math.min(target,net.lanes[soa.laneId[slot]].length);const count=Math.max(1,Math.ceil((end-start)/.10));
+  const start=soa.s[slot],end=Math.min(target,net.lanes[soa.laneId[slot]].length);if(options.externalNear&&!options.externalNear(projectedPose(slot,start),Math.max(0,end-start)+1.6))return target;const count=Math.max(1,Math.ceil((end-start)/.10));
   let safe=start;for(let i=1;i<=count;i++){const s=start+(end-start)*i/count;if(!externalClear(r,projectedPose(slot,s)))return safe;safe=s;}return target;
  };
  hooks.canEnterLane=(slot,lid,s)=>{const r=bySlot.get(slot);if(!r)return false;const n=Math.max(1,Math.ceil(s/.10));for(let k=0;k<=n;k++)if(!externalClear(r,lanePose(lid,s*k/n)))return false;return true;};
