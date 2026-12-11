@@ -628,7 +628,8 @@ export function sampleVehicleWorldPose(soa, net, slot, out) {
 export function stepTrafficKernelTwoPhase(soa, pool, net, pathQueue, simDt, simFrame, nowSeconds, hooks) {
   const limit = soa.highWater;
 
-  if ((simFrame & 3) === 0) {
+  if(hooks?.syncSignals)hooks.syncSignals(net,simDt,nowSeconds);
+  else if ((simFrame & 3) === 0) {
     const customSigFn = hooks && hooks.signalPolicy ? hooks.signalPolicy : null;
     stepSignals(net, simDt * 4, nowSeconds, customSigFn);
   }
