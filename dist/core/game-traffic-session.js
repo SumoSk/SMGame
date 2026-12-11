@@ -58,6 +58,8 @@ export function createGameTrafficSession(city,width=300,options={}){
   j.mode='manual';j.currentGroup=-1;j.state=TL_STATE.CHANGING;
   for(let a=0;a<j.approachGroupIds.length;a++){const g=net.edgeGroups[j.approachGroupIds[a]],nodes=groups.get(g.id).nodes,color=options.signalColor(j.nodeId,nodes.at(-2));if(color==='green'||color==='yellow'){j.currentGroup=a;j.state=color==='green'?TL_STATE.ONGOING:TL_STATE.ENDING;break;}}
  }};
+ // No driveway/external obstacle hooks are needed in an isolated road-only session.
+ if(options.externalClear){
  const oldAllow=hooks.allowLaneChange;
  hooks.allowLaneChange=(slot,lid,t)=>{const r=bySlot.get(slot);if(!r||!oldAllow(slot,lid,t))return false;return externalClear(r,lanePose(lid,soa.s[slot]));};
  hooks.allowLateralProgress=(slot,progress)=>{const r=bySlot.get(slot);return !!r&&externalClear(r,projectedPose(slot,soa.s[slot],progress));};
@@ -67,6 +69,7 @@ export function createGameTrafficSession(city,width=300,options={}){
   let safe=start;for(let i=1;i<=count;i++){const s=start+(end-start)*i/count;if(!externalClear(r,projectedPose(slot,s)))return safe;safe=s;}return target;
  };
  hooks.canEnterLane=(slot,lid,s)=>{const r=bySlot.get(slot);if(!r)return false;const n=Math.max(1,Math.ceil(s/.10));for(let k=0;k<=n;k++)if(!externalClear(r,lanePose(lid,s*k/n)))return false;return true;};
+ }
  hooks.canArrive=(slot)=>{const r=bySlot.get(slot);if(!r)return false;const pose={x:r.to.x,y:r.to.y,dx:r.to.dx,dy:r.to.dy,angle:r.to.angle};return !options.canArrive||options.canArrive(r.id,pose);};
  function admit(req){
   if(stale())return {ok:false,reason:'topology_changed'};
@@ -89,7 +92,7 @@ export function createGameTrafficSession(city,width=300,options={}){
  }
  function syncPath(r){
   const path=soa.groupPaths[r.slot];if(path===r.groupPath)return;
-  const oldIdx=soa.groupPathIdx[r.slot],newGroups=Array.from(path),out=[],segments=[],offsets=[];
+  const newGroups=Array.from(path),out=[],segments=[],offsets=[];
   for(let j=0;j<newGroups.length;j++){
    const g=groups.get(newGroups[j]);if(!g)throw Error('Unknown reroute group');
    const lo=j===0&&newGroups[j]===r.first.id?r.first.lo:0,hi=j===newGroups.length-1?r.last.hi:g.nodes.length-1;
