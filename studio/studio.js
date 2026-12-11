@@ -36,7 +36,7 @@ const emptyMeta=()=>({groups:[],names:{},hidden:[],locked:[]});
 function readMeta(key){try{const v=JSON.parse(localStorage.getItem('smcity-editor-meta:'+SOURCE_REVISION+':'+key)||'null');return v&&Array.isArray(v.groups)&&Array.isArray(v.hidden)&&Array.isArray(v.locked)&&v.names&&typeof v.names==='object'?v:emptyMeta()}catch{return emptyMeta()}}
 function saveMeta(){try{localStorage.setItem('smcity-editor-meta:'+SOURCE_REVISION+':'+active,JSON.stringify(editorMeta))}catch(e){notice('บันทึกข้อมูลกลุ่ม/ชื่อในเครื่องไม่ได้: '+e.message)}}
 function editablePart(p){return p&&!editorMeta.locked.includes(p.id)&&!editorMeta.hidden.includes(p.id)&&(!isolated||isolated.has(p.id))}
-function chosen(){const ids=new Set([selected,...extraSelection]);return draft.filter(p=>ids.has(p.id)&&editablePart(p))}
+function chosen(){const byId=new Map(draft.map(p=>[p.id,p]));return [...new Set([selected,...extraSelection])].map(id=>byId.get(id)).filter(editablePart)}
 function setSelection(ids){const valid=new Set(draft.filter(editablePart).map(p=>p.id)),list=[...new Set(ids)].filter(id=>valid.has(id));selected=list[0]||'';extraSelection=new Set(list.slice(1))}
 function selectHit(id,toggle=false){if(!id)return;const old=chosen().map(p=>p.id);setSelection(toggle?(old.includes(id)?old.filter(x=>x!==id):[...old,id]):old.includes(id)&&old.length>1?old:[id]);updateParts();updateSelection();draw()}
 function refreshMeta(){saveMeta();updateParts();rebuild()}
@@ -51,7 +51,7 @@ function groupCandidates(g,p){
  const scale=new THREE.Vector3(p.sx/primary.sx,p.sy/primary.sy,p.sz/primary.sz);
  return g.members.map(m=>{if(m.id===primary.id)return p;const q={...m};let pos=new THREE.Vector3(m.x,m.y,m.z).sub(origin);
  if(g.drag.mode==='rotate'){pos.applyQuaternion(deltaQ);const r=new THREE.Euler().setFromQuaternion(deltaQ.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(m.rx,m.ry,m.rz))));q.rx=r.x;q.ry=r.y;q.rz=r.z}
- if(g.drag.mode==='scale'){pos.applyQuaternion(oldQ.clone().invert()).multiply(scale).applyQuaternion(oldQ);q.sx*=scale.x;q.sy*=scale.y;q.sz*=scale.z}
+ if(g.drag.mode==='scale'){pos.applyQuaternion(oldQ.clone().invert()).multiply(scale).applyQuaternion(oldQ);const mq=new THREE.Quaternion().setFromEuler(new THREE.Euler(m.rx,m.ry,m.rz));const basis=new THREE.Matrix4().makeRotationFromQuaternion(oldQ),inv=basis.clone().invert(),stretch=basis.clone().multiply(new THREE.Matrix4().makeScale(scale.x,scale.y,scale.z)).multiply(inv);const matrix=stretch.multiply(new THREE.Matrix4().compose(new THREE.Vector3(),mq,new THREE.Vector3(m.sx,m.sy,m.sz)));const rotation=new THREE.Quaternion(),sizes=new THREE.Vector3();matrix.decompose(new THREE.Vector3(),rotation,sizes);const rebuilt=new THREE.Matrix4().compose(new THREE.Vector3(),rotation,sizes);if(matrix.elements.some((v,i)=>Math.abs(v-rebuilt.elements[i])>1e-5*Math.max(1,Math.abs(v))))return null;const r=new THREE.Euler().setFromQuaternion(rotation);q.rx=r.x;q.ry=r.y;q.rz=r.z;q.sx=sizes.x;q.sy=sizes.y;q.sz=sizes.z}
  pos.add(dest);q.x=pos.x;q.y=pos.y;q.z=pos.z;return q})
 }
 
@@ -126,7 +126,7 @@ function installEditorGestures(c){
   const rr=pointerRay(e,c),snap=$('transformSnap').checked;
   if(g.kind==='part'){
    const p=gizmo.apply(g.drag,e,rr,snap);if(!p)return;
-   const parts=groupCandidates(g,p);if(parts.some(v=>keys.some(k=>!Number.isFinite(v[k])||Math.abs(v[k])>500||(k.startsWith('s')&&v[k]<=0))))return;g.candidate=parts;for(const v of parts)previewPart(v);if(selectionBox)selectionBox.box.copy(selectionBounds());gizmo.show(p,transformMode,$('axisSpace').value==='local'&&parts.length===1);draw();
+   const parts=groupCandidates(g,p);if(parts.some(v=>!v)){notice('ชิ้นส่วนต่างมุมกัน · ใช้ Scale ทุกแกนพร้อมกัน หรือหมุนให้ตรงแนวก่อน');return}if(parts.some(v=>keys.some(k=>!Number.isFinite(v[k])||Math.abs(v[k])>500||(k.startsWith('s')&&v[k]<=0))))return;g.candidate=parts;for(const v of parts)previewPart(v);if(selectionBox)selectionBox.box.copy(selectionBounds());gizmo.show(p,transformMode,$('axisSpace').value==='local'&&parts.length===1);draw();
   }else{
    const pt=rr.intersectPlane(g.plane,new THREE.Vector3());if(!pt)return;
    const next=clone(g.original),t=CATALOG[active],round=x=>Math.round(x*20)/20,dx=pt.x-g.start.x,dz=pt.z-g.start.z;
@@ -262,7 +262,7 @@ function updateParts(){
  for(const k of keys){const l=document.createElement('label'),i=document.createElement('input');l.textContent=k;i.type='number';i.step='.05';i.value=p[k];i.disabled=showOriginal||!!aiPreview||ids.size>1;i.title=ids.size>1?'ใช้แกนจับลากเพื่อปรับหลายชิ้น':'';i.onchange=()=>{const n=Number(i.value);if(!Number.isFinite(n)||(k.startsWith('s')&&n<=0)){i.value=p[k];return}change(()=>p[k]=n)};l.append(i);$('properties').append(l)}
  for(const k of ['color','finish','role']){const l=document.createElement('label'),i=k==='role'?document.createElement('select'):document.createElement('input');l.textContent=k;if(k==='role')for(const v of roles)i.add(new Option(v,v));i.value=p[k];if(k==='color'&&/^#[0-9a-f]{6}$/i.test(p.color))i.type='color';i.disabled=showOriginal||!!aiPreview;i.onchange=()=>change(()=>{for(const part of chosen())part[k]=i.value});l.append(i);$('properties').append(l)}
 }
-function change(fn){if(showOriginal||loading||switching||!active||aiPreview)return;const old=clone(draft),oldSelection=selected,oldExtra=new Set(extraSelection);try{fn();validate(draft)}catch(e){draft=old;selected=oldSelection;extraSelection=oldExtra;notice(e.message);updateParts();return}history.push(old);if(history.length>35)history.shift();future=[];changed()}
+function change(fn){if(!canTransform()||editGesture)return false;const old=clone(draft),oldSelection=selected,oldExtra=new Set(extraSelection),oldIsolation=isolated&&new Set(isolated);try{fn();validate(draft)}catch(e){draft=old;selected=oldSelection;extraSelection=oldExtra;isolated=oldIsolation;notice(e.message);updateParts();rebuild();return false}if(JSON.stringify(old)===JSON.stringify(draft)){updateParts();rebuild();return true}history.push(old);if(history.length>35)history.shift();future=[];changed();return true}
 function changed(){setSelection(chosen().map(p=>p.id));clearAIPreview(false);dirty=true;localDirty=true;editEpoch++;requestId=crypto.randomUUID();updateParts();rebuild();void persistLocal();}
 async function persistLocal(){
  if(!active||!localDirty)return true;
@@ -303,7 +303,7 @@ $('panelTabs').addEventListener('click',e=>{const b=e.target.closest('[data-pane
 $('saveQuick').onclick=()=>saveRevision();
 $('partSearch').oninput=updateParts;
 async function selectAsset(key){
- if(key===active||loading||switching)return;
+ if(key===active||loading||switching||editGesture)return;
  if(aiPreview&&!confirm('ยกเลิก AI Preview ที่ยังไม่ยืนยันหรือไม่?'))return;
  clearAIPreview();switching=true;
  try{
@@ -354,7 +354,7 @@ $('search').oninput=catalog;$('parts').onchange=()=>{setSelection([...$('parts')
 $('original').onclick=()=>{showOriginal=!showOriginal;updateParts();rebuild()};$('night').onclick=()=>{night=!night;rebuild()};$('layers').onclick=()=>{layers=!layers;rebuild()};$('home').onclick=()=>cameraHome();$('topView').onclick=()=>cameraHome(true);
 $('undo').onclick=()=>{if(!history.length||showOriginal||loading||switching||aiPreview)return;future.push(clone(draft));draft=history.pop();changed()};$('redo').onclick=()=>{if(!future.length||showOriginal||loading||switching||aiPreview)return;history.push(clone(draft));draft=future.pop();changed()};
 function freshId(){return 'new-'+crypto.randomUUID()}
-function addCopies(copies){if(!copies.length)return;if(draft.length+copies.length>ASSETS[active].limit)throw Error('เกินงบชิ้นส่วนของอาคาร');const next=copies.map(p=>({...p,id:freshId()}));draft.push(...next);setSelection(next.map(p=>p.id))}
+function addCopies(copies){if(!copies.length)return;if(draft.length+copies.length>ASSETS[active].limit)throw Error('เกินงบชิ้นส่วนของอาคาร');const next=copies.map(p=>({...p,id:freshId()}));draft.push(...next);if(isolated)for(const p of next)isolated.add(p.id);setSelection(next.map(p=>p.id))}
 $('add').onclick=()=>{if(!canTransform())return;if(!manualOpen())showPanel('manual');change(()=>{const t=CATALOG[active];const id=freshId();draft.push({id,layer:'visual',geometry:$('geometryChoice').value||capture.box,role:'architecture',color:'#a3b2bc',finish:'matte',glow:false,x:t.plotWidth/2,y:1,z:t.plotHeight/2,sx:1,sy:1,sz:1,rx:0,ry:0,rz:0});isolated=null;setSelection([id])})};
 $('duplicate').onclick=()=>change(()=>addCopies(chosen()));
 $('remove').onclick=()=>{const ids=new Set(chosen().map(p=>p.id));if(!ids.size)return;if(ids.size>1&&!confirm('ลบ '+ids.size+' ชิ้น? Undo ได้'))return;change(()=>{draft=draft.filter(p=>!ids.has(p.id));setSelection([])})};
@@ -375,7 +375,8 @@ const materials={concrete:{color:'#a3a7aa',finish:'matte'},glass:{color:'#6da9c7
 $('applyMaterial').onclick=()=>{const m=materials[$('materialChoice').value];if(m&&chosen().length)change(()=>{for(const p of chosen())Object.assign(p,m)})};
 $('arrayParts').onclick=()=>{if(!chosen().length)return;change(()=>addCopies(arrayCopies(chosen(),['X','Y','Z'].map(a=>Number($('array'+a).value)),['X','Y','Z'].map(a=>Number($('arrayD'+a).value)),ASSETS[active].limit-draft.length)))};
 for(const [id,mode] of [['alignMin','min'],['alignMid','mid'],['alignMax','max'],['distributeParts','distribute']])$(id).onclick=()=>{if(chosen().length<2)return;change(()=>alignParts(chosen(),$('alignAxis').value,mode))};
-$('mirrorParts').onclick=()=>{if(!chosen().length)return;change(()=>addCopies(mirrorPositions(chosen(),$('alignAxis').value,Number($('mirrorPlane').value))))};
+$('mirrorParts').onclick=()=>{if(!chosen().length)return;change(()=>{const axis=$('alignAxis').value,parts=mirrorPositions(chosen(),axis,Number($('mirrorPlane').value));for(const p of parts){if(p.geometry!==capture.box)continue;const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rx,p.ry,p.rz));for(const k of ['x','y','z'])if(k!==axis)q[k]*=-1;const r=new THREE.Euler().setFromQuaternion(q);p.rx=r.x;p.ry=r.y;p.rz=r.z}addCopies(parts)})};
+$('blankDraft').onclick=()=>{if(!canTransform()||editGesture||!confirm('ล้างชิ้นส่วนกราฟิกทั้งหมดของ '+CATALOG[active].name+' เพื่อเริ่มใหม่? Undo ได้ และไม่เปลี่ยนเกมหลัก'))return;if(change(()=>{draft=[];extraSelection.clear();selected='';isolated=null}))notice('พื้นที่กราฟิกว่างแล้ว · เพิ่มวัตถุจากแถบลอย · Undo ได้')};
 
 function clearAIPreview(render=true){
  aiPreview=null;$('aiReview').hidden=true;$('aiApply').disabled=true;$('aiCancel').disabled=true;
@@ -415,7 +416,7 @@ $('aiApply').onclick=()=>{
 $('save').onclick=()=>saveRevision();$('restore').onclick=async()=>{const id=$('versions').value,key=active,epoch=editEpoch;if(!id||loading||switching||aiPreview)return;try{const r=await request('smgame-asset-studio','get',{id,assetKey:key});if(key!==active||epoch!==editEpoch||switching)return;const p=validateEnvelope(r.model);if(confirm('กู้คืนแบบร่างนี้หรือไม่?')){showOriginal=false;change(()=>draft=clone(p))}}catch(e){notice(e.message)}};
 function downloadJSON(value,name){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 $('export').onclick=()=>{if(active)downloadJSON(envelope(),active+'.draft.json')};
-function restoreOriginalDraft(){if(!active||!capture||loading||switching||aiPreview||editGesture||publishBusy)return;const name=CATALOG[active].name;if(!confirm('เริ่มแก้โมเดล '+name+' ใหม่จากต้นฉบับ?\nเปลี่ยนเฉพาะ Draft กราฟิกของอาคารนี้ในเครื่อง ย้อนกลับด้วย Undo ได้ ไม่เปลี่ยน Layout, Supabase หรือเกมหลัก'))return;showOriginal=false;change(()=>{draft=clone(original);extraSelection.clear();isolated=null;selected=draft.find(editablePart)?.id||''});notice('คืนโมเดล '+name+' เป็นต้นฉบับแล้ว · Undo ได้ · ยังไม่ส่ง Supabase');}
+function restoreOriginalDraft(){if(!active||!capture||loading||switching||aiPreview||editGesture||publishBusy)return;const name=CATALOG[active].name;if(!confirm('เริ่มแก้โมเดล '+name+' ใหม่จากต้นฉบับ?\nเปลี่ยนเฉพาะ Draft กราฟิกของอาคารนี้ในเครื่อง ย้อนกลับด้วย Undo ได้ ไม่เปลี่ยน Layout, Supabase หรือเกมหลัก'))return;showOriginal=false;if(change(()=>{draft=clone(original);extraSelection.clear();isolated=null;selected=draft.find(editablePart)?.id||''})){editorMeta.hidden=[];editorMeta.locked=[];setSelection([draft[0]?.id]);refreshMeta();notice('คืนโมเดล '+name+' เป็นต้นฉบับแล้ว · Undo ได้ · ยังไม่ส่ง Supabase')}}
 $('restoreOriginal').onclick=restoreOriginalDraft;$('resetModelDraft').onclick=restoreOriginalDraft;
 $('restoreFinal').onclick=()=>{if(!active||loading||switching||aiPreview)return;const released=resolveFinal(active,STUDIO_FINAL_MODELS,capture);if(!released)return;if(!confirm('นำ Final ที่เผยแพร่อยู่กลับมาเป็น Draft?'))return;showOriginal=false;change(()=>{draft=clone(released.parts);extraSelection.clear();isolated=null;selected=draft.find(editablePart)?.id||''});};
 $('backupOriginal').onclick=()=>{if(active)downloadJSON({schemaVersion:1,sourceRevision:SOURCE_REVISION,assetKey:active,parts:clone(original)},active+'.original.json')};
