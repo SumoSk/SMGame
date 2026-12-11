@@ -12168,12 +12168,18 @@ function openMainMenu(){
    if(!confirm('บันทึกเมืองและออกไปยัง Studio หรือไม่?'))return;
    button.disabled=true;const oldSpeed=state.speed;state.speed=0;
    try{
-    if(sessionStorage.getItem('smcity-studio-resume'))throw Error('มีเซฟกู้คืน Studio ที่ยังไม่ได้โหลด กรุณากู้คืนก่อน');
+    // Use the very same live credential as the creator dashboard, including memory-only sessions.
+    const token=window.SMGameSimpleSessionToken?.()||await window.SMGameLegacyAccessToken?.();
+    if(!token)throw Error('เซสชันผู้สร้างหมดอายุ กรุณาเปิดบัญชีในเกมอีกครั้ง');
+    const access=await window.SMGameCreatorRequest?.('access');
+    if(access?.developer!==true)throw Error('บัญชีนี้ไม่มีสิทธิ์ผู้สร้าง');
     const id='studio-resume-'+crypto.randomUUID();
     await saveDurableGame('ก่อนเข้า Studio',id);
     sessionStorage.setItem('smcity-studio-resume',id);
+    // Same-origin, tab-scoped bridge only; never pass credentials in the URL.
+    sessionStorage.setItem('smcity-studio-auth-bridge-v1',JSON.stringify({token,expiresAt:Date.now()+3600000}));
     location.assign(new URL('studio/index.html',location.href).href);
-   }catch(e){state.speed=oldSpeed;button.disabled=false;toast(saveFailureMessage(e));}
+   }catch(e){try{sessionStorage.removeItem('smcity-studio-auth-bridge-v1');}catch{}state.speed=oldSpeed;button.disabled=false;toast(e.message||'เปิด Studio ไม่สำเร็จ');}
   };
   const creatorInfo=document.createElement('button');creatorInfo.type='button';
   creatorInfo.innerHTML='<span class="menu-symbol">▤</span><span><b>ข้อมูลผู้สร้าง</b><small>สถิติและเซฟผู้เล่นเดิม</small></span><span class="menu-chevron">›</span>';
@@ -12257,8 +12263,10 @@ resize();startNewCity();
 (async()=>{
  try{
   const url=new URL(location.href);
-  if(url.searchParams.get('studioReturn')==='1'){
-   const id=sessionStorage.getItem('smcity-studio-resume');
+  let pendingStudioResume=null;
+  try{pendingStudioResume=sessionStorage.getItem('smcity-studio-resume');sessionStorage.removeItem('smcity-studio-auth-bridge-v1');}catch{}
+  if(url.searchParams.get('studioReturn')==='1'||pendingStudioResume){
+   const id=pendingStudioResume;
    if(!id)throw Error('ไม่พบจุดกู้คืน Studio กรุณาเลือกเซฟก่อนเข้า Studio');
    if(id){await readDurableSaveSlots();if(!loadGame(false,id,null,{studioResume:true}))throw Error('ไม่สามารถโหลดเมืองก่อนเข้า Studio ได้ กรุณาเลือกเซฟ ก่อนเข้า Studio');sessionStorage.removeItem('smcity-studio-resume');}
    url.searchParams.delete('studioReturn');history.replaceState(null,'',url.href);
