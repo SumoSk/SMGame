@@ -706,7 +706,8 @@ export function stepTrafficKernelTwoPhase(soa, pool, net, pathQueue, simDt, simF
     }
 
     if (soa.ghostOcc[i] >= 0) {
-      soa.changeProgress[i] += simDt * 1.65;
+      const nextChangeProgress=Math.min(1,soa.changeProgress[i]+simDt*1.65);
+      if(!hooks?.allowLateralProgress||hooks.allowLateralProgress(i,nextChangeProgress))soa.changeProgress[i]=nextChangeProgress;
       const gOcc = soa.ghostOcc[i];
       const gLeader = findLeaderOccBucketed(pool,tableFor(net),gOcc);
       let ghostS = Math.min(net.lanes[pool.occLane[gOcc]].length, nextS);
@@ -808,6 +809,8 @@ export function stepTrafficKernelTwoPhase(soa, pool, net, pathQueue, simDt, simF
 
       const overflow = nextS - laneObj.length;
       const enterS = Math.min(overflow, maxEnterS);
+      if(hooks?.canEnterLane&&!hooks.canEnterLane(i,nextLaneId,enterS)){nextS=laneObj.length-.001;soa.speed[i]=0;break;}
+      if(soa.ghostOcc[i]>=0&&soa.changeProgress[i]<1){nextS=laneObj.length-.001;soa.speed[i]=0;break;}
 
       if (soa.ghostOcc[i] >= 0) {
         removeOcc(pool, net, soa.ghostOcc[i]);
