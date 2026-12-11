@@ -29,3 +29,6 @@ Prepare Final saves the exact draft revision then exports release package includ
 
 ## Studio UI2
 Full-width workspace without permanent left sidebar; compact searchable grouped model picker; AI/manual/version/final tabs; keyboard escape closes picker. On-demand damped camera orbit, pan, zoom and touch pinch. Preview uses shared materials and GPU InstancedMesh groups; original geometry and draft storage unchanged. Selection outline avoids rebuilding all meshes when clicking. Actual FPS and device/browser interaction must be verified visually.
+
+## Plot grid alignment
+The original 60-cell GridHelper was moved to half-integer plot centers for odd plot widths/depths, shifting the visible grid by half a cell. Studio now anchors the background grid on integer coordinates and renders an exact one-unit plot lattice and plot outline, matching the original renderer's lotPoint minus 0.5 coordinates. Tests check all catalog entries. No asset coordinates, draft data or gameplay changed.

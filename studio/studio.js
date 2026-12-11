@@ -6,6 +6,7 @@ import {applyPatch,modelDiff,modelFingerprint} from './ai-patch.js';
 import {readStudioToken,readStudioBridge} from './auth.js?v=20261211-auth3';
 import {STUDIO_FINAL_MODELS} from '../dist/studio-final-models.js';
 import {resolveFinal} from '../dist/studio-final-runtime.js';
+import {plotGrid} from './plot-grid.js?v=20261211-grid1';
 const $=id=>document.getElementById(id), clone=v=>structuredClone(v);
 const base='https://jeqbyhzbpivscsduwkcj.supabase.co/functions/v1/', apiKey='sb_publishable_yEaGo1wDqb4qehdi702eMQ_ZqyVcHuf';
 const token=()=>{let bridge=null;try{bridge=readStudioBridge(sessionStorage);}catch{}if(bridge)return bridge;try{return readStudioToken(localStorage);}catch{return null;}};
@@ -18,7 +19,7 @@ async function request(endpoint,action,fields={}){
 }
 const notice=s=>{const id=$('workspace').hidden?'bootNotice':'notice';$(id).textContent=s||'';}, status=s=>{$('status').textContent=s;};
 let active='',capture,original=[],draft=[],selected='',history=[],future=[],showOriginal=false,night=false,layers=true,dirty=false,saveTimer=0,editEpoch=0,saveFlight=null,selectEpoch=0,loading=false,switching=false,requestId=null,lastSaved='',lastSavedId=null,aiPreview=null;
-let scene,camera,renderer,group,overlay,grid,hemi,sun,az=.8,el=.65,radius=16,target=new THREE.Vector3(),drag=null,scheduled=false;
+let scene,camera,renderer,group,overlay,grid,plotLines,plotBorder,hemi,sun,az=.8,el=.65,radius=16,target=new THREE.Vector3(),drag=null,scheduled=false;
 const roles=['architecture','wall','window','roof','column','door','decoration','light','unknown'];
 const keys=['x','y','z','sx','sy','sz','rx','ry','rz'];
 let desiredAz=.8,desiredEl=.65,desiredRadius=16,desiredTarget=new THREE.Vector3(),lastFrame=0,gestureMoved=false;
@@ -36,6 +37,8 @@ function init3D(){
  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.75));$('view').append(renderer.domElement);
  hemi=new THREE.HemisphereLight(0xffffff,0x647587,2);sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(10,18,7);scene.add(hemi,sun);
  group=new THREE.Group();overlay=new THREE.Group();scene.add(group,overlay);grid=new THREE.GridHelper(60,60,0x74828c,0x72838b);grid.position.y=-.025;grid.material.transparent=true;grid.material.opacity=.23;grid.material.depthWrite=false;scene.add(grid);
+ plotLines=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xc0efff,transparent:true,opacity:.68,depthWrite:false}));plotLines.position.y=.144;plotLines.renderOrder=2;scene.add(plotLines);
+ plotBorder=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0x61e8c4,transparent:true,opacity:1,depthWrite:false}));plotBorder.position.y=.15;plotBorder.renderOrder=3;scene.add(plotBorder);
  new ResizeObserver(()=>{const v=$('view');renderer.setSize(Math.max(1,v.clientWidth),Math.max(1,v.clientHeight),false);camera.aspect=Math.max(1,v.clientWidth)/Math.max(1,v.clientHeight);camera.updateProjectionMatrix();draw();}).observe($('view'));
  const c=renderer.domElement;
  c.addEventListener('contextmenu',e=>e.preventDefault());
@@ -110,7 +113,8 @@ function rebuild(){if(!capture)return;clear(overlay);rebuildBatches([...capture.
  scene.background=new THREE.Color(night?0x101b32:0xa7b9c4);hemi.intensity=night?.42:2;sun.intensity=night?.25:2;
  $('viewMode').textContent=showOriginal?'ORIGINAL':aiPreview?'AI PREVIEW':'DRAFT';$('original').setAttribute('aria-pressed',String(showOriginal));$('night').setAttribute('aria-pressed',String(night));$('night').textContent=night?'☾ กลางคืน':'☀ กลางวัน';$('layers').setAttribute('aria-pressed',String(layers));$('layerLegend').hidden=!layers;$('metrics').textContent=t.name+' · '+t.plotWidth+' × '+t.plotHeight+' · '+t.parkingCapacity+' ช่องจอด · '+draft.length+' ชิ้นส่วน · '+(showOriginal?'Original':aiPreview?'AI Preview (ยังไม่บันทึก)':'Draft')+' · งบชิ้นส่วน '+ASSETS[active].limit+' · Functional layer: '+(layers?'ON':'OFF');draw()
 }
-function cameraHome(top=false){if(!active||!capture)return;const t=CATALOG[active];const bounds=new THREE.Box3().setFromObject(group);if(bounds.isEmpty())bounds.set(new THREE.Vector3(0,0,0),new THREE.Vector3(t.plotWidth,1,t.plotHeight));const size=bounds.getSize(new THREE.Vector3());bounds.getCenter(desiredTarget);const extent=Math.max(size.x,size.y,size.z,1);desiredRadius=clamp(extent*(camera.aspect<1?2.5/camera.aspect:1.65)+1.5,.6,500);desiredAz=top===true?0:.8;desiredEl=top===true?Math.PI/2-.002:.65;grid.position.set(t.plotWidth/2,-.025,t.plotHeight/2);draw()}
+function syncPlotGrid(t){const layout=plotGrid(t.plotWidth,t.plotHeight);grid.position.set(layout.outerCenter[0],-.025,layout.outerCenter[1]);for(const [mesh,points] of [[plotLines,layout.inner],[plotBorder,layout.border]]){mesh.geometry.dispose();mesh.geometry=new THREE.BufferGeometry();mesh.geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));} $('plotSize').textContent=t.plotWidth+' × '+t.plotHeight+' ช่อง';}
+function cameraHome(top=false){if(!active||!capture)return;const t=CATALOG[active];const bounds=new THREE.Box3().setFromObject(group);if(bounds.isEmpty())bounds.set(new THREE.Vector3(0,0,0),new THREE.Vector3(t.plotWidth,1,t.plotHeight));const size=bounds.getSize(new THREE.Vector3());bounds.getCenter(desiredTarget);const extent=Math.max(size.x,size.y,size.z,1);desiredRadius=clamp(extent*(camera.aspect<1?2.5/camera.aspect:1.65)+1.5,.6,500);desiredAz=top===true?0:.8;desiredEl=top===true?Math.PI/2-.002:.65;draw()}
 function updateParts(){const el=$('parts');el.replaceChildren();const q=$('partSearch').value.trim().toLowerCase();for(const p of draft){if(q&&p.id!==selected&&![p.id,p.role,p.finish,p.color].some(v=>String(v).toLowerCase().includes(q)))continue;const o=new Option(p.id+' · '+p.finish+' · '+p.role,p.id);el.add(o)}el.value=selected;const p=draft.find(v=>v.id===selected);$('properties').replaceChildren();if(!p)return;
  for(const k of keys){const l=document.createElement('label'),i=document.createElement('input');l.textContent=k;i.type='number';i.step='.05';i.value=p[k];i.disabled=showOriginal||!!aiPreview;i.onchange=()=>{const n=Number(i.value);if(!Number.isFinite(n)||(k.startsWith('s')&&n<=0)){i.value=p[k];return}change(()=>p[k]=n)};l.append(i);$('properties').append(l)}
  for(const k of ['color','finish','role']){const l=document.createElement('label'),i=k==='role'?document.createElement('select'):document.createElement('input');l.textContent=k;if(k==='role')for(const v of roles)i.add(new Option(v,v));i.value=p[k];if(k==='color'&&/^#[0-9a-f]{6}$/i.test(p.color))i.type='color';i.disabled=showOriginal||!!aiPreview;i.onchange=()=>change(()=>p[k]=i.value);l.append(i);$('properties').append(l)}
@@ -150,7 +154,7 @@ async function selectAsset(key){
   if(saveFlight)await saveFlight;
   clearTimeout(saveTimer);loading=true;const epoch=++selectEpoch;
   const next=captureStudioBuilding(key,CATALOG,KINDS,{lotPoint,lotSlots,parkingVisuals});
-  active=key;capture=next;original=next.editable.map(p=>({...p,role:'architecture'}));draft=clone(original);selected=draft[0]?.id||'';
+  active=key;capture=next;syncPlotGrid(CATALOG[key]);original=next.editable.map(p=>({...p,role:'architecture'}));draft=clone(original);selected=draft[0]?.id||'';
   history=[];future=[];dirty=false;showOriginal=false;editEpoch++;requestId=null;lastSaved='';lastSavedId=null;
   const published=resolveFinal(key,STUDIO_FINAL_MODELS,capture);
   $('publishedState').textContent=published?'Final: '+published.id:'Final: Original';$('restoreFinal').disabled=!published;
