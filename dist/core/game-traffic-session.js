@@ -1,6 +1,6 @@
 // Core owns road movement, original city owns citizens, buildings, parking and arrival accounting.
 import {buildGameRoadNetwork} from './game-topology.js';
-import {createVehiclesSoA,createOccupancyPool,allocateVehicleSlot,freeVehicleSlot,tryExitPortal,stepTrafficKernelTwoPhase,sampleVehicleWorldPose,PHASE,PATH_STATE,MAX_VEHICLES} from './traffic-kernel.js';
+import {createVehiclesSoA,createOccupancyPool,allocateVehicleSlot,freeVehicleSlot,tryExitPortal,stepTrafficKernelTwoPhase,sampleVehicleWorldPose,PHASE,PATH_STATE,TL_STATE,MAX_VEHICLES} from './traffic-kernel.js';
 import {createAsyncPathQueue,processPathQueueBudget} from './pathfinder.js';
 import {evalCurve,projectPointOnCurve} from './math-curves.js';
 import {LANE_KIND} from './road-network.js';
@@ -53,6 +53,11 @@ export function createGameTrafficSession(city,width=300,options={}){
   if(soa.changeFromLaneId[slot]>=0){const a=lanePose(soa.changeFromLaneId[slot],s),t=Math.max(0,Math.min(1,lateral)),k=t*t*(3-2*t);p.x=a.x+(p.x-a.x)*k;p.y=a.y+(p.y-a.y)*k;}
   return p;
  }
+ if(options.signalColor)hooks.syncSignals=()=>{for(const j of net.junctions){
+  if(!options.hasSignal?.(j.nodeId)){j.mode='none';continue;}
+  j.mode='manual';j.currentGroup=-1;j.state=TL_STATE.CHANGING;
+  for(let a=0;a<j.approachGroupIds.length;a++){const g=net.edgeGroups[j.approachGroupIds[a]],nodes=groups.get(g.id).nodes,color=options.signalColor(j.nodeId,nodes.at(-2));if(color==='green'||color==='yellow'){j.currentGroup=a;j.state=color==='green'?TL_STATE.ONGOING:TL_STATE.ENDING;break;}}
+ }};
  const oldAllow=hooks.allowLaneChange;
  hooks.allowLaneChange=(slot,lid,t)=>{const r=bySlot.get(slot);if(!r||!oldAllow(slot,lid,t))return false;return externalClear(r,lanePose(lid,soa.s[slot]));};
  hooks.allowLateralProgress=(slot,progress)=>{const r=bySlot.get(slot);return !!r&&externalClear(r,projectedPose(slot,soa.s[slot],progress));};
