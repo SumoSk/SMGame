@@ -10142,3 +10142,29 @@ export class TrafficRenderer{
 
 
 
+
+/** Studio-only adapter: captures the original renderer batch without starting the game. */
+export function captureStudioBuilding(key,CATALOG,KINDS,parking){
+ const t=CATALOG[key];if(!t)throw Error('Unknown building');
+ const b={key,id:1,x:0,y:0,rotation:0};
+ const context=Object.create(TrafficRenderer.prototype);
+ context.graphicQuality='medium';context.parking=parking;
+ const visual=new Batch(), ground=new Batch();
+ context.parkingLot(ground,b);
+ // Keep all parking visuals locked in their own batch.
+ context.parkingLot=()=>{};
+ context.building(visual,b,CATALOG,KINDS);
+ const geometries=new Map(), ids=new Map();
+ function parts(batch,layer){
+  const out=[];
+  for(const group of batch.data.values()){
+   if(!ids.has(group.geo)){const id='g'+ids.size;ids.set(group.geo,id);geometries.set(id,group.geo);}
+   for(const item of group.items)out.push({id:layer+'-'+out.length,geometry:ids.get(group.geo),layer,role:layer==='functional'?'parking_surface':'architecture',color:group.color,finish:group.finish,glow:!!group.glow,x:item.x,y:item.y,z:item.z,sx:item.sx,sy:item.sy,sz:item.sz,rx:item.rx,ry:item.ry,rz:item.rz});
+  }
+  return out;
+ }
+ const locked=parts(ground,'functional'),editable=parts(visual,'visual');
+ // A shared box shape for adding components and drawing overlays.
+ if(!ids.has(BOX)){ids.set(BOX,'g'+ids.size);geometries.set(ids.get(BOX),BOX);}
+ return {locked,editable,geometries,box:ids.get(BOX),effects:visual.factoryEffects||[]};
+}

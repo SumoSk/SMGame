@@ -12161,9 +12161,22 @@ function openMainMenu(){
   creatorAnchor.dataset.developerId=developerId;
   const button=document.createElement('button');
   button.id='creatorMenu';button.type='button';
-  button.innerHTML='<span class="menu-symbol">✦</span><span><b>ผู้สร้าง</b><small>ผู้เล่นออนไลน์และประวัติการเข้าเว็บ</small></span><span class="menu-chevron">›</span>';
+  button.innerHTML='<span class="menu-symbol">✦</span><span><b>Studio</b><small>ออกแบบกราฟิกและอาคาร</small></span><span class="menu-chevron">›</span>';
   creatorAnchor.before(button);
-  button.onclick=()=>window.SMGameCreatorOpen?.();
+  button.onclick=async()=>{
+   if(!creatorCanUseFastForward()||button.disabled)return;
+   if(!confirm('บันทึกเมืองและออกไปยัง Studio หรือไม่?'))return;
+   button.disabled=true;const oldSpeed=state.speed;state.speed=0;
+   try{
+    const id='studio-resume-'+crypto.randomUUID();
+    await saveDurableGame('ก่อนเข้า Studio',id);
+    sessionStorage.setItem('smcity-studio-resume',id);
+    location.assign(new URL('studio/index.html',location.href).href);
+   }catch(e){state.speed=oldSpeed;button.disabled=false;toast(saveFailureMessage(e));}
+  };
+  const creatorInfo=document.createElement('button');creatorInfo.type='button';
+  creatorInfo.innerHTML='<span class="menu-symbol">▤</span><span><b>ข้อมูลผู้สร้าง</b><small>สถิติและเซฟผู้เล่นเดิม</small></span><span class="menu-chevron">›</span>';
+  creatorAnchor.before(creatorInfo);creatorInfo.onclick=()=>window.SMGameCreatorOpen?.();
  }
  $('menuClose').onclick=closeModal;
  $('accountMenu').onclick=openAccountDialog;
@@ -12239,7 +12252,19 @@ prepareParkingMerges=function(dt){return enginePerf.enabled?enginePerfTime('park
 roadMovementOrder=function(cars){return enginePerf.enabled?enginePerfTime('movementOrder',perfOrder,[cars]):perfOrder(cars);};
 scanIncidents=function(force){return enginePerf.enabled?enginePerfTime('incidents',perfIncidents,[force]):perfIncidents(force);};
 smartSignalStep=function(){return enginePerf.enabled?enginePerfTime('signals',perfSignals,[]):perfSignals();};
-resize();startNewCity();requestAnimationFrame(frame);
+resize();startNewCity();
+(async()=>{
+ try{
+  const url=new URL(location.href);
+  if(url.searchParams.get('studioReturn')==='1'){
+   const id=sessionStorage.getItem('smcity-studio-resume');
+   if(id){await readDurableSaveSlots();if(!loadGame(false,id))throw Error('ไม่สามารถโหลดเมืองก่อนเข้า Studio ได้ กรุณาเลือกเซฟ ก่อนเข้า Studio');sessionStorage.removeItem('smcity-studio-resume');}
+   url.searchParams.delete('studioReturn');history.replaceState(null,'',url.href);
+  }
+ }catch(e){state.speed=0;toast(e.message||'ไม่สามารถกู้เมืองก่อนเข้า Studio');}
+ requestAnimationFrame(frame);
+})();
+
 })();
 
 
