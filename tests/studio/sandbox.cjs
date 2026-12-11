@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {boot}=require('../traffic/audit-harness.cjs');
+const {game:g,storage,get}=boot('setupStudioSandbox,sandboxBurst,studioSandboxTick,sandboxStatus,checkParkingBuilding',{sandbox:true});
+assert.equal(g.state.roads.size,55);
+const b=g.buildBuilding('home_starter',165,144,true,0);
+assert(b);g.sandboxBurst();assert.equal(b.parked.size,6);assert.equal(g.state.vehicles.size,6);
+for(let i=0;i<1800;i++)g.studioSandboxTick(.05);
+g.sandboxStatus();
+const d=g.state.missionStats.current.arrivalsByKind;
+assert(d.home>0);assert(d.moveOut>=6);assert(!Object.keys(storage).length);
+assert.equal(g.saveGame(true),false);
+console.log(JSON.stringify({passed:true,engine:'dist/game.js',completed:d,vehicles:g.state.vehicles.size,status:get('studioSandboxStats').textContent}));

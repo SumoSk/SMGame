@@ -12270,7 +12270,7 @@ smartSignalStep=function(){return enginePerf.enabled?enginePerfTime('signals',pe
  // collisions, merging, signals and recovery use the ordinary city functions.
  let sandboxNextDispatch=0,sandboxRound=0,sandboxSpawning=true,sandboxRate=60,sandboxFailed=0,sandboxStarted=0;
  function setupStudioSandbox(){
-  stopGuide();reset('phuket',true);state.speed=1;state.money=1e9;state.mapExpansion=null;
+  stopGuide();reset('phuket',true);state.speed=1;state.money=1e9;for(let ty=0;ty<MAP_SHEET_COLUMNS;ty++)for(let tx=0;tx<MAP_SHEET_COLUMNS;tx++)state.mapExpansion.opened.add(mapSheetId(tx,ty));
   state.buildingQuota=Object.fromEntries(Object.keys(CATALOG).map(k=>[k,10000]));
   bugCaptureEnabled=false;mayorEntryPending=false;window.SMGameAuthLocked=false;
   $('smcityWelcome').hidden=true;if($('lessonChoice').open)$('lessonChoice').close();
