@@ -11,13 +11,13 @@ export function createBitset(bitCount) {
 }
 
 export function setBit(bitset, index) {
-  if (index < 0) return;
+  if (!Number.isInteger(index) || index < 0 || index >= bitset.length*32) return;
   const word = index >>> 5;
   if (word < bitset.length) bitset[word] = (bitset[word] | (1 << (index & 31))) >>> 0;
 }
 
 export function clearBit(bitset, index) {
-  if (index < 0) return;
+  if (!Number.isInteger(index) || index < 0 || index >= bitset.length*32) return;
   const word = index >>> 5;
   if (word < bitset.length) bitset[word] = (bitset[word] & (~(1 << (index & 31)))) >>> 0;
 }
@@ -126,12 +126,14 @@ export function createBucketedLaneTable(net, bucketSize = DEFAULT_BUCKET_SIZE) {
   const bucketCounts = new Int32Array(laneCount);
   const laneOccCounts = new Int32Array(laneCount);
 
-  let totalBuckets = 0;
+  const wordOffsets=new Int32Array(laneCount),wordCounts=new Int32Array(laneCount);
+  let totalBuckets = 0,totalWords=0;
   for (let l = 0; l < laneCount; l++) {
     const cnt = Math.max(1, Math.ceil(net.lanes[l].length / bucketSize));
     bucketOffsets[l] = totalBuckets;
     bucketCounts[l] = cnt;
     totalBuckets += cnt;
+    wordOffsets[l]=totalWords;wordCounts[l]=Math.ceil(cnt/32);totalWords+=wordCounts[l];
   }
 
   return {
@@ -144,10 +146,28 @@ export function createBucketedLaneTable(net, bucketSize = DEFAULT_BUCKET_SIZE) {
     laneOccCounts,
     bucketHead: new Int32Array(totalBuckets).fill(-1),
     bucketTail: new Int32Array(totalBuckets).fill(-1),
-    bucketSizeCount: new Int32Array(totalBuckets)
+    bucketSizeCount: new Int32Array(totalBuckets),wordOffsets,wordCounts,nonEmptyBits:new Uint32Array(totalWords)
   };
 }
 
+export function setBucketNonEmptyBitSafe(table,laneId,localBucket,on){
+ if(!Number.isInteger(laneId)||laneId<0||laneId>=table.laneCount||!Number.isInteger(localBucket)||localBucket<0||localBucket>=table.bucketCounts[laneId])return false;
+ const index=table.wordOffsets[laneId]+(localBucket>>>5),mask=1<<(localBucket&31);
+ table.nonEmptyBits[index]=on?(table.nonEmptyBits[index]|mask)>>>0:(table.nonEmptyBits[index]&~mask)>>>0;return true;
+}
+export function findNextNonEmptyBucketSafe(table,laneId,start){
+ if(!Number.isInteger(laneId)||laneId<0||laneId>=table.laneCount||!Number.isInteger(start))return -1;
+ start=Math.max(0,start);const count=table.bucketCounts[laneId];if(start>=count)return -1;
+ const offset=table.wordOffsets[laneId],last=table.wordCounts[laneId];let w=start>>>5;
+ let bits=(table.nonEmptyBits[offset+w]&(-1<<(start&31)))>>>0;
+ for(;;){if(bits){const b=(w<<5)+31-Math.clz32(bits&-bits);return b<count?b:-1;}if(++w>=last)return -1;bits=table.nonEmptyBits[offset+w];}
+}
+export function findPrevNonEmptyBucketSafe(table,laneId,start){
+ if(!Number.isInteger(laneId)||laneId<0||laneId>=table.laneCount||!Number.isInteger(start)||start<0)return -1;
+ start=Math.min(start,table.bucketCounts[laneId]-1);const offset=table.wordOffsets[laneId];let w=start>>>5;
+ let bits=(table.nonEmptyBits[offset+w]&(0xffffffff>>>(31-(start&31))))>>>0;
+ for(;;){if(bits)return (w<<5)+31-Math.clz32(bits);if(--w<0)return -1;bits=table.nonEmptyBits[offset+w];}
+}
 function resolveBucketIndex(table, laneId, s) {
   const cnt = table.bucketCounts[laneId];
   let b = Math.floor(s * table.invBucketSize);
@@ -168,6 +188,7 @@ function linkIntoBucket(pool, table, occId, laneId, localBucket, s) {
     pool.occPrev[occId] = -1;
     pool.occNext[occId] = -1;
     table.bucketSizeCount[flatB] = 1;
+    setBucketNonEmptyBitSafe(table,laneId,localBucket,true);
     return;
   }
 
@@ -206,6 +227,7 @@ function unlinkFromBucket(pool, table, occId, laneId, localBucket) {
   pool.occNext[occId] = -1;
   pool.occBucket[occId] = -1;
   table.bucketSizeCount[flatB] = Math.max(0, table.bucketSizeCount[flatB] - 1);
+  if(table.bucketSizeCount[flatB]===0)setBucketNonEmptyBitSafe(table,laneId,localBucket,false);
 }
 
 function syncJunctionBit(net, lane, isSet) {
@@ -244,7 +266,7 @@ export function insertOccBucketed(pool, table, net, vehicleSlot, laneId, s, isGh
 }
 
 export function removeOccBucketed(pool, table, net, occId) {
-  if (occId < 0 || occId >= pool.capacity || pool.occAlive[occId] === 0) return false;
+  if (!Number.isInteger(occId) || occId < 0 || occId >= pool.capacity || pool.occAlive[occId] === 0) return false;
   const laneId = pool.occLane[occId];
   const localB = pool.occBucket[occId];
 
@@ -286,34 +308,26 @@ export function updateOccSBucketed(pool, table, occId, newS) {
 }
 
 export function findLeaderOccBucketed(pool, table, occId) {
-  if (occId < 0 || pool.occAlive[occId] === 0) return -1;
+  if (!Number.isInteger(occId) || occId < 0 || occId >= pool.capacity || pool.occAlive[occId] === 0) return -1;
   const directNext = pool.occNext[occId];
   if (directNext >= 0) return directNext;
   const laneId = pool.occLane[occId];
   const off = table.bucketOffsets[laneId];
   const cnt = table.bucketCounts[laneId];
-  for (let b = pool.occBucket[occId] + 1; b < cnt; b++) {
-    const t = table.bucketTail[off + b];
-    if (t >= 0) return t;
-  }
-  return -1;
+  const b=findNextNonEmptyBucketSafe(table,laneId,pool.occBucket[occId]+1);return b<0?-1:table.bucketTail[off+b];
 }
 
 export function getLaneTailOccBucketed(table, laneId) {
   if (table.laneOccCounts[laneId] === 0) return -1;
   const off = table.bucketOffsets[laneId];
   const cnt = table.bucketCounts[laneId];
-  for (let b = 0; b < cnt; b++) {
-    const t = table.bucketTail[off + b];
-    if (t >= 0) return t;
-  }
-  return -1;
+  const b=findNextNonEmptyBucketSafe(table,laneId,0);return b<0?-1:table.bucketTail[off+b];
 }
 
 export function queryNeighborsAtSBucketed(pool, table, laneId, s, out) {
   out.frontOcc = -1;
   out.rearOcc = -1;
-  if (table.laneOccCounts[laneId] === 0) return out;
+  if (!Number.isInteger(laneId)||laneId<0||laneId>=table.laneCount||!Number.isFinite(s)||table.laneOccCounts[laneId]===0) return out;
 
   const off = table.bucketOffsets[laneId];
   const cnt = table.bucketCounts[laneId];
@@ -326,14 +340,10 @@ export function queryNeighborsAtSBucketed(pool, table, laneId, s, out) {
     cur = pool.occNext[cur];
   }
   if (out.rearOcc < 0) {
-    for (let b = b0 - 1; b >= 0; b--) {
-      if (table.bucketHead[off + b] >= 0) { out.rearOcc = table.bucketHead[off + b]; break; }
-    }
+    const b=findPrevNonEmptyBucketSafe(table,laneId,b0-1);if(b>=0)out.rearOcc=table.bucketHead[off+b];
   }
   if (out.frontOcc < 0) {
-    for (let b = b0 + 1; b < cnt; b++) {
-      if (table.bucketTail[off + b] >= 0) { out.frontOcc = table.bucketTail[off + b]; break; }
-    }
+    const b=findNextNonEmptyBucketSafe(table,laneId,b0+1);if(b>=0)out.frontOcc=table.bucketTail[off+b];
   }
   return out;
 }
