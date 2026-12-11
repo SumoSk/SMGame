@@ -287,11 +287,12 @@ function insertCityVehicle(id,v){
  return vehicles.set(id,v);
 }
 function deleteCityVehicle(id){
+ if(coreRoadSession?.city===state)coreRoadSession.remove(id);
  const vehicles=state.vehicles,index=incomingParkingIndexes.get(vehicles);
  if(index){incomingParkingAdjust(index,index.keys.get(id),-1);index.keys.delete(id);}
  return vehicles.delete(id);
 }
-function clearCityVehicles(){incomingParkingIndexes.delete(state.vehicles);state.vehicles.clear();}
+function clearCityVehicles(){if(coreRoadSession?.city===state)for(const id of [...coreRoadSession.ids()])coreRoadSession.remove(id);incomingParkingIndexes.delete(state.vehicles);state.vehicles.clear();}
 function parkingFree(b){
  const incoming=incomingParkingIndex().counts.get(b.id)||0;
  return Math.max(0,CATALOG[b.key].parkingCapacity-b.parked.size-incoming);
@@ -1244,7 +1245,7 @@ function parkingArrivalPath(v,b,index,replan=false){
  if(!slot)return null;
  const end=parkingSlotPose(b,index),aisle=lotPoint(b,slot.u,slot.aisle);
  if(!replan){
-  const start=positionOnMotion(motionPlan(v),motionPlan(v).total);
+  const start=coreArrivalPoses.get(v)||positionOnMotion(motionPlan(v),motionPlan(v).total);
   if(t.compactCottage)return [start,lotPoint(b,t.frontageEntranceU,2.85),
    lotPoint(b,t.frontageEntranceU,slot.aisle),aisle,end];
   if(t.stackedParking)return [
@@ -1324,7 +1325,7 @@ function beginParkingArrival(v){
  const b=state.buildings.get(v.toId);if(!b||!v.citizenId)return false;
  // Admit the car into the driveway before selecting a parking stall. The
  // entrance is not a parking queue, and lack of a bay must not block the road.
- const t=CATALOG[b.key],entry=positionOnMotion(motionPlan(v),motionPlan(v).total);
+ const t=CATALOG[b.key],entry=coreArrivalPoses.get(v)||positionOnMotion(motionPlan(v),motionPlan(v).total);
  if(parkingEntranceOccupied(v,b,entry)){v.speed=0;v.stopReason='รอรถคันหน้าพ้นปากทางเข้า';return true;}
  if(t.compactCottage){
   // Select the bay BEFORE advancing beyond the first two compact spaces.
@@ -4066,6 +4067,7 @@ function positionOnMotion(plan,s,out=null){
 // Reuse poses within one traffic step only; geometry and distance invalidate
 // immediately when the car moves, changes route, or enters/leaves a driveway.
 function vehiclePosition(v){
+ const corePose=coreRoadPose(v);if(corePose)return corePose;
  if(!trafficSpatial||v.vehicleTech==='fly'||(!v.lotPath&&v.phase!=='driving')||v.phase==='delivery_unload')return computeVehiclePosition(v);
  const geometry=v.lotPath||motionPlan(v),distance=v.lotPath?(v.lotDistance||0):motionDistance(v,geometry);
  const memo=trafficSpatial.poseMemo.get(v);
@@ -4095,6 +4097,7 @@ function smallFleetVisualMotion(){
  return true;
 }
 function vehicleVisualSample(v){
+ if(coreRoadOwned(v))return null;
  let pose,geometry=null,distance=0;
  if(v.vehicleTech==='fly'&&v.airFrom&&v.airTo&&['air_lift','air_cruise','air_land'].includes(v.phase))pose=computeVehiclePosition(v);
  else if(v.lotPath&&['departing','parking_in','parking_out'].includes(v.phase)){
@@ -6769,7 +6772,80 @@ function rememberRoute(key,path){
 // New Core routing is used first on this integration branch. Legacy route is a safety fallback.
 let coreRouteBridge=null;
 import('./core/game-route-bridge.js').then(m=>{coreRouteBridge=m.createCityRouteBridge();state?.routeCache?.clear();}).catch(e=>console.warn('SMCITY Core route bridge unavailable',e));
-window.SMCityCoreStatus=()=>({routing:coreRouteBridge?'core-first':'legacy',movement:'legacy',...(coreRouteBridge?.status()||{})});
+// Explicit opt-in on the integration branch: ?core=1. No live-game deployment or automatic save changes.
+const coreRoadRequested=new URL(location.href).searchParams.get('core')==='1';
+let coreRoadModule=null,coreRoadSession=null,coreRoadError=null,coreRoadLastReject=null;
+let coreRoadFrames=new WeakMap(),coreArrivalPoses=new WeakMap();
+if(coreRoadRequested)import('./core/game-traffic-session.js').then(m=>{coreRoadModule=m;}).catch(e=>{coreRoadError=String(e?.message||e);});
+function coreRoadEligible(v){return v.vehicleTech!=='fly'&&v.vehicleTech!=='warp'&&v.kind!=='delivery'&&v.kind!=='intercity';}
+function coreRoadOwned(v){return !!(coreRoadSession&&coreRoadSession.city===state&&coreRoadSession.has(v.id));}
+function coreRoadPose(v){return coreRoadOwned(v)&&v.phase==='driving'?coreRoadFrames.get(v)?.pose:null;}
+function coreRoadPause(reason){if(coreRoadError!==reason){coreRoadError=reason;console.warn('SMCITY Core:',reason);toast('Core ทดสอบหยุดเพื่อความปลอดภัย: '+reason);}state.speed=0;}
+function coreRoadExternalClear(id,p){
+ for(const other of nearbyParkingCars(p,1.15)){
+  if(other.id===id||isAirTraffic(other)||coreRoadOwned(other)&&other.phase==='driving')continue;
+  if(!['driving','stuck','parking_in','parking_out','departing'].includes(other.phase))continue;
+  const q=vehiclePosition(other);if(q&&capsulesOverlap(p,q))return false;
+ }return true;
+}
+function coreRoadArrival(id,pose){
+ const v=state.vehicles.get(id);if(!v||v.phase!=='driving')return false;
+ const b=state.buildings.get(v.toId);if(!b||!v.citizenId)return true;
+ if(parkingEntranceOccupied(v,b,pose))return false;
+ const previousPos=v.pos,previousProgress=v.progress;
+ v.pos=v.path.length-1;v.progress=0;coreArrivalPoses.set(v,pose);
+ const accepted=beginParkingArrival(v);
+ if(accepted&&v.phase==='parking_in'){updateTrafficSpatial(v);return true;}
+ coreArrivalPoses.delete(v);v.pos=previousPos;v.progress=previousProgress;return false;
+}
+function ensureCoreRoad(){
+ if(!coreRoadRequested||!coreRoadModule)return null;
+ if(coreRoadSession?.city!==state){coreRoadSession=null;coreRoadFrames=new WeakMap();coreArrivalPoses=new WeakMap();coreRoadError=null;}
+ if(coreRoadSession?.stale()){
+  if(coreRoadSession.status().active){coreRoadPause('ต้องย้ายตำแหน่งรถหลังแก้ถนนก่อนเดินเครื่องต่อ');return null;}
+  coreRoadSession=null;
+ }
+ if(!coreRoadSession)coreRoadSession=coreRoadModule.createGameTrafficSession(state,W,{externalClear:coreRoadExternalClear,canArrive:coreRoadArrival,hasSignal:node=>state.roads.has(node)&&signalRequired(node),signalColor:(node,previous)=>signalColor(node,dir(previous,node))});
+ return coreRoadSession;
+}
+function coreCurbPose(path,pos){const node=path[pos],d=motionDirection(path,pos),lane=laneCapacity(node,d)-1,p=xy(node),o=laneOffset(node,d,lane);return{x:p[0]+.5+o.x,y:p[1]+.5+o.y};}
+function tryCoreRoadStart(v){
+ if(!coreRoadRequested||!coreRoadEligible(v))return true;
+ const session=ensureCoreRoad();if(!session){v.stopReason='Core ยังไม่พร้อม';return false;}
+ const plan=motionPlan(v),start=state.buildings.has(v.fromId)?positionOnMotion(plan,0):coreCurbPose(v.path,0),end=state.buildings.has(v.toId)?positionOnMotion(plan,plan.total):coreCurbPose(v.path,v.path.length-1);
+ const result=session.admit({id:v.id,path:v.path,startPose:start,endPose:end,speedMul:['speed','smart'].includes(v.vehicleTech)?3:1,canOvertake:true});
+ if(!result.ok){coreRoadLastReject={id:v.id,...result};v.stopReason='Core: '+result.reason;return false;}
+ coreRoadFrames.set(v,session.get(v.id));return true;
+}
+function advanceCoreRoad(simDt,gameDt){
+ if(!coreRoadRequested)return;
+ const session=ensureCoreRoad();if(!session)return;
+ try{
+  // Cancelled trips are removed from the kernel before the next step.
+  for(const id of [...session.ids()]){const v=state.vehicles.get(id);if(!v||v.phase!=='driving')session.remove(id);}
+  const result=session.step(simDt);if(!result.ok){coreRoadPause(result.reason);return;}
+  for(const id of session.ids()){
+   const v=state.vehicles.get(id),f=session.get(id);if(!v||!f)continue;
+   const previous=coreRoadFrames.get(v),oldNode=v.path[v.pos],oldLane=v.lane;
+   if(v.path!==f.path){forgetTurnLaneVehicle(v);v.path=f.path;v.pathSet=new Set(f.path);motionPlans.delete(v);}
+   v.pos=f.pos;v.progress=f.progress;v.speed=f.speed;v.lane=f.lane;
+   coreRoadFrames.set(v,f);
+   if(!previous||Math.hypot(f.pose.x-previous.pose.x,f.pose.y-previous.pose.y)>1e-5){v.lastMovedAt=state.time;v.wait=0;}else v.wait+=gameDt;
+   v.stopReason=f.wait>.2?'Core · รอการจราจร':'';
+   if(oldNode!==v.path[v.pos]){const road=state.roads.get(v.path[v.pos]);if(road){road.load=Math.min(1.2,road.load+.15);markRoadDecay(road);}}
+   if(oldNode!==v.path[v.pos]||oldLane!==v.lane||!v.occKey){release(v,true);if(state.roads.has(v.path[v.pos]))occupy(v,v.pos);}
+   updateTrafficSpatial(v);
+  }
+  for(const e of result.events){const v=state.vehicles.get(e.id);if(!v)continue;
+   const old=coreRoadFrames.get(v);coreRoadFrames.delete(v);
+   if(e.type==='arrived'){
+    if(v.phase==='parking_in'){coreArrivalPoses.delete(v);updateTrafficSpatial(v);}
+    else{v.pos=v.path.length-1;v.progress=0;arrive(v,true);}
+   }else{release(v);v.phase='stuck';v.heldPose=e.pose||old?.pose;v.speed=0;v.stopReason='Core: '+e.reason;setRouteMissing(v,true);v.nextRouteRetry=Infinity;coreRoadPause('รถ #'+v.id+' '+e.reason);updateTrafficSpatial(v);}
+  }
+ }catch(e){coreRoadPause(String(e?.message||e));}
+}
+window.SMCityCoreStatus=()=>({routing:coreRouteBridge?'core-first':'legacy',movement:coreRoadRequested?(coreRoadModule?'core-opt-in':'loading'):'legacy',error:coreRoadError,lastReject:coreRoadLastReject,road:coreRoadSession?.status()||null,...(coreRouteBridge?.status()||{})});
 function route(start,end,firstNext=null,finalPrev=null,previousNode=null){
 if(!state.roads.has(start)||!state.roads.has(end))return null;
 const cacheKey=[state.version,start,end,firstNext?.join('.')||'',finalPrev?.join('.')||'',previousNode??-1].join('|');if(state.routeCache.has(cacheKey)){const cached=state.routeCache.get(cacheKey);state.routeCache.delete(cacheKey);state.routeCache.set(cacheKey,cached);return cached;}
@@ -8135,7 +8211,7 @@ function runAction(c,action,extra={}){
  }
 }
 function attemptLife(c,kind,toId,deadline,extra={}){if(c.locationId===toId)return true;const target=state.buildings.get(toId);if(target&&parkingFree(target)<=0){journeyResult(c,{id:'blocked:'+kind+':'+Math.floor(state.time/1440),kind},'unavailable','ลานจอดปลายทางเต็ม',false);pending(c,kind==='leisure'?'leisure':kind,{kind:extra.serviceKind,end:extra.activityEnd},'ลานจอดปลายทางเต็ม');return false;}const from=c.locationId||c.homeId;if(createTrip(c,kind,from,toId,null,null,deadline,extra))return true;journeyResult(c,{id:'blocked:'+kind+':'+Math.floor(state.time/1440),kind},'unavailable','ไม่มีเส้นทางถึงจุดหมาย',false);pending(c,kind==='leisure'?'leisure':kind,{kind:extra.serviceKind,end:extra.activityEnd},c.problem);return false;}
-function plannedLane(v,pos){return motionPlan(v).lanes[pos]??0;}
+function plannedLane(v,pos){const f=coreRoadOwned(v)&&coreRoadFrames.get(v);return f&&pos===v.pos?f.lane:motionPlan(v).lanes[pos]??0;}
 function occKey(i,d,l){return `${i}:${d}:${l}`;}
 // Flight traffic gets its own physical, logical and junction space. Driveways
 // remain on the ground until parking_out commits; flight begins in driving.
@@ -8181,7 +8257,7 @@ function occupy(v,pos,key=roadCellKey(v,pos)){
 // air layer only when its destination cell and physical entry are both free.
 // occupy() releases its previous key only after the new key is acquired.
 function occupyParkingExit(v){
- if(v.vehicleTech!=='fly')return occupy(v,0);
+ if(v.vehicleTech!=='fly'){if(!occupy(v,0))return false;if(!tryCoreRoadStart(v)){release(v);return false;}return true;}
  const previousPhase=v.phase;v.phase='driving';
  const node=v.path[0],direction=motionDirection(v.path,0),lane=plannedLane(v,0);
  // A same-step ground query cannot be reused after changing layers.
@@ -9021,7 +9097,7 @@ function removeVehicleApproaches(v,pos=null){
 }
 function queueVehicleApproaches(v){
  removeVehicleApproaches(v);
- if(state.vehicles.get(v.id)!==v||v.phase!=='driving'||!v.path?.length)return;
+ if(state.vehicles.get(v.id)!==v||v.phase!=='driving'||!v.path?.length||coreRoadOwned(v))return;
  const plan=motionPlan(v);
  v.junctionQueueSince??={};
  // Plans without junctions still retire old waiting ages.
@@ -9817,7 +9893,7 @@ function emergencyRightReroute(v,alerts){
 function roadMovementOrder(cars){
  const slots=[],lanes=new Map(),roads=[];
  for(let slot=0;slot<cars.length;slot++){const v=cars[slot];
-  if(v.phase!=='driving'||!v.path?.length)continue;
+  if(v.phase!=='driving'||!v.path?.length||coreRoadOwned(v))continue;
   const plan=motionPlan(v),s=motionDistance(v,plan),pose=vehiclePosition(v),d=motionDirection(v.path,v.pos),axis=DIR[d];
   const record={v,plan,s,pose,d,forward:pose.x*axis[0]+pose.y*axis[1],layer:isAirTraffic(v)?1:0,leader:null};
   slots.push(slot);roads.push(record);
@@ -9849,8 +9925,9 @@ function roadMovementOrder(cars){
  return cars;
 }
 function advanceVehicles(realDt,gameDt){
+ if(coreRoadRequested){if(!coreRoadModule){if(coreRoadError)coreRoadPause(coreRoadError);return;}try{if(!ensureCoreRoad())return;}catch(e){coreRoadPause(String(e?.message||e));return;}}
  trafficWaitSerial++;
- let routeBudget=2,respawnBudget=2;const gateAttempt=new Set(),simDt=Math.max(0,realDt*state.speed);let pairedDeadlocks=null;for(const car of state.vehicles.values()){if(mutualPhysicalDeadlock(car))(pairedDeadlocks??=new Set()).add(car.id);if(['departing','gate_waiting'].includes(car.phase)){if(car.noUTurnPolicy!==1){car.departureRouteVersion=-1;car.noUTurnPolicy=1;}}else if(car.phase==='driving'||car.phase==='stuck')enforceNoUTurn(car);}let reqA=null,reqB=null;for(const car of state.vehicles.values()){let at=null;if(car.phase==='stuck'&&recoveryDue(car))at=car.recoveryVersion!==state.version?-1:car.nextRouteRetry??-1;else if((car.phase==='gate_waiting'||car.phase==='departing'&&(car.lotReady||car.departureNoRoute||!state.buildings.has(car.fromId)))&&!(car.retryAt>state.time)&&(car.departureRouteVersion!==state.version||car.departureNoRoute&&!(car.nextDepartureRouteRetry>state.time)))at=car.departureRouteVersion!==state.version?-1:car.nextDepartureRouteRetry??-1;if(at==null)continue;if(!reqA||at<reqA.at||(at===reqA.at&&car.id<reqA.id)){reqB=reqA;reqA={id:car.id,at};}else if(!reqB||at<reqB.at||(at===reqB.at&&car.id<reqB.id)){reqB={id:car.id,at};}}const routeChecks=new Set();if(reqA)routeChecks.add(reqA.id);if(reqB)routeChecks.add(reqB.id);prepareJunctionQueues();trafficSpatial=beginTrafficSpatial();for(const car of state.vehicles.values())updateTrafficSpatial(car);
+ let routeBudget=2,respawnBudget=2;const gateAttempt=new Set(),simDt=Math.max(0,realDt*state.speed);let pairedDeadlocks=null;for(const car of state.vehicles.values()){if(coreRoadOwned(car))continue;if(mutualPhysicalDeadlock(car))(pairedDeadlocks??=new Set()).add(car.id);if(['departing','gate_waiting'].includes(car.phase)){if(car.noUTurnPolicy!==1){car.departureRouteVersion=-1;car.noUTurnPolicy=1;}}else if(car.phase==='driving'||car.phase==='stuck')enforceNoUTurn(car);}let reqA=null,reqB=null;for(const car of state.vehicles.values()){let at=null;if(car.phase==='stuck'&&recoveryDue(car))at=car.recoveryVersion!==state.version?-1:car.nextRouteRetry??-1;else if((car.phase==='gate_waiting'||car.phase==='departing'&&(car.lotReady||car.departureNoRoute||!state.buildings.has(car.fromId)))&&!(car.retryAt>state.time)&&(car.departureRouteVersion!==state.version||car.departureNoRoute&&!(car.nextDepartureRouteRetry>state.time)))at=car.departureRouteVersion!==state.version?-1:car.nextDepartureRouteRetry??-1;if(at==null)continue;if(!reqA||at<reqA.at||(at===reqA.at&&car.id<reqA.id)){reqB=reqA;reqA={id:car.id,at};}else if(!reqB||at<reqB.at||(at===reqB.at&&car.id<reqB.id)){reqB={id:car.id,at};}}const routeChecks=new Set();if(reqA)routeChecks.add(reqA.id);if(reqB)routeChecks.add(reqB.id);prepareJunctionQueues();trafficSpatial=beginTrafficSpatial();for(const car of state.vehicles.values())updateTrafficSpatial(car);
  prepareParkingMerges(simDt);
  rescueOppositeExitPairs();
  if(junctionTowState!==state){junctionTowState=state;junctionTowCandidates.clear();junctionTowLog.length=0;junctionTowClock=0;}
@@ -9859,6 +9936,7 @@ function advanceVehicles(realDt,gameDt){
  for(const v of roadMovementOrder([...state.vehicles.values()])){
   try{
   if(!state.vehicles.has(v.id))continue;
+  if(coreRoadOwned(v)&&v.phase==='driving'){trackJourney(v,gameDt);continue;}
   if(v.phase==='delivery_unload'){if(state.time>=(v.delivery?.until??Infinity))startDeliveryReturn(v);continue;}
   if(!Number.isFinite(v.lastMovedAt))v.lastMovedAt=state.time-Math.max(0,Number.isFinite(v.wait)?v.wait:0);
   if(bugCaptureEnabled)sampleDeparture(v);
@@ -9964,6 +10042,7 @@ function advanceVehicles(realDt,gameDt){
      roadNode:i,roadLane:lane,blockerVehicleId:v.lastPhysicalBlock?.ownerId??null,
      observedPhysical:!!v.lastPhysicalBlock},'observed_rejection');
    }else if(!occupy(v,0)){traceDeparture(v,'gate_road_cell_rejected');
+   }else if(!tryCoreRoadStart(v)){release(v);traceDeparture(v,'core_entry_rejected');
    }else{
     traceDeparture(v,'gate_road_entry_admitted',{},'transition');
     if(c){c.location='travel';c.state=TRIPS[v.kind].name;}
@@ -10029,6 +10108,7 @@ function advanceVehicles(realDt,gameDt){
   updateTrafficSpatial(v);
   }finally{updateParkingRoadSpatial(v);queueVehicleApproaches(v);}
  }
+ advanceCoreRoad(simDt,gameDt);
  processTrafficDeadlocks(simDt);processJunctionTows(simDt);
  trafficSpatial.lots=null;trafficSpatial.parkingGrid=null;trafficSpatial.physicalMemo=null;
  trafficSpatial=null;parkingMerges=[];parkingClaimMap.clear();parkingGateByVehicle.clear();
