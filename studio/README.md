@@ -18,3 +18,5 @@ Base: 9e076c0c73f801fa77a5118240042ffa10fe3cb1. Not merged or deployed.
 
 ## AI-first editor
 AI Patch supports exact IDs, guarded property matches, add/update/remove, and stale-draft fingerprint checks. Compact group/selected/all context modes. Imported model or patch is staged in an unsaved visual preview with a diff; Apply changes only the draft and creates one undo step. Full JSON remains supported. Manual controls remain available. No code execution. Unit tests cover atomicity and 11 invalid cases. Browser interaction and full traffic collision validation still outstanding.
+
+- Auth compatibility hotfix: recognize both existing game session storage and legacy Supabase Auth storage; server creator check remains mandatory. No tokens in URLs. Direct entry returns to game without requiring a recovery save. The new draft handler accepts either token format only for delegation to the existing verified creator endpoint (not yet deployed).

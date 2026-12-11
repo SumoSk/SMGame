@@ -3,13 +3,16 @@ import {captureStudioBuilding} from '../dist/renderer3d.js';
 import {CATALOG,KINDS,lotPoint,lotSlots,parkingVisuals,SOURCE_REVISION} from './registry.js';
 import {checkModel,ASSETS} from '../supabase/functions/smgame-asset-studio/schema.js';
 import {applyPatch,modelDiff,modelFingerprint} from './ai-patch.js';
+import {readStudioToken} from './auth.js?v=20261211-auth2';
 const $=id=>document.getElementById(id), clone=v=>structuredClone(v);
 const base='https://jeqbyhzbpivscsduwkcj.supabase.co/functions/v1/', apiKey='sb_publishable_yEaGo1wDqb4qehdi702eMQ_ZqyVcHuf';
-const token=()=>localStorage.getItem('smcity-simple-session-v1');
+const token=()=>readStudioToken(localStorage);
+// Direct Studio visits should return to the normal game, not a nonexistent recovery save.
+try{if(!sessionStorage.getItem('smcity-studio-resume'))$('backToGame').href='../';}catch{}
 async function request(endpoint,action,fields={}){
- const t=token();if(!t)throw Error('กรุณาเข้าสู่บัญชีผู้สร้างในเกมก่อน');
+ const t=token();if(!t)throw Error('ไม่พบเซสชันบัญชีผู้สร้างในเบราว์เซอร์นี้ กรุณากลับเข้าเกมและเข้าสู่ระบบในเบราว์เซอร์เดียวกัน');
  const res=await fetch(base+endpoint,{method:'POST',headers:{apikey:apiKey,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({action,...fields}),signal:AbortSignal.timeout(20000)});
- const data=await res.json();if(!res.ok)throw Error(data.message||'HTTP '+res.status);return data;
+ const data=await res.json();if(!res.ok){if(res.status===401)throw Error('เซสชันหมดอายุ กรุณากลับเข้าเกมเพื่อเข้าสู่ระบบใหม่');if(res.status===403&&endpoint==='smgame-creator-presence')throw Error(data.message||'บัญชีนี้ไม่มีสิทธิ์ผู้สร้าง');throw Error(data.message||'HTTP '+res.status);}return data;
 }
 const notice=s=>{$('notice').textContent=s||'';}, status=s=>{$('status').textContent=s;};
 let active='',capture,original=[],draft=[],selected='',history=[],future=[],showOriginal=false,night=false,layers=true,dirty=false,saveTimer=0,editEpoch=0,saveFlight=null,selectEpoch=0,loading=false,switching=false,requestId=null,lastSaved='',aiPreview=null;

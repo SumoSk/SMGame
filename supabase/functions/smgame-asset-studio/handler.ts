@@ -14,7 +14,8 @@ export function createHandler(env:(name:string)=>string|undefined, fetcher:typeo
   const url=env('SUPABASE_URL'),anon=env('SUPABASE_ANON_KEY'),secret=env('SUPABASE_SERVICE_ROLE_KEY');
   if(!url||!anon||!secret)return reply({message:'Workspace configuration missing'},503);
   const auth=req.headers.get('Authorization');
-  if(!auth||!/^Bearer [a-f0-9]{64}$/i.test(auth))return reply({message:'Unauthorized'},401);
+  // Both legacy Supabase Auth JWT and custom game sessions are validated by creator-presence.
+  if(!auth||auth.length>16391||!/^Bearer (?:[a-f0-9]{64}|[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.test(auth))return reply({message:'Unauthorized'},401);
   const access=await fetcher(url+'/functions/v1/smgame-creator-presence',{method:'POST',headers:{Authorization:auth,apikey:anon,'Content-Type':'application/json',Origin:origin!},body:JSON.stringify({action:'access'}),signal:AbortSignal.timeout(10000)});
   if(!access.ok||(await access.json()).developer!==true)return reply({message:'Forbidden'},403);
   // Stream cap, rather than trusting Content-Length alone.
