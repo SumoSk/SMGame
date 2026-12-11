@@ -498,7 +498,8 @@ export function evaluateVehicleSpeed(soa, pool, net, slot, simDt, simFrame, nowS
     if (destPortal !== undefined && destPortal.entryGroupId === curLane.groupId) {
       const distToPortal = destPortal.entryS - soa.s[slot];
       if (distToPortal > 0 && distToPortal <= brakeHorizon) {
-        const allowed=!hooks?.canArrive||hooks.canArrive(slot,destPortal);
+        // Read phase must never perform a parking handoff or change city state.
+        const allowed=!hooks?.canApproachArrival||hooks.canApproachArrival(slot,destPortal);
         vLimit = Math.min(vLimit, getMaxBrakingSpeed(braking, distToPortal, allowed?0.9:0, safeTime));
       }
     }
