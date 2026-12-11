@@ -7,6 +7,7 @@ import {readStudioToken,readStudioBridge} from './auth.js?v=20261211-auth3';
 import {STUDIO_FINAL_MODELS} from '../dist/studio-final-models.js';
 import {resolveFinal} from '../dist/studio-final-runtime.js';
 import {plotGrid} from './plot-grid.js?v=20261211-grid1';
+import {cameraDragMode} from './camera-input.js?v=20261211-pan1';
 const $=id=>document.getElementById(id), clone=v=>structuredClone(v);
 const base='https://jeqbyhzbpivscsduwkcj.supabase.co/functions/v1/', apiKey='sb_publishable_yEaGo1wDqb4qehdi702eMQ_ZqyVcHuf';
 const token=()=>{let bridge=null;try{bridge=readStudioBridge(sessionStorage);}catch{}if(bridge)return bridge;try{return readStudioToken(localStorage);}catch{return null;}};
@@ -42,16 +43,20 @@ function init3D(){
  new ResizeObserver(()=>{const v=$('view');renderer.setSize(Math.max(1,v.clientWidth),Math.max(1,v.clientHeight),false);camera.aspect=Math.max(1,v.clientWidth)/Math.max(1,v.clientHeight);camera.updateProjectionMatrix();draw();}).observe($('view'));
  const c=renderer.domElement;
  c.addEventListener('contextmenu',e=>e.preventDefault());
+ // Chord presses may dispatch mousedown without a second pointerdown. Suppress accidental selection.
+ c.addEventListener('mousedown',e=>{if((e.buttons&3)===3)gestureMoved=true;});
  c.addEventListener('pointerdown',e=>{if(!pointers.size)gestureMoved=false;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,pan:e.button===1||e.button===2||e.shiftKey});if(pointers.size>1)gestureMoved=true;c.setPointerCapture(e.pointerId);c.classList.add('dragging')});
  c.addEventListener('pointermove',e=>{
   const prev=pointers.get(e.pointerId);if(!prev)return;
   const dx=e.clientX-prev.x,dy=e.clientY-prev.y;
+  const mode=cameraDragMode(e,prev);
+  if(mode==='pan'&&e.pointerType==='mouse')gestureMoved=true;
   if(Math.hypot(e.clientX-prev.sx,e.clientY-prev.sy)>4)gestureMoved=true;
   if(pointers.size>=2){
    const other=[...pointers.entries()].find(([id])=>id!==e.pointerId)?.[1];
    if(other){const before=Math.hypot(prev.x-other.x,prev.y-other.y),after=Math.hypot(e.clientX-other.x,e.clientY-other.y);if(before>1&&after>1)desiredRadius=clamp(desiredRadius*before/after,.6,500);panCamera(dx*.5,dy*.5)}
   }else if(gestureMoved){
-   if(prev.pan||e.shiftKey)panCamera(dx,dy);
+   if(mode==='pan')panCamera(dx,dy);
    else{desiredAz-=dx*.007;desiredEl=clamp(desiredEl+dy*.007,.035,Math.PI/2-.002)}
   }
   prev.x=e.clientX;prev.y=e.clientY;draw();
