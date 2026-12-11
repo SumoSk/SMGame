@@ -1,6 +1,6 @@
 import { initLanguage } from './i18n.js?v=7.4.4';
 await initLanguage();
-import { TrafficRenderer } from './renderer3d.js?v=7.4.4-studio-v1-20261211';
+import { TrafficRenderer } from './renderer3d.js?v=7.4.4-studio-release1-20261211';
 window.createTrafficRenderer=canvas=>new TrafficRenderer(canvas);
 await import('./mayor-core.js?v=optional-mayor-20261204');
 await import('./game.js?v=7.4.4-studio-auth3-20261211');

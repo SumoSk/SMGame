@@ -1,4 +1,6 @@
 import * as THREE from './vendor/three.module.js';
+import {STUDIO_FINAL_MODELS} from './studio-final-models.js';
+import {resolveFinal} from './studio-final-runtime.js';
 
 const BOX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(1,1,1,10),CYL_SMOOTH=new THREE.CylinderGeometry(1,1,1,32),CONE=new THREE.ConeGeometry(1,1,6),LEAF=new THREE.IcosahedronGeometry(1,1),BALL=new THREE.SphereGeometry(1,12,8);
 // Shared eight-sided housing and bevel for the AI beacon.
@@ -3681,6 +3683,24 @@ export class TrafficRenderer{
   }
  }
  building(batch,b,CATALOG,KINDS){
+  // Empty registry is a zero-model fast path. Low graphics keeps original optimized meshes.
+  if(this.graphicQuality==='low'||!this.parking||!Object.hasOwn(STUDIO_FINAL_MODELS,b.key)||!STUDIO_FINAL_MODELS[b.key]?.active)return this.buildingOriginal(batch,b,CATALOG,KINDS);
+  this.studioFinalCache??=new Map();
+  if(!this.studioFinalCache.has(b.key)){
+   let release=null;try{const capture=captureStudioBuilding(b.key,CATALOG,KINDS,this.parking);release=resolveFinal(b.key,STUDIO_FINAL_MODELS,capture);}catch{}
+   this.studioFinalCache.set(b.key,release);
+  }
+  const release=this.studioFinalCache.get(b.key);if(!release)return this.buildingOriginal(batch,b,CATALOG,KINDS);
+  let entries;
+  try{
+   const turn=-(b.rotation||0)*Math.PI/2,rotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),turn),q=new THREE.Quaternion(),e=new THREE.Euler();
+   entries=release.parts.map(p=>{const point=this.parking.lotPoint(b,p.x,p.z);q.setFromEuler(e.set(p.rx,p.ry,p.rz));q.premultiply(rotation);e.setFromQuaternion(q);return [release.geometries.get(p.geometry),p.color,point.x-.5,p.y,point.y-.5,p.sx,p.sy,p.sz,e.x,e.y,e.z,b.id,p.glow,p.finish];});
+   if(entries.some(v=>!v[0]||v.slice(2,11).some(n=>!Number.isFinite(n))))throw Error('Invalid final transform');
+  }catch{return this.buildingOriginal(batch,b,CATALOG,KINDS);}
+  this.parkingLot(batch,b);
+  for(const args of entries)batch.add(...args);
+ }
+ buildingOriginal(batch,b,CATALOG,KINDS){
   // Visual-only architecture v5: every component remains within its plot.
   if(this.parking)this.parkingLot(batch,b);
   const t=CATALOG[b.key],id=b.id,s=t.size,W=t.plotWidth||s+2,isHotel=t.kind==='hotel',kind=isHotel?'home':t.kind;
@@ -10153,7 +10173,7 @@ export function captureStudioBuilding(key,CATALOG,KINDS,parking){
  context.parkingLot(ground,b);
  // Keep all parking visuals locked in their own batch.
  context.parkingLot=()=>{};
- context.building(visual,b,CATALOG,KINDS);
+ context.buildingOriginal(visual,b,CATALOG,KINDS);
  const geometries=new Map(), ids=new Map();
  function parts(batch,layer){
   const out=[];
