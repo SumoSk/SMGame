@@ -1,9 +1,10 @@
 // Core owns road movement, original city owns citizens, buildings, parking and arrival accounting.
 import {buildGameRoadNetwork} from './game-topology.js';
-import {createVehiclesSoA,createOccupancyPool,allocateVehicleSlot,freeVehicleSlot,tryExitPortal,stepTrafficKernelTwoPhase,sampleVehicleWorldPose,PHASE,PATH_STATE,TL_STATE,MAX_VEHICLES} from './traffic-kernel.js';
+import {createVehiclesSoA,createOccupancyPool,allocateVehicleSlot,freeVehicleSlot,tryExitPortal,insertOccSorted,hasJunctionConflict64,stepTrafficKernelTwoPhase,sampleVehicleWorldPose,PHASE,PATH_STATE,TL_STATE,MAX_VEHICLES} from './traffic-kernel.js';
 import {createAsyncPathQueue,processPathQueueBudget} from './pathfinder.js';
 import {evalCurve,projectPointOnCurve} from './math-curves.js';
 import {LANE_KIND} from './road-network.js';
+import {queryNeighborsAtSBucketed} from './perf-index.js';
 import {createLiveIntelligence} from './live-intelligence.js';
 export function createGameTrafficSession(city,width=300,options={}){
  const graph=buildGameRoadNetwork({roads:[...city.roads].map(([id,r])=>[id,{type:r.type,links:[...r.links]}])},width);
@@ -102,6 +103,59 @@ export function createGameTrafficSession(city,width=300,options={}){
   }
   r.path=out;r.segments=segments;r.segmentOffsets=offsets;r.groupPath=path;
  }
+ // Checkpoint uses original city IDs and physical pose, not transient Core lane IDs.
+ function checkpoint(id){
+  const r=records.get(id),f=get(id);if(!r||!f)return null;
+  const slot=r.slot,lane=net.lanes[soa.laneId[slot]],old=net.lanes[soa.changeFromLaneId[slot]];
+  return {path:f.path.slice(),pos:f.pos,progress:f.progress,pose:f.pose,endPose:{x:r.to.x,y:r.to.y},speed:f.speed,lane:f.lane,kind:lane.kind,oldLane:old?.laneIndex??-1,changeProgress:soa.changeProgress[slot],s:soa.s[slot],speedMul:soa.speedMul[slot],canOvertake:!!soa.canOvertake[slot]};
+ }
+ function restore(id,cp){
+  if(stale()||records.has(id)||!Number.isSafeInteger(id)||id<1||id>2147483647||!cp||![cp.pose?.x,cp.pose?.y,cp.pose?.dx,cp.pose?.dy,cp.endPose?.x,cp.endPose?.y,cp.speed].every(Number.isFinite))return {ok:false,reason:'invalid_checkpoint'};
+  const p=compile(cp.path);if(!p)return {ok:false,reason:'unmapped_checkpoint_path'};
+  const offsets=[];let offset=0;for(const seg of p.segments){offsets.push(offset);offset+=seg.hi-seg.lo;}
+  const to=portal(nextPortal++,p.gp.at(-1),cp.endPose);
+  if(to.error>(options.maxHandoffError??.15))return {ok:false,reason:'checkpoint_destination_geometry'};
+  const candidates=[];
+  function consider(lid,index){
+   const lane=net.lanes[lid],q=projectPointOnCurve(lane.curve,cp.pose.x,cp.pose.y,Math.max(32,Math.min(1024,Math.ceil(lane.length*32))));
+   if(q.dx*cp.pose.dx+q.dy*cp.pose.dy<.70)return;
+   const variants=[{q,old:-1,progress:0}];
+   if(cp.oldLane>=0&&cp.kind===LANE_KIND.EDGE&&lane.kind===LANE_KIND.EDGE&&lane.laneIndex===cp.lane){
+    const old=net.edgeGroups[lane.groupId].lanes[cp.oldLane];
+    if(old!==undefined&&Math.abs(cp.oldLane-lane.laneIndex)===1){
+     const t=Math.max(0,Math.min(1,cp.changeProgress)),k=t*t*(3-2*t),a=lanePose(old,q.s),b=lanePose(lid,q.s);
+     variants.push({q:{...q,x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,dist:Math.hypot(cp.pose.x-(a.x+(b.x-a.x)*k),cp.pose.y-(a.y+(b.y-a.y)*k))},old,progress:t});
+    }
+   }
+   for(const v of variants)if(v.q.dist<=.18)candidates.push({...v,lid,index,score:v.q.dist+(lane.kind===cp.kind?0:.02)+(lane.laneIndex===cp.lane?0:.01)});
+  }
+  const at=Math.max(0,Math.min(cp.path.length-2,Math.floor(cp.pos||0)));
+  for(let i=0;i<p.segments.length;i++){
+   const seg=p.segments[i],lo=offsets[i],hi=lo+seg.hi-seg.lo;
+   if(at<lo-1||at>hi)continue;
+   for(const lid of net.edgeGroups[seg.id].lanes){
+    consider(lid,i);if(i+1<p.gp.length){const conn=net.lanes[lid].outgoingByTargetGroup.get(p.gp[i+1]);if(conn!==undefined&&Math.abs(at-hi)<=1)consider(conn,i);}
+   }
+  }
+  candidates.sort((a,b)=>a.score-b.score);
+  const nb={frontOcc:-1,rearOcc:-1};
+  function gap(lid,s){queryNeighborsAtSBucketed(pool,net.bucketTable,lid,s,nb);return [nb.frontOcc,nb.rearOcc].every(o=>o<0||Math.abs(pool.occS[o]-s)>=.78-1e-5);}
+  for(const a of candidates){
+   const lane=net.lanes[a.lid];if(!externalClear({id},a.q)||!gap(a.lid,a.q.s)||a.old>=0&&!gap(a.old,a.q.s)||hasJunctionConflict64(net,lane))continue;
+   const slot=allocateVehicleSlot(soa,id);if(slot<0)return {ok:false,reason:'pool_full'};
+   const from=portal(nextPortal++,p.gp[0],cp.pose);net.portals.set(from.id,from);net.portals.set(to.id,to);
+   soa.agentId[slot]=id;soa.fromPortalId[slot]=from.id;soa.toPortalId[slot]=to.id;
+   soa.speedMul[slot]=Math.max(1,Math.min(3,cp.speedMul||1));soa.canOvertake[slot]=cp.canOvertake===false?0:1;
+   soa.groupPaths[slot]=Int32Array.from(p.gp);soa.groupPathIdx[slot]=a.index;soa.pathState[slot]=PATH_STATE.READY;
+   soa.laneId[slot]=a.lid;soa.s[slot]=a.q.s;soa.speed[slot]=Math.max(0,Math.min(cp.speed,lane.speedLimit*soa.speedMul[slot]));soa.phase[slot]=PHASE.DRIVING;
+   soa.primaryOcc[slot]=insertOccSorted(pool,net,slot,a.lid,a.q.s,false);
+   if(a.old>=0){soa.ghostOcc[slot]=insertOccSorted(pool,net,slot,a.old,a.q.s,true);soa.changeFromLaneId[slot]=a.old;soa.changeProgress[slot]=a.progress;}
+   if(soa.primaryOcc[slot]<0||a.old>=0&&soa.ghostOcc[slot]<0){freeVehicleSlot(soa,pool,net,slot);net.portals.delete(from.id);net.portals.delete(to.id);return {ok:false,reason:'pool_full'};}
+   const r={id,slot,gen:soa.tripGen[slot],from,to,first:p.segments[0],last:p.segments.at(-1),path:cp.path.slice(),groupPath:soa.groupPaths[slot],segmentOffsets:offsets,segments:p.segments,lastPose:cp.pose};
+   records.set(id,r);bySlot.set(slot,r);admitted++;return {ok:true,shift:a.q.dist};
+  }
+  return {ok:false,reason:'checkpoint_no_safe_lane'};
+ }
  function get(id){
   const r=records.get(id);if(!r||!soa.active[r.slot])return null;syncPath(r);const slot=r.slot,pose=currentPose(slot);r.lastPose=pose;
   const idx=soa.groupPathIdx[slot],seg=r.segments[idx],g=groups.get(seg.id),lane=net.lanes[soa.laneId[slot]];
@@ -123,5 +177,5 @@ export function createGameTrafficSession(city,width=300,options={}){
   if(h>0)for(let i=0;i<n;i++){frame++;now+=h;intel.onPreStep(h,frame,now,runtime);stepTrafficKernelTwoPhase(soa,pool,net,pathQueue,h,frame,now,hooks);intel.onPostStep(h,frame,now,runtime);}
   stepMs=performance.now()-t;return {ok:true,events:events.splice(0)};
  }
- return {city,version,stale,admit,remove,get,step,has:id=>records.has(id),ids:()=>records.keys(),status:()=>({active:records.size,admitted,completed,evicted,stepMs,topology:graph.stats,intelligence:intel.snapshot(),poolUsed:pool.capacity-pool.freeTop})};
+ return {city,version,stale,admit,restore,checkpoint,remove,get,step,has:id=>records.has(id),ids:()=>records.keys(),status:()=>({active:records.size,admitted,completed,evicted,stepMs,topology:graph.stats,intelligence:intel.snapshot(),poolUsed:pool.capacity-pool.freeTop})};
 }
