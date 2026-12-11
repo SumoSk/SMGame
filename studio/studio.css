@@ -6,3 +6,14 @@
 #sandboxHost{position:fixed;inset:0;background:#11161e;z-index:1000;display:flex;flex-direction:column}.sandbox-host-head{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid var(--line);gap:10px}.sandbox-host-head button{background:#28554b}#sandboxViewport{flex:1;min-height:0}#sandboxViewport iframe{width:100%;height:100%;border:0;display:block}#openSandbox{background:#28554b;border-color:#477e70}
 
 .transform-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:10px 0}.transform-tools button{white-space:normal}#view canvas.transforming{cursor:move!important}
+
+/* Floating edit dock: one row, scoped to the 3D viewport. Keep inspector and existing controls. */
+#editDock{position:absolute;z-index:3;left:50%;transform:translateX(-50%);bottom:12px;width:max-content;max-width:calc(100% - 24px);display:flex;align-items:center;gap:5px;padding:6px 8px;background:rgba(25,33,44,.96);border:1px solid #536473;border-radius:12px;box-shadow:0 6px 24px #0005;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+#editDock>*{flex:0 0 auto}
+#editDock .transform-tools,#editDock .edit-actions{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;margin:0}
+#editDock button{white-space:nowrap;padding:7px 9px;font-size:12px;min-height:32px}
+#editDock .dock-snap{display:flex;align-items:center;gap:4px;font-size:11px;white-space:nowrap;padding:0 3px;color:#d0dce6;cursor:pointer}
+#editDock .dock-snap input{width:auto;margin:0;accent-color:#80dcc5}
+#editDock .vdivider{flex:0 0 1px;margin:0 2px}
+#view .view-hints,#view .layer-legend{bottom:66px}
+@media(max-width:900px){#editDock{bottom:8px;max-width:calc(100% - 16px)}#editDock button{padding:7px 8px}#view .layer-legend{bottom:62px;right:8px;max-width:calc(100% - 16px)}}

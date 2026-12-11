@@ -46,9 +46,10 @@ function syncGizmo(){
  if(!manualOpen()||!canTransform()||!p||!selectionMap.has(selected)||transformMode==='select'){gizmo.hide();return}
  gizmo.show(p,transformMode);
 }
+function syncDock(){const on=manualOpen();$('dockManual').setAttribute('aria-pressed',String(on));for(const b of $('transformTools').querySelectorAll('[data-transform]'))b.setAttribute('aria-pressed',String(on&&b.dataset.transform===transformMode));}
 function selectTransform(mode){
  transformMode=mode;
- for(const b of $('transformTools').querySelectorAll('[data-transform]'))b.setAttribute('aria-pressed',String(b.dataset.transform===mode));
+ syncDock();
  syncGizmo();draw();
 }
 function focusPart(){
@@ -136,8 +137,9 @@ function installEditorGestures(c){
   if(k==='f'){e.preventDefault();focusPart();return}
   const mode={q:'select',w:'move',e:'rotate',r:'scale'}[k];if(mode){e.preventDefault();selectTransform(mode)}
  });
- for(const b of $('transformTools').querySelectorAll('[data-transform]'))b.onclick=()=>selectTransform(b.dataset.transform);
- $('focusPart').onclick=focusPart;
+ for(const b of $('transformTools').querySelectorAll('[data-transform]'))b.onclick=()=>{if(!manualOpen())showPanel('manual');selectTransform(b.dataset.transform)};
+ $('dockManual').onclick=()=>showPanel(manualOpen()?'ai':'manual');
+ $('focusPart').onclick=()=>{if(!manualOpen())showPanel('manual');focusPart()};
 }
 
 function init3D(){
@@ -254,7 +256,7 @@ function envelope(){return {schemaVersion:1,sourceRevision:SOURCE_REVISION,asset
 function validateEnvelope(v){checkModel(v);if(v.assetKey!==active)throw Error('JSON ไม่ตรงกับอาคาร');return v.parts}
 let kindFilter='all';
 function picker(open){$('modelMenu').hidden=!open;$('modelPicker').setAttribute('aria-expanded',String(open));if(open){catalog();$('search').focus()}}
-function showPanel(name){for(const node of document.querySelectorAll('[data-page]'))node.hidden=node.dataset.page!==name;for(const button of $('panelTabs').querySelectorAll('[data-panel]'))button.setAttribute('aria-pressed',String(button.dataset.panel===name));if(name==='history'&&active&&!loading&&!switching)void loadVersions();if(name==='final')void refreshPublisher();if(name==='traffic'||name==='functional')syncTrafficUI();rebuildTrafficOverlay();syncGizmo();draw();}
+function showPanel(name){for(const node of document.querySelectorAll('[data-page]'))node.hidden=node.dataset.page!==name;for(const button of $('panelTabs').querySelectorAll('[data-panel]'))button.setAttribute('aria-pressed',String(button.dataset.panel===name));if(name==='history'&&active&&!loading&&!switching)void loadVersions();if(name==='final')void refreshPublisher();if(name==='traffic'||name==='functional')syncTrafficUI();rebuildTrafficOverlay();syncDock();syncGizmo();draw();}
 function catalog(){
  const q=$('search').value.trim().toLowerCase(),all=Object.values(CATALOG);
  const filters=$('kindFilters');filters.replaceChildren();
