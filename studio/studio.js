@@ -10,6 +10,7 @@ import {plotGrid} from './plot-grid.js?v=20261211-grid1';
 import {cameraDragMode} from './camera-input.js?v=20261211-pan1';
 import {openDraftDB,draftKey,readLocalDraft,writeLocalDraft} from './local-drafts.js?v=20261211-local1';
 import {defaultLayout,validateLayout} from './layout-drafts.js?v=20261211-sandbox1';
+import {createTransformGizmo} from './transform-gizmo.js?v=20261211-transform1';
 const $=id=>document.getElementById(id), clone=v=>structuredClone(v);
 const base='https://jeqbyhzbpivscsduwkcj.supabase.co/functions/v1/', apiKey='sb_publishable_yEaGo1wDqb4qehdi702eMQ_ZqyVcHuf';
 const token=()=>{let bridge=null;try{bridge=readStudioBridge(sessionStorage);}catch{}if(bridge)return bridge;try{return readStudioToken(localStorage);}catch{return null;}};
@@ -27,7 +28,7 @@ const roles=['architecture','wall','window','roof','column','door','decoration',
 const keys=['x','y','z','sx','sy','sz','rx','ry','rz'];
 let desiredAz=.8,desiredEl=.65,desiredRadius=16,desiredTarget=new THREE.Vector3(),lastFrame=0,gestureMoved=false;
 const pointers=new Map(),dummy=new THREE.Object3D(),ray=new THREE.Raycaster();
-let selectionBox=null,materialPool=new Map(),selectionMap=new Map();
+let selectionBox=null,materialPool=new Map(),selectionMap=new Map(),gizmo=null,transformMode="move",editGesture=null;
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 function panCamera(dx,dy){
  const height=Math.max(1,$('view').clientHeight),step=2*desiredRadius*Math.tan(camera.fov*Math.PI/360)/height;
@@ -35,6 +36,110 @@ function panCamera(dx,dy){
  const up=new THREE.Vector3(-Math.sin(desiredAz)*Math.sin(desiredEl),Math.cos(desiredEl),-Math.cos(desiredAz)*Math.sin(desiredEl));
  desiredTarget.addScaledVector(right,-dx*step).addScaledVector(up,dy*step);
 }
+
+function manualOpen(){return !document.querySelector('[data-page="manual"]').hidden}
+function functionalOpen(){return !document.querySelector('[data-page="functional"]').hidden}
+function canTransform(){return !!active&&!showOriginal&&!aiPreview&&!loading&&!switching&&!publishBusy}
+function syncGizmo(){
+ if(!gizmo)return;
+ const p=draft.find(x=>x.id===selected);
+ if(!manualOpen()||!canTransform()||!p||!selectionMap.has(selected)||transformMode==='select'){gizmo.hide();return}
+ gizmo.show(p,transformMode);
+}
+function selectTransform(mode){
+ transformMode=mode;
+ for(const b of $('transformTools').querySelectorAll('[data-transform]'))b.setAttribute('aria-pressed',String(b.dataset.transform===mode));
+ syncGizmo();draw();
+}
+function focusPart(){
+ const p=selectionMap.get(selected);if(!p||!canTransform())return;
+ if(!p.geometry.boundingBox)p.geometry.computeBoundingBox();
+ const b=p.geometry.boundingBox.clone().applyMatrix4(p.matrix);
+ b.getCenter(desiredTarget);const size=b.getSize(new THREE.Vector3());
+ desiredRadius=clamp(Math.max(size.x,size.y,size.z,.3)*(camera.aspect<1?2.5/camera.aspect:1.8)+.7,.6,500);draw();
+}
+function pointerRay(e,c){
+ const rect=c.getBoundingClientRect();scene.updateMatrixWorld(true);camera.updateMatrixWorld();
+ ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);return ray.ray;
+}
+function previewPart(p){
+ const item=selectionMap.get(p.id);if(!item)return;
+ dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx,p.ry,p.rz);dummy.scale.set(p.sx,p.sy,p.sz);dummy.updateMatrix();
+ item.matrix.copy(dummy.matrix);item.mesh.setMatrixAt(item.index,item.matrix);item.mesh.instanceMatrix.needsUpdate=true;item.mesh.computeBoundingSphere();
+ if(selectionBox){if(!item.geometry.boundingBox)item.geometry.computeBoundingBox();selectionBox.box.copy(item.geometry.boundingBox).applyMatrix4(item.matrix)}
+ gizmo.show(p,transformMode);draw();
+}
+function installEditorGestures(c){
+ const consume=e=>{e.preventDefault();e.stopImmediatePropagation()};
+ c.addEventListener('pointerdown',e=>{
+  if(e.button!==0||e.shiftKey||pointers.size||editGesture||!canTransform())return;
+  const rr=pointerRay(e,c);
+  if(functionalOpen()&&functionalLayout&&!layoutFlight){
+   const hit=ray.intersectObjects(routeGroup.children,false).find(x=>x.object.userData.layoutHandle);
+   if(!hit)return;const handle=hit.object.userData.layoutHandle,plane=new THREE.Plane(new THREE.Vector3(0,1,0),-.17);
+   const start=rr.intersectPlane(plane,new THREE.Vector3());if(!start)return;
+   if(handle.type==='slot'){$('funcSlot').value=String(handle.index);updateSlotInputs();rebuildTrafficOverlay()}
+   editGesture={kind:'layout',id:e.pointerId,asset:active,handle,plane,start,original:clone(functionalLayout),candidate:null};
+  }else if(manualOpen()&&transformMode!=='select'){
+   const handle=gizmo.pick(ray);
+   let p=draft.find(x=>x.id===selected),h=handle;
+   if(!h&&transformMode==='move'){
+    const hit=ray.intersectObjects(group.children,false)[0],id=hit&&hit.object.userData.partIds?.[hit.instanceId];
+    if(!id)return;p=draft.find(x=>x.id===id);if(!p)return;selected=id;updateParts();updateSelection();h='ground';
+   }
+   if(!h||!p)return;
+   // Freeze the orbit interpolation during an edit; screen-space axes remain stable.
+   desiredAz=az;desiredEl=el;desiredRadius=radius;desiredTarget.copy(target);
+   const drag=gizmo.begin(p,transformMode,h,e,rr);if(!drag)return;
+   editGesture={kind:'part',id:e.pointerId,asset:active,original:clone(p),candidate:null,drag};
+  }else return;
+  c.setPointerCapture(e.pointerId);c.classList.add('transforming');consume(e);
+ },true);
+ c.addEventListener('pointermove',e=>{
+  const g=editGesture;if(!g||g.id!==e.pointerId)return;consume(e);
+  if(g.asset!==active)return;
+  const rr=pointerRay(e,c),snap=$('transformSnap').checked;
+  if(g.kind==='part'){
+   const p=gizmo.apply(g.drag,e,rr,snap);if(!p)return;
+   g.candidate=p;previewPart(p);
+  }else{
+   const pt=rr.intersectPlane(g.plane,new THREE.Vector3());if(!pt)return;
+   const next=clone(g.original),t=CATALOG[active],round=x=>Math.round(x*20)/20,dx=pt.x-g.start.x,dz=pt.z-g.start.z;
+   if(g.handle.type==='slot'){const s=next.slots[g.handle.index];s.u=clamp(round(s.u+dx),.1,t.plotWidth-.1);s.v=clamp(round(s.v+dz),.1,t.plotHeight-.1)}
+   else next[g.handle.type]=clamp(round(next[g.handle.type]+dx),.1,t.plotWidth-.1);
+   try{validateLayout(t,baseLayout,next);g.candidate=next;functionalLayout=next;rebuildTrafficOverlay();functionalLayout=g.original;}catch{ /* Keep last valid preview. */ }
+  }
+ },true);
+ function finish(e,commit){
+  const g=editGesture;if(!g||g.id!==e.pointerId)return;consume(e);editGesture=null;c.classList.remove('transforming');
+  if(c.hasPointerCapture(e.pointerId))c.releasePointerCapture(e.pointerId);
+  if(g.asset!==active)return;
+  if(g.kind==='part'){
+   const p=g.candidate;
+   if(commit&&p&&canTransform()&&keys.some(k=>Math.abs(p[k]-g.original[k])>1e-7)){change(()=>{const part=draft.find(x=>x.id===g.original.id);if(!part)throw Error('ชิ้นส่วนไม่อยู่ใน Draft');for(const k of keys)part[k]=p[k]});rebuild();}
+   else rebuild();
+  }else{
+   if(commit&&g.candidate&&JSON.stringify(g.candidate)!==JSON.stringify(g.original))void editLayout(l=>Object.assign(l,g.candidate));
+   else rebuildTrafficOverlay();
+  }
+ }
+ c.addEventListener('pointerup',e=>finish(e,true),true);
+ c.addEventListener('pointercancel',e=>finish(e,false),true);
+ c.addEventListener('lostpointercapture',e=>finish(e,false),true);
+ c.addEventListener('wheel',e=>{if(editGesture)consume(e)},{capture:true,passive:false});
+ document.addEventListener('keydown',e=>{
+  if(!manualOpen()||!canTransform()||editGesture||e.target?.closest?.('input,textarea,select,[contenteditable]'))return;
+  const k=e.key.toLowerCase(),cmd=e.ctrlKey||e.metaKey;
+  if(cmd&&['d','z','y'].includes(k)){e.preventDefault();$(k==='d'?'duplicate':k==='y'||e.shiftKey?'redo':'undo').click();return}
+  if(cmd||e.altKey)return;
+  if(k==='delete'){e.preventDefault();$('remove').click();return}
+  if(k==='f'){e.preventDefault();focusPart();return}
+  const mode={q:'select',w:'move',e:'rotate',r:'scale'}[k];if(mode){e.preventDefault();selectTransform(mode)}
+ });
+ for(const b of $('transformTools').querySelectorAll('[data-transform]'))b.onclick=()=>selectTransform(b.dataset.transform);
+ $('focusPart').onclick=focusPart;
+}
+
 function init3D(){
  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(42,1,.025,1200);
  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.75));$('view').append(renderer.domElement);
@@ -44,6 +149,8 @@ function init3D(){
  plotBorder=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0x61e8c4,transparent:true,opacity:1,depthWrite:false}));plotBorder.position.y=.15;plotBorder.renderOrder=3;scene.add(plotBorder);
  new ResizeObserver(()=>{const v=$('view');renderer.setSize(Math.max(1,v.clientWidth),Math.max(1,v.clientHeight),false);camera.aspect=Math.max(1,v.clientWidth)/Math.max(1,v.clientHeight);camera.updateProjectionMatrix();draw();}).observe($('view'));
  const c=renderer.domElement;
+ gizmo=createTransformGizmo(THREE,scene,camera,c);
+ installEditorGestures(c);
  c.addEventListener('contextmenu',e=>e.preventDefault());
  // Chord presses may dispatch mousedown without a second pointerdown. Suppress accidental selection.
  c.addEventListener('mousedown',e=>{if((e.buttons&3)===3)gestureMoved=true;});
@@ -82,7 +189,7 @@ function draw(){
   const dt=lastFrame?clamp(now-lastFrame,1,50):16;lastFrame=now;
   const alpha=1-Math.exp(-dt/58);
   az+=(desiredAz-az)*alpha;el+=(desiredEl-el)*alpha;radius+=(desiredRadius-radius)*alpha;target.lerp(desiredTarget,alpha);
-  camera.position.set(target.x+radius*Math.cos(el)*Math.sin(az),target.y+radius*Math.sin(el),target.z+radius*Math.cos(el)*Math.cos(az));camera.lookAt(target);renderer.render(scene,camera);
+  camera.position.set(target.x+radius*Math.cos(el)*Math.sin(az),target.y+radius*Math.sin(el),target.z+radius*Math.cos(el)*Math.cos(az));camera.lookAt(target);camera.updateMatrixWorld();gizmo?.resize();renderer.render(scene,camera);
   const moving=Math.abs(desiredAz-az)>.0004||Math.abs(desiredEl-el)>.0004||Math.abs(desiredRadius-radius)>.002||target.distanceToSquared(desiredTarget)>.000004;
   if(moving)requestAnimationFrame(frame);else{scheduled=false;lastFrame=0}
  });
@@ -102,16 +209,16 @@ function rebuildBatches(parts){
   let material=materialPool.get(mk);
   if(!material){material=new THREE.MeshStandardMaterial({color:p.color,roughness:p.finish==='glass'?.22:p.finish==='metal'?.36:.78,metalness:p.finish==='metal'?.48:0,emissive:p.glow&&night?p.color:0x000000,emissiveIntensity:p.glow&&night?1.2:0,transparent:p.glow,opacity:p.glow?.9:1,depthWrite:!p.glow});materialPool.set(mk,material);}
   const mesh=new THREE.InstancedMesh(geometry,material,items.length);mesh.userData.partIds=[];
-  items.forEach(({p,locked},i)=>{dummy.position.set(p.x,p.y,p.z);dummy.scale.set(p.sx,p.sy,p.sz);dummy.rotation.set(p.rx,p.ry,p.rz);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);mesh.userData.partIds[i]=locked?null:p.id;if(!locked)selectionMap.set(p.id,{geometry,matrix:dummy.matrix.clone()})});
+  items.forEach(({p,locked},i)=>{dummy.position.set(p.x,p.y,p.z);dummy.scale.set(p.sx,p.sy,p.sz);dummy.rotation.set(p.rx,p.ry,p.rz);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);mesh.userData.partIds[i]=locked?null:p.id;if(!locked)selectionMap.set(p.id,{geometry,matrix:dummy.matrix.clone(),mesh,index:i})});
   mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();group.add(mesh);
  }
 }
 function updateSelection(){
  if(selectionBox){scene.remove(selectionBox);selectionBox.geometry.dispose();selectionBox.material.dispose();selectionBox=null}
- if(showOriginal||aiPreview)return;const part=selectionMap.get(selected);if(!part)return;
+ gizmo?.hide();if(showOriginal||aiPreview)return;const part=selectionMap.get(selected);if(!part)return;
  if(!part.geometry.boundingBox)part.geometry.computeBoundingBox();
  const bounds=part.geometry.boundingBox.clone().applyMatrix4(part.matrix);
- selectionBox=new THREE.Box3Helper(bounds,0x57e9d2);selectionBox.material.depthTest=false;selectionBox.renderOrder=100;scene.add(selectionBox);
+ selectionBox=new THREE.Box3Helper(bounds,0x57e9d2);selectionBox.material.depthTest=false;selectionBox.renderOrder=100;scene.add(selectionBox);syncGizmo();
 }
 function marker(x,z,w,d,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.025,d),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.46,depthWrite:false}));m.position.set(x,.125,z);m.userData.ownedGeometry=true;overlay.add(m)}
 function rebuild(){if(!capture)return;clear(overlay);rebuildBatches([...capture.locked.map(p=>({p,locked:true})),...(showOriginal?original:(aiPreview?.model.parts??draft)).map(p=>({p,locked:false}))]);updateSelection();
@@ -147,7 +254,7 @@ function envelope(){return {schemaVersion:1,sourceRevision:SOURCE_REVISION,asset
 function validateEnvelope(v){checkModel(v);if(v.assetKey!==active)throw Error('JSON ไม่ตรงกับอาคาร');return v.parts}
 let kindFilter='all';
 function picker(open){$('modelMenu').hidden=!open;$('modelPicker').setAttribute('aria-expanded',String(open));if(open){catalog();$('search').focus()}}
-function showPanel(name){for(const node of document.querySelectorAll('[data-page]'))node.hidden=node.dataset.page!==name;for(const button of $('panelTabs').querySelectorAll('[data-panel]'))button.setAttribute('aria-pressed',String(button.dataset.panel===name));if(name==='history'&&active&&!loading&&!switching)void loadVersions();if(name==='final')void refreshPublisher();if(name==='traffic'||name==='functional')syncTrafficUI();rebuildTrafficOverlay();}
+function showPanel(name){for(const node of document.querySelectorAll('[data-page]'))node.hidden=node.dataset.page!==name;for(const button of $('panelTabs').querySelectorAll('[data-panel]'))button.setAttribute('aria-pressed',String(button.dataset.panel===name));if(name==='history'&&active&&!loading&&!switching)void loadVersions();if(name==='final')void refreshPublisher();if(name==='traffic'||name==='functional')syncTrafficUI();rebuildTrafficOverlay();syncGizmo();draw();}
 function catalog(){
  const q=$('search').value.trim().toLowerCase(),all=Object.values(CATALOG);
  const filters=$('kindFilters');filters.replaceChildren();
@@ -324,14 +431,14 @@ async function editLayout(fn){
  if(!await storeFunctionalLayout()){functionalLayout=old;}
  syncTrafficUI();rebuildTrafficOverlay();draw();
 }
-function routeMarker(u,v,w,h,color){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,.035,h),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.65,depthWrite:false}));mesh.position.set(u,.17,v);mesh.userData.ownedGeometry=true;routeGroup.add(mesh);}
+function routeMarker(u,v,w,h,color,handle=null){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,.035,h),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.65,depthWrite:false}));mesh.position.set(u,.17,v);mesh.userData.ownedGeometry=true;mesh.userData.layoutHandle=handle;routeGroup.add(mesh);}
 function rebuildTrafficOverlay(){
  if(!routeGroup||!functionalLayout||!active)return;clear(routeGroup);
  if(document.querySelector('[data-page="functional"]').hidden){draw();return;}
  const t=CATALOG[active],l=functionalLayout,slot=Number($('funcSlot').value)||0;
  if(functionalChanged()&&l.slots.length){const lo=Math.min(...l.slots.map(s=>s.aisle),l.frontage),hi=Math.max(...l.slots.map(s=>s.aisle),l.frontage);for(const u of [l.spineIn,l.spineOut])routeMarker(u,(lo+hi)/2,l.width,Math.max(.03,hi-lo),0x45aef5);for(const v of new Set(l.slots.map(s=>s.aisle).concat(l.frontage))){const us=[l.spineIn,l.spineOut,...l.slots.filter(s=>s.aisle===v).map(s=>s.u)],left=Math.min(...us),right=Math.max(...us);routeMarker((left+right)/2,v,Math.max(.03,right-left),l.width,0x45aef5)}}
- routeMarker(l.entry,t.plotHeight,.27,.30,0x54e59b);routeMarker(l.exit,t.plotHeight,.27,.30,0xff856a);
- for(const s of l.slots)routeMarker(s.u,s.v,Math.max(.12,t.parkingPitch-.045),.58,s.index===slot?0xffffff:0xf6cc62);draw();
+ routeMarker(l.entry,t.plotHeight,.27,.30,0x54e59b,{type:"entry"});routeMarker(l.exit,t.plotHeight,.27,.30,0xff856a,t.dualParking?null:{type:"exit"});
+ for(const s of l.slots)routeMarker(s.u,s.v,Math.max(.12,t.parkingPitch-.045),.58,s.index===slot?0xffffff:0xf6cc62,{type:"slot",index:s.index});draw();
 }
 async function openSandbox(){
  if(!active||loading||switching||aiPreview||sandboxFrame)return;
