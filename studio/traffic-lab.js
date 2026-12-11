@@ -68,7 +68,15 @@ export class TrafficLab{
    const r=this.routes[c.slot];
    if(c.phase==='parked'){if(c.until>this.time)continue;c.phase='out';c.distance=0;}
    const path=c.phase==='in'?r.in:r.out,total=c.phase==='in'?r.inLength:r.outLength;
-   const target=Math.min(total,c.distance+1.35*dt);let distance=c.distance,pose=c.pose;
+   let limit=total;
+   if(this.t.starterTier&&c.phase==='out'){
+    const ahead=this.cars.filter(o=>o!==c&&o.phase==='out').sort((a,b)=>b.distance-a.distance||a.id-b.id)[0];
+    if(ahead&&(ahead.distance>c.distance+1e-8||Math.abs(ahead.distance-c.distance)<1e-8&&ahead.id<c.id)){
+     const left=total-c.distance,otherLeft=this.routes[ahead.slot].outLength-ahead.distance;
+     if(left<1.65&&otherLeft<1.65)limit=Math.max(c.distance,total-otherLeft-.65);
+    }
+   }
+   const target=Math.min(total,limit,c.distance+1.35*dt);let distance=c.distance,pose=c.pose;
    while(distance<target-1e-8){const next=Math.min(target,distance+.04),candidate=lotPathPose(path,next);let blocked=false;
     for(const other of this.cars){if(other===c||other.phase==='done')continue;if(!lotCarsOverlap(candidate,other.pose))continue;
      if(this.t.starterTier&&interior(this.t,candidate)&&interior(this.t,other.pose)){this.stats.allowedOverlapSteps++;continue}
