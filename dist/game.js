@@ -6770,8 +6770,8 @@ function rememberRoute(key,path){
  cache.set(key,path);return path;
 }
 // New Core routing is used first on this integration branch. Legacy route is a safety fallback.
-// Playable beta: only ?core=1 enables the new traffic engine. Normal play is unchanged.
-const coreRoadRequested=new URL(location.href).searchParams.get('core')==='1';
+// Core is the default public release. ?core=0 keeps the legacy engine available for rollback and older saves.
+const coreRoadRequested=new URL(location.href).searchParams.get('core')!=='0';
 let coreRouteBridge=null;
 if(coreRoadRequested)import('./core/game-route-bridge.js').then(m=>{coreRouteBridge=m.createCityRouteBridge();state?.routeCache?.clear();}).catch(e=>console.warn('SMCITY Core route bridge unavailable',e));
 let coreRoadModule=null,coreRoadSession=null,coreRoadError=null,coreRoadLastReject=null;
