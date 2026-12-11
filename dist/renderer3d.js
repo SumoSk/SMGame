@@ -3684,13 +3684,14 @@ export class TrafficRenderer{
  }
  building(batch,b,CATALOG,KINDS){
   // Empty registry is a zero-model fast path. Low graphics keeps original optimized meshes.
-  if(this.graphicQuality==='low'||!this.parking||!Object.hasOwn(STUDIO_FINAL_MODELS,b.key)||!STUDIO_FINAL_MODELS[b.key]?.active)return this.buildingOriginal(batch,b,CATALOG,KINDS);
+  const sandbox=this.studioSandboxAsset?.key===b.key?this.studioSandboxAsset.release:null;
+  if(!this.parking||(!sandbox&&(this.graphicQuality==='low'||!Object.hasOwn(STUDIO_FINAL_MODELS,b.key)||!STUDIO_FINAL_MODELS[b.key]?.active)))return this.buildingOriginal(batch,b,CATALOG,KINDS);
   this.studioFinalCache??=new Map();
   if(!this.studioFinalCache.has(b.key)){
    let release=null;try{const capture=captureStudioBuilding(b.key,CATALOG,KINDS,this.parking);release=resolveFinal(b.key,STUDIO_FINAL_MODELS,capture);}catch{}
    this.studioFinalCache.set(b.key,release);
   }
-  const release=this.studioFinalCache.get(b.key);if(!release)return this.buildingOriginal(batch,b,CATALOG,KINDS);
+  const release=sandbox||this.studioFinalCache.get(b.key);if(!release)return this.buildingOriginal(batch,b,CATALOG,KINDS);
   let entries;
   try{
    const turn=-(b.rotation||0)*Math.PI/2,rotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),turn),q=new THREE.Quaternion(),e=new THREE.Euler();

@@ -9,7 +9,7 @@ import {resolveFinal} from '../dist/studio-final-runtime.js';
 import {plotGrid} from './plot-grid.js?v=20261211-grid1';
 import {cameraDragMode} from './camera-input.js?v=20261211-pan1';
 import {openDraftDB,draftKey,readLocalDraft,writeLocalDraft} from './local-drafts.js?v=20261211-local1';
-import {defaultLayout,validateLayout,makeRoutes,layoutIssues,TrafficLab} from './traffic-lab.js?v=20261211-lab2';
+import {defaultLayout,validateLayout} from './layout-drafts.js?v=20261211-sandbox1';
 const $=id=>document.getElementById(id), clone=v=>structuredClone(v);
 const base='https://jeqbyhzbpivscsduwkcj.supabase.co/functions/v1/', apiKey='sb_publishable_yEaGo1wDqb4qehdi702eMQ_ZqyVcHuf';
 const token=()=>{let bridge=null;try{bridge=readStudioBridge(sessionStorage);}catch{}if(bridge)return bridge;try{return readStudioToken(localStorage);}catch{return null;}};
@@ -39,7 +39,7 @@ function init3D(){
  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(42,1,.025,1200);
  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.75));$('view').append(renderer.domElement);
  hemi=new THREE.HemisphereLight(0xffffff,0x647587,2);sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(10,18,7);scene.add(hemi,sun);
- group=new THREE.Group();overlay=new THREE.Group();scene.add(group,overlay);trafficGroup=new THREE.Group();routeGroup=new THREE.Group();scene.add(trafficGroup,routeGroup);grid=new THREE.GridHelper(60,60,0x74828c,0x72838b);grid.position.y=-.025;grid.material.transparent=true;grid.material.opacity=.23;grid.material.depthWrite=false;scene.add(grid);
+ group=new THREE.Group();overlay=new THREE.Group();scene.add(group,overlay);routeGroup=new THREE.Group();scene.add(routeGroup);grid=new THREE.GridHelper(60,60,0x74828c,0x72838b);grid.position.y=-.025;grid.material.transparent=true;grid.material.opacity=.23;grid.material.depthWrite=false;scene.add(grid);
  plotLines=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xc0efff,transparent:true,opacity:.68,depthWrite:false}));plotLines.position.y=.144;plotLines.renderOrder=2;scene.add(plotLines);
  plotBorder=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0x61e8c4,transparent:true,opacity:1,depthWrite:false}));plotBorder.position.y=.15;plotBorder.renderOrder=3;scene.add(plotBorder);
  new ResizeObserver(()=>{const v=$('view');renderer.setSize(Math.max(1,v.clientWidth),Math.max(1,v.clientHeight),false);camera.aspect=Math.max(1,v.clientWidth)/Math.max(1,v.clientHeight);camera.updateProjectionMatrix();draw();}).observe($('view'));
@@ -171,7 +171,7 @@ async function selectAsset(key){
  if(aiPreview&&!confirm('ยกเลิก AI Preview ที่ยังไม่ยืนยันหรือไม่?'))return;
  clearAIPreview();switching=true;
  try{
-  resetTraffic();if(layoutFlight)await layoutFlight;
+  if(layoutFlight)await layoutFlight;
   if(saveFlight)await saveFlight;
   if(localDirty||localFlight){if(!await persistLocal()||localDirty){notice('กรุณาบันทึกในเครื่องหรือ Export JSON ก่อนเปลี่ยนอาคาร');return;}}
   loading=true;const epoch=++selectEpoch;
@@ -295,8 +295,7 @@ async function publishGame(rollback=false){
  finally{publishBusy=false;$('publishGame').disabled=false;$('rollbackGame').disabled=false;}
 }
 $('publishGame').onclick=()=>publishGame(false);$('rollbackGame').onclick=()=>publishGame(true);
-let baseLayout=null,functionalLayout=null,layoutFlight=null,trafficGroup=null,routeGroup=null,labSim=null,labFrame=0,labLast=0,labDebt=0,labReportAt=0,labCarMesh=null,labCabMesh=null,labRunning=false;
-const labColors={stalled:new THREE.Color(0xf44336),in:new THREE.Color(0x62b3ff),out:new THREE.Color(0xffb35d),parked:new THREE.Color(0xe8e9de)};
+let baseLayout=null,functionalLayout=null,layoutFlight=null,routeGroup=null,sandboxFrame=null,sandboxConfig=null;
 const layoutKey=key=>draftKey(SOURCE_REVISION,key)+':functional-lab-v1';
 const functionalChanged=()=>!!(baseLayout&&functionalLayout&&JSON.stringify(baseLayout)!==JSON.stringify(functionalLayout));
 async function loadFunctionalLayout(key){
@@ -315,74 +314,49 @@ function syncTrafficUI(){
  for(const k of functionalFields){const el=$('func-'+k);el.value=l[k];el.min=k==='width'?.25:.1;el.max=k==='width'?2:k==='frontage'?t.plotHeight:t.plotWidth-.1;el.disabled=t.dualParking&&k==='exit';}
  const sel=$('funcSlot'),old=Number(sel.value)||0;sel.replaceChildren(...l.slots.map(s=>new Option('ช่อง '+(s.index+1),s.index)));if(l.slots.length)sel.value=String(Math.min(old,l.slots.length-1));
  updateSlotInputs();$('functionalState').textContent=functionalChanged()?'Layout ทดลอง · แยกจากเกมหลัก':'Layout ต้นฉบับ';
- const issues=layoutIssues(t,l,makeRoutes(t,l));$('functionalIssues').textContent=issues.length?issues.length+' ข้อสังเกต: '+issues.slice(0,4).join(' / '):'ไม่พบปัญหาในพิกัดและช่องจอดเบื้องต้น';
- $('trafficStart').disabled=!l.slots.length||labRunning;
+ $('functionalIssues').textContent=functionalChanged()?'พิกัดทดลองยังไม่เชื่อมเข้ากฎการเดินรถของเกมจริง':'พิกัดเดิมของเกม · เปิดสนามทดสอบได้';
 }
 function updateSlotInputs(){const s=functionalLayout?.slots[Number($('funcSlot').value)];for(const k of ['u','v','aisle']){$('slot-'+k).disabled=!s;$('slot-'+k).value=s?.[k]??'';}}
 async function editLayout(fn){
  if(!functionalLayout||loading||switching||layoutFlight||publishBusy)return;
  const next=clone(functionalLayout);try{fn(next);validateLayout(CATALOG[active],baseLayout,next);}catch(e){notice(e.message);syncTrafficUI();return;}
- resetTraffic();const old=functionalLayout;functionalLayout=next;
+ const old=functionalLayout;functionalLayout=next;
  if(!await storeFunctionalLayout()){functionalLayout=old;}
  syncTrafficUI();rebuildTrafficOverlay();draw();
 }
-function routeLine(points,color,opacity=.65){
- const geo=new THREE.BufferGeometry().setFromPoints(points.map(p=>new THREE.Vector3(p.x-.5,.19,p.y-.5)));
- const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false}));line.userData.ownedGeometry=true;routeGroup.add(line);
-}
 function routeMarker(u,v,w,h,color){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,.035,h),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.65,depthWrite:false}));mesh.position.set(u,.17,v);mesh.userData.ownedGeometry=true;routeGroup.add(mesh);}
 function rebuildTrafficOverlay(){
- if(!routeGroup||!functionalLayout||!active)return;
- clear(routeGroup);const isTool=['functional','traffic'].some(name=>!document.querySelector('[data-page="'+name+'"]').hidden);
- if(!isTool&&!labRunning){draw();return;}
- const t=CATALOG[active],l=functionalLayout,routes=makeRoutes(t,l),slot=Number($('funcSlot').value)||0;
- // Original parking surface stays visible; experimental road width is only a preview overlay.
- if(functionalChanged()&&l.slots.length){const lo=Math.min(...l.slots.map(s=>s.aisle),l.frontage),hi=Math.max(...l.slots.map(s=>s.aisle),l.frontage);routeMarker(l.spineIn,(lo+hi)/2,l.width,Math.max(.03,hi-lo),0x45aef5);routeMarker(l.spineOut,(lo+hi)/2,l.width,Math.max(.03,hi-lo),0x45aef5);for(const v of new Set(l.slots.map(s=>s.aisle).concat(l.frontage))){const us=[l.spineIn,l.spineOut,...l.slots.filter(s=>s.aisle===v).map(s=>s.u)],left=Math.min(...us),right=Math.max(...us);routeMarker((left+right)/2,v,Math.max(.03,right-left),l.width,0x45aef5)}}
- if(functionalChanged()||isTool){
-  routeMarker(l.entry,t.plotHeight,.27,.30,0x54e59b);routeMarker(l.exit,t.plotHeight,.27,.30,0xff856a);
-  for(const s of l.slots)routeMarker(s.u,s.v,Math.max(.12,t.parkingPitch-.045),.58,s.index===slot?0xffffff:0xf6cc62);
- }
- if($('showLabRoutes').checked){const selected=routes[slot];if(selected){routeLine(selected.in,0x56ffbf,1);routeLine(selected.out,0xff8e77,1)}
- for(const r of routes)if(r!==selected){routeLine(r.in,0x3ccba1,.14);routeLine(r.out,0xe48963,.14);}}
- draw();
+ if(!routeGroup||!functionalLayout||!active)return;clear(routeGroup);
+ if(document.querySelector('[data-page="functional"]').hidden){draw();return;}
+ const t=CATALOG[active],l=functionalLayout,slot=Number($('funcSlot').value)||0;
+ if(functionalChanged()&&l.slots.length){const lo=Math.min(...l.slots.map(s=>s.aisle),l.frontage),hi=Math.max(...l.slots.map(s=>s.aisle),l.frontage);for(const u of [l.spineIn,l.spineOut])routeMarker(u,(lo+hi)/2,l.width,Math.max(.03,hi-lo),0x45aef5);for(const v of new Set(l.slots.map(s=>s.aisle).concat(l.frontage))){const us=[l.spineIn,l.spineOut,...l.slots.filter(s=>s.aisle===v).map(s=>s.u)],left=Math.min(...us),right=Math.max(...us);routeMarker((left+right)/2,v,Math.max(.03,right-left),l.width,0x45aef5)}}
+ routeMarker(l.entry,t.plotHeight,.27,.30,0x54e59b);routeMarker(l.exit,t.plotHeight,.27,.30,0xff856a);
+ for(const s of l.slots)routeMarker(s.u,s.v,Math.max(.12,t.parkingPitch-.045),.58,s.index===slot?0xffffff:0xf6cc62);draw();
 }
-function clearLabCars(){if(!trafficGroup)return;for(const mesh of [labCarMesh,labCabMesh])if(mesh)mesh.material.dispose();clear(trafficGroup);labCarMesh=null;labCabMesh=null;}
-function initLabCars(count){
- clearLabCars();const n=Math.max(1,count);
- labCarMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(.57,.15,.26),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.55}),n);
- labCabMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(.27,.10,.22),new THREE.MeshStandardMaterial({color:0x344654,roughness:.35}),n);
- for(const mesh of [labCarMesh,labCabMesh]){mesh.userData.ownedGeometry=true;mesh.frustumCulled=false;mesh.count=0;trafficGroup.add(mesh);}
+async function openSandbox(){
+ if(!active||loading||switching||aiPreview||sandboxFrame)return;
+ if(functionalChanged()&&!confirm('Layout ที่แก้ไว้ยังไม่เชื่อมกับกฎเกมจริง สนามนี้จะใช้ Layout เดิมเพื่อทดสอบเครื่องยนต์จริง เปิดต่อหรือไม่?'))return;
+ if(localDirty&&!await persistLocal())return;
+ const key=active,model=envelope();
+ const isOriginal=modelFingerprint(model)===modelFingerprint({schemaVersion:1,sourceRevision:SOURCE_REVISION,assetKey:key,parts:original});
+ if(!isOriginal&&capture.effects?.length){notice('โมเดลที่มีเอฟเฟกต์พิเศษยังไม่รองรับ Draft ในสนามทดสอบ');return;}
+ sandboxConfig={assetKey:key,model:isOriginal?null:model};
+ const f=document.createElement('iframe');f.title='SM CITY Traffic Sandbox';f.setAttribute('sandbox','allow-scripts allow-same-origin allow-modals');f.src='../?studioSandbox=1';sandboxFrame=f;
+ $('sandboxHost').hidden=false;$('sandboxViewport').replaceChildren(f);
 }
-function updateLabCars(){
- if(!labSim)return;const cars=labSim.cars;if(!labCarMesh||labCarMesh.instanceMatrix.count<cars.length)initLabCars(Math.max(128,cars.length*2));
- for(let i=0;i<cars.length;i++){const c=cars[i],p=c.pose,angle=-Math.atan2(Math.sin(p.angle||0)/.78,Math.cos(p.angle||0));dummy.scale.set(1,1,1);dummy.rotation.set(0,angle,0);dummy.position.set(p.x-.5,.22,p.y-.5);dummy.updateMatrix();labCarMesh.setMatrixAt(i,dummy.matrix);labCarMesh.setColorAt(i,labColors[c.wait>=20?'stalled':c.phase]||labColors.parked);dummy.position.y=.33;dummy.updateMatrix();labCabMesh.setMatrixAt(i,dummy.matrix);}
- for(const mesh of [labCarMesh,labCabMesh]){mesh.count=cars.length;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;}
+function closeSandbox(){
+ if(sandboxFrame){sandboxFrame.remove();sandboxFrame=null;}sandboxConfig=null;$('sandboxHost').hidden=true;draw();
 }
-function reportTraffic(){
- if(!labSim)return;const x=labSim.snapshot();
- for(const [id,value] of Object.entries({labTime:x.time.toFixed(1)+' s',labIn:x.arrived,labOut:x.exited,labParked:x.parked,labQueue:x.queue,labStalled:x.stalled,labOverlap:x.overlapPairs,labAllowed:x.allowedPairs,labVisited:x.visited+'/'+labSim.routes.length,labWait:x.maxWait.toFixed(1)+' s'}))$(id).textContent=String(value);
-}
-function stopTraffic(){labRunning=false;if(labFrame)cancelAnimationFrame(labFrame);labFrame=0;labLast=0;labDebt=0;$('trafficStart').disabled=!functionalLayout?.slots.length;$('trafficStop').disabled=true;}
-function resetTraffic(){stopTraffic();labSim=null;clearLabCars();for(const id of ['labTime','labIn','labOut','labParked','labQueue','labStalled','labOverlap','labAllowed','labVisited','labWait'])$(id).textContent='—';draw();}
-function startTraffic(){
- if(!active||!functionalLayout?.slots.length||loading||switching||layoutFlight||labRunning)return;
- if(!labSim){labSim=new TrafficLab(CATALOG[active],functionalLayout,{rate:Number($('trafficRate').value),scenario:$('trafficScenario').value});initLabCars(Math.max(128,functionalLayout.slots.length*3));}
- labRunning=true;$('trafficStart').disabled=true;$('trafficStop').disabled=false;labLast=0;labDebt=0;labReportAt=0;
- function tick(now){
-  if(!labRunning)return;
-  const real=labLast?Math.min(.10,(now-labLast)/1000):.016;labLast=now;labDebt+=real*Number($('trafficSpeed').value);
-  let steps=0;while(labDebt>=.05&&steps<24){labSim.step(.05);labDebt-=.05;steps++;}labDebt=Math.min(labDebt,.25);
-  updateLabCars();if(now-labReportAt>250){reportTraffic();labReportAt=now;}draw();labFrame=requestAnimationFrame(tick);
- }
- labFrame=requestAnimationFrame(tick);rebuildTrafficOverlay();
-}
+window.addEventListener('message',e=>{
+ if(!sandboxFrame||e.source!==sandboxFrame.contentWindow||e.origin!==location.origin)return;
+ if(e.data?.type==='smcity-sandbox-ready')e.source.postMessage({type:'smcity-sandbox-config',config:sandboxConfig},location.origin);
+ if(e.data?.type==='smcity-sandbox-close')closeSandbox();
+});
+$('openSandbox').onclick=openSandbox;$('closeSandbox').onclick=closeSandbox;
 for(const k of functionalFields)$('func-'+k).onchange=()=>editLayout(l=>l[k]=Number($('func-'+k).value));
 $('funcSlot').onchange=()=>{updateSlotInputs();rebuildTrafficOverlay()};
 for(const k of ['u','v','aisle'])$('slot-'+k).onchange=()=>editLayout(l=>{const s=l.slots[Number($('funcSlot').value)];if(s)s[k]=Number($('slot-'+k).value)});
 $('resetLayout').onclick=()=>{if(baseLayout&&confirm('คืน Layout ต้นฉบับ? แบบร่างกราฟิกจะไม่เปลี่ยน'))void editLayout(l=>Object.assign(l,clone(baseLayout)))};
 $('exportLayout').onclick=()=>{if(functionalLayout)downloadJSON(functionalLayout,active+'.functional-lab.json')};
-$('showLabRoutes').onchange=rebuildTrafficOverlay;$('trafficStart').onclick=startTraffic;$('trafficStop').onclick=()=>{stopTraffic();reportTraffic()};$('trafficReset').onclick=resetTraffic;
-$('trafficRate').oninput=()=>{$('trafficRateLabel').textContent=$('trafficRate').value+' คัน/นาที';if(labSim)labSim.rate=Number($('trafficRate').value)};
-$('trafficScenario').onchange=resetTraffic;
 window.addEventListener('beforeunload',e=>{if(localDirty||localFlight||saveFlight||publishBusy||aiPreview||layoutFlight){e.preventDefault();e.returnValue=''}});
 try{const access=await request('smgame-creator-presence','access');if(access.developer!==true)throw Error('เฉพาะผู้สร้างเกมเท่านั้น');$('workspace').hidden=false;init3D();catalog();await selectAsset('home_starter')}catch(e){$('workspace').hidden=true;status('ไม่สามารถเปิด Studio');notice(e.message)}

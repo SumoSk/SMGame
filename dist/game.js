@@ -1,6 +1,6 @@
-import {parkingPathGeometry,lotPathPose,lotPathLength,lotCarsOverlap,lotBodyAxes} from './parking-geometry.js?v=20261211-lab1';
 'use strict';
 (() => {
+const STUDIO_SANDBOX=window.SMGameStudioSandbox===true;
 const $=id=>document.getElementById(id), canvas=$('world');
 // Owned UI fragments compare their raw source, not the translated DOM.
 const localizedHtmlSources=new WeakMap();
@@ -306,6 +306,88 @@ function parkingPose(v){
  // Callers receive their own value, as before; diagnostic or rendering code
  // cannot mutate a cached pose used by a later physical check.
  return {...memo.pose};
+}
+const parkingPathGeometries=new WeakMap();
+function parkingPathGeometry(points){
+ let shape=parkingPathGeometries.get(points);
+ if(shape&&shape.coordinates.length===points.length*2){
+  let same=true;for(let i=0;i<points.length;i++)if(shape.coordinates[i*2]!==points[i].x||shape.coordinates[i*2+1]!==points[i].y||shape.tightParking[i]!==!!points[i].tightParking){same=false;break;}
+  if(same)return shape;
+ }
+ shape={coordinates:[],tightParking:[],lengths:[],bends:[]};
+ for(let i=0;i<points.length;i++){
+  const b=points[i];shape.coordinates.push(b.x,b.y);shape.tightParking.push(!!b.tightParking);
+  if(i)shape.lengths[i-1]=Math.hypot(b.x-points[i-1].x,b.y-points[i-1].y);
+  if(!i||i===points.length-1)continue;
+  const a=points[i-1],c=points[i+1],x=b.x-a.x,y=b.y-a.y,p=c.x-b.x,q=c.y-b.y,la=Math.hypot(x,y),lb=Math.hypot(p,q);
+  // 80 bays in 8x6 have only .32 lateral pitch. A wide .14-unit
+  // turning arc physically catches the neighbouring parked car when it
+  // emerges from its stall. Tighten ONLY Mahanakhon's bay/court turns.
+  // All other buildings retain the original rounded parking geometry.
+  const turnRadius=b.tightParking||a.tightParking||c.tightParking?.035:.14;
+  shape.bends[i]=la<.12||lb<.12||Math.abs(x*q-y*p)<.08*la*lb?null:{r:Math.min(turnRadius,la*.25,lb*.25),ux:x/la,uy:y/la,vx:p/lb,vy:q/lb};
+ }
+ parkingPathGeometries.set(points,shape);return shape;
+}
+function lotPathPose(points,distance){
+ let d=Math.max(0,distance);
+ const shape=parkingPathGeometry(points);
+ const curve=(a,b,c,t)=>{
+  const u=1-t,x=u*u*a.x+2*u*t*b.x+t*t*c.x,y=u*u*a.y+2*u*t*b.y+t*t*c.y;
+  const dx=u*(b.x-a.x)+t*(c.x-b.x),dy=u*(b.y-a.y)+t*(c.y-b.y);
+  return{x,y,angle:Math.atan2(dy*.78,dx)};
+ };
+ for(let i=1;i<points.length;i++){
+  const a=points[i-1],b=points[i],len=shape.lengths[i-1];
+  const prev=shape.bends[i-1];
+  const next=shape.bends[i];
+  if(prev&&d<=prev.r){
+   const r=prev.r,p={x:a.x-prev.ux*r,y:a.y-prev.uy*r},q={x:a.x+prev.vx*r,y:a.y+prev.vy*r};
+   return curve(p,a,q,Math.max(0,Math.min(1,(d+r)/(2*r))));
+  }
+  if(d<=len||i===points.length-1){
+   if(next&&d>=len-next.r){
+    const r=next.r,p={x:b.x-next.ux*r,y:b.y-next.uy*r},q={x:b.x+next.vx*r,y:b.y+next.vy*r};
+    return curve(p,b,q,Math.max(0,Math.min(1,(d-(len-r))/(2*r))));
+   }
+   const t=len?Math.max(0,Math.min(1,d/len)):1;
+   return{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,angle:Math.atan2((b.y-a.y)*.78,b.x-a.x)};
+  }
+  d-=len;
+ }
+ return{...points[0],angle:0};
+}
+function lotPathLength(points){let n=0;for(let i=1;i<points.length;i++)n+=Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);return n;}
+// Each car occupies its physical space; unrelated aisles remain free.
+const lotBodyAngleCache=new Map();
+function lotBodyAxes(angle){
+ const cacheable=typeof angle==='number'&&Number.isFinite(angle);
+ const key=Object.is(angle,-0)?'-0':angle;
+ if(cacheable){const saved=lotBodyAngleCache.get(key);if(saved)return saved;}
+ const heading=Math.atan2(Math.sin(angle)/.78,Math.cos(angle)),axes={c:Math.cos(heading),s:Math.sin(heading)};
+ if(cacheable){if(lotBodyAngleCache.size>=4096)lotBodyAngleCache.clear();lotBodyAngleCache.set(key,axes);}
+ return axes;
+}
+function lotBodyIntersects(dx,dy,hl,hw,aa,ba){
+ const ac=aa.c,as=aa.s,bc=ba.c,bs=ba.s;
+ // Keep the original four axes, arithmetic and rejection order without
+ // allocating an axes array for every pair. Angle values, never live poses
+ // or lot membership, are memoized; mutation cannot leave a stale body.
+ let x=ac,y=as,ra=hl*Math.abs(x*ac+y*as)+hw*Math.abs(-x*as+y*ac),rb=hl*Math.abs(x*bc+y*bs)+hw*Math.abs(-x*bs+y*bc);
+ if(Math.abs(dx*x+dy*y)>=ra+rb)return false;
+ x=-as;y=ac;ra=hl*Math.abs(x*ac+y*as)+hw*Math.abs(-x*as+y*ac);rb=hl*Math.abs(x*bc+y*bs)+hw*Math.abs(-x*bs+y*bc);
+ if(Math.abs(dx*x+dy*y)>=ra+rb)return false;
+ x=bc;y=bs;ra=hl*Math.abs(x*ac+y*as)+hw*Math.abs(-x*as+y*ac);rb=hl*Math.abs(x*bc+y*bs)+hw*Math.abs(-x*bs+y*bc);
+ if(Math.abs(dx*x+dy*y)>=ra+rb)return false;
+ x=-bs;y=bc;ra=hl*Math.abs(x*ac+y*as)+hw*Math.abs(-x*as+y*ac);rb=hl*Math.abs(x*bc+y*bs)+hw*Math.abs(-x*bs+y*bc);
+ if(Math.abs(dx*x+dy*y)>=ra+rb)return false;
+ return true;
+}
+function lotCarsOverlap(a,b,margin=.035){
+ const dx=b.x-a.x,dy=b.y-a.y,hl=.285+margin,hw=.13+margin;
+ // Keep this broad-phase wrapper small for distant-pair callers.
+ if(dx*dx+dy*dy>4*(hl*hl+hw*hw))return false;
+ return lotBodyIntersects(dx,dy,hl,hw,lotBodyAxes(a.angle),lotBodyAxes(b.angle));
 }
 // Starter parcels alone may share physical space inside their own lot.
 // Require the whole car footprint to stay inside the rotated parcel; the
@@ -2411,6 +2493,7 @@ function stopGuide(){
  guideBox()?.remove();document.getElementById('lessonPoint')?.remove();
 }
 function startNewCity(city='phuket'){
+ if(STUDIO_SANDBOX)return setupStudioSandbox();
  stopGuide();reset(city);
  cam.x=184;cam.y=44;cam.z=innerWidth<700?.95:1.45;
  state.speed=0;
@@ -5256,7 +5339,7 @@ function dailyPopulationMetric(value,change){
  const delta=Number.isFinite(change)?Math.trunc(change):0;
  return fmt(value)+' <span class="metric-delta" data-change="'+(delta>0?'up':delta<0?'down':'flat')+'" title="เทียบยอดก่อน 06:00 น.">('+(delta>0?'+':'')+fmt(delta)+')</span>';
 }
-function creatorCanUseFastForward(){return window.SMGameCreatorCanOpen===true&&!!window.SMGameAccount?.user?.id;}
+function creatorCanUseFastForward(){return STUDIO_SANDBOX||window.SMGameCreatorCanOpen===true&&!!window.SMGameAccount?.user?.id;}
 function canUseTimeSpeed(speed){return speed<=5||speed===20||creatorCanUseFastForward();}
 function syncAvailableSpeeds(){
  if(!canUseTimeSpeed(state.speed))state.speed=2;
@@ -5265,7 +5348,7 @@ function syncAvailableSpeeds(){
   button.hidden=unavailable;button.style.display=unavailable?'none':'';
  }
 }
-function updateUI(){syncAvailableSpeeds();travelLogPulse();missionAutoPulse();mayorUI();const s=computeStats();missionPeakSample(s);updateCityLevelHud(s.pop);updateMissionMoodHud();$('money').textContent=money(state.money);updateMoneyDelta();const dailyCounts=missionDay();$('population').innerHTML=dailyPopulationMetric(s.pop,(dailyCounts?.populationIn||0)-(dailyCounts?.populationOut||0));if($('tourists'))$('tourists').innerHTML=dailyPopulationMetric(touristPeople().filter(c=>c.enteredAt!=null).length,(dailyCounts?.touristsIn||0)-(dailyCounts?.touristsOut||0));/* Mission percentage is refreshed with the collector by updateMissionMoodHud(). */$('flow').innerHTML=Math.round(s.flow)+'<em>%</em>';$('clock').textContent=timeText(state.time);$('day').textContent=(innerWidth<=500?['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.']:['วันจันทร์','วันอังคาร','วันพุธ','วันพฤหัสบดี','วันศุกร์','วันเสาร์','วันอาทิตย์'])[Math.floor(state.time/1440)%7]+(innerWidth<=500?' · ':' · วันที่ ')+(Math.floor(state.time/1440)+1);$('sun').style.left=(state.time%1440)/1440*100+'%';$('net').textContent=(s.net>=0?'+':'')+money(s.net);$('net').classList.toggle('warning',s.net<0);let hasPlayerRoad=false;for(const r of state.roads.values()){if(!r.main){hasPlayerRoad=true;break;}}const steps=[{done:hasPlayerRoad,text:'ต่อถนนเล็กจากถนนหลัก'},{done:s.homes>0,text:'สร้างบ้านติดถนน รอคนย้ายเข้า'},{done:s.jobs>0,text:'สร้างงานให้ประชาชน'}];$('steps').textContent=steps.filter(s=>s.done).length+' / 3';setUIHtml($('guide'),steps.map((s,i)=>`<div class="guide-item ${s.done?'done':'current'}"><b>${s.done?'✓':i+1}</b><span>${s.text}</span></div>`).join(''));updateCityAdvisor();setUIHtml($('news'),news.slice(0,3).map(n=>`<div class="news-item"><time>${timeText(n.time)}</time>${n.text}</div>`).join(''));let stranded=0;for(const v of state.vehicles.values())if(v.phase==='stuck'||v.departureNoRoute)stranded++;$('status').textContent=stranded?'รถรอเส้นทาง '+stranded+' คัน · ข้อมูลเมือง → รายงานเมือง':s.pop?`รถเดินทาง ${state.vehicles.size} คัน · รอคิว ${s.waiting} คัน · คลิกที่รถเพื่อดูชีวิตประชาชน`:'ลากเพื่อเลื่อนแผนที่ · เลื่อนล้อเพื่อซูม';document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===state.speed));$('pause').textContent=state.speed?'Ⅱ':'▶';if(selected&&!document.activeElement?.classList?.contains?.('signal-minutes')&&(!['building','vehicle','parked'].includes(selected.kind)||!$('inspector').classList.contains('hidden')))renderInspector();renderCitizenDashboard();renderTouristDashboard();trafficPairPaint();}
+function updateUI(){if(STUDIO_SANDBOX)sandboxStatus();syncAvailableSpeeds();travelLogPulse();missionAutoPulse();mayorUI();const s=computeStats();missionPeakSample(s);updateCityLevelHud(s.pop);updateMissionMoodHud();$('money').textContent=money(state.money);updateMoneyDelta();const dailyCounts=missionDay();$('population').innerHTML=dailyPopulationMetric(s.pop,(dailyCounts?.populationIn||0)-(dailyCounts?.populationOut||0));if($('tourists'))$('tourists').innerHTML=dailyPopulationMetric(touristPeople().filter(c=>c.enteredAt!=null).length,(dailyCounts?.touristsIn||0)-(dailyCounts?.touristsOut||0));/* Mission percentage is refreshed with the collector by updateMissionMoodHud(). */$('flow').innerHTML=Math.round(s.flow)+'<em>%</em>';$('clock').textContent=timeText(state.time);$('day').textContent=(innerWidth<=500?['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.']:['วันจันทร์','วันอังคาร','วันพุธ','วันพฤหัสบดี','วันศุกร์','วันเสาร์','วันอาทิตย์'])[Math.floor(state.time/1440)%7]+(innerWidth<=500?' · ':' · วันที่ ')+(Math.floor(state.time/1440)+1);$('sun').style.left=(state.time%1440)/1440*100+'%';$('net').textContent=(s.net>=0?'+':'')+money(s.net);$('net').classList.toggle('warning',s.net<0);let hasPlayerRoad=false;for(const r of state.roads.values()){if(!r.main){hasPlayerRoad=true;break;}}const steps=[{done:hasPlayerRoad,text:'ต่อถนนเล็กจากถนนหลัก'},{done:s.homes>0,text:'สร้างบ้านติดถนน รอคนย้ายเข้า'},{done:s.jobs>0,text:'สร้างงานให้ประชาชน'}];$('steps').textContent=steps.filter(s=>s.done).length+' / 3';setUIHtml($('guide'),steps.map((s,i)=>`<div class="guide-item ${s.done?'done':'current'}"><b>${s.done?'✓':i+1}</b><span>${s.text}</span></div>`).join(''));updateCityAdvisor();setUIHtml($('news'),news.slice(0,3).map(n=>`<div class="news-item"><time>${timeText(n.time)}</time>${n.text}</div>`).join(''));let stranded=0;for(const v of state.vehicles.values())if(v.phase==='stuck'||v.departureNoRoute)stranded++;$('status').textContent=stranded?'รถรอเส้นทาง '+stranded+' คัน · ข้อมูลเมือง → รายงานเมือง':s.pop?`รถเดินทาง ${state.vehicles.size} คัน · รอคิว ${s.waiting} คัน · คลิกที่รถเพื่อดูชีวิตประชาชน`:'ลากเพื่อเลื่อนแผนที่ · เลื่อนล้อเพื่อซูม';document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===state.speed));$('pause').textContent=state.speed?'Ⅱ':'▶';if(selected&&!document.activeElement?.classList?.contains?.('signal-minutes')&&(!['building','vehicle','parked'].includes(selected.kind)||!$('inspector').classList.contains('hidden')))renderInspector();renderCitizenDashboard();renderTouristDashboard();trafficPairPaint();}
 function timeText(t){t=Math.floor(t%1440);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
 function computeStats(taxDay=Math.floor(state.time/1440)){let pop=0,happy=0,homes=0,freeHomes=0,jobs=0,unemployed=0,serviceNeed=0,tax=0,business=0,maint=0,waiting=0;for(const b of state.buildings.values()){const t=CATALOG[b.key];homes+=t.residents;freeHomes+=Math.max(0,t.residents-(b.residents?.size||0)-(b.reservedResidents||0)-(t.residents?homeImmigrationLocks(b):0));jobs+=t.jobs;maint+=t.maint;business+=(b.workers?.size||0)*50;}for(const c of state.citizens.values()){if(!c.resident||c.removed)continue;pop++;happy+=c.happy;if(c.profile.trait!==3&&!c.workId&&!c.movingOut)unemployed++;if(c.pending&&['shop','restaurant','mall','park','pub','casino'].includes(c.pending.kind))serviceNeed++;if(!c.movingOut)tax+=workTax(c,taxDay);}for(const r of state.roads.values())if(!r.main)maint+=ROADS[r.type].maint;for(const v of state.vehicles.values())if(v.wait>1||!['driving','air_lift','air_cruise','air_land','warp_charge'].includes(v.phase))waiting++;const flow=state.vehicles.size?100*(1-waiting/state.vehicles.size):100;const missionRate=currentMissionScore(),effectivePerformance=missionRate===null?ensurePerformance().official:missionRate;return state.stats={pop,happy:effectivePerformance,homes,freeHomes,jobs,unemployed,serviceNeed,tax,business,maint,net:(tax+business)*incomeFactor()-maint,performance:effectivePerformance,incomeFactor:incomeFactor(),waiting,flow};}
 
@@ -10043,7 +10126,7 @@ function decayActiveRoads(loadDecay,waitDecay){
   if(!(r.load>.001||r.wait>.001))roadDecayIndex.active.delete(r);
  }
 }
-function tick(dt){if(!state.speed)return;const old=state.time,gameDt=dt*GAME_MINUTES_PER_SECOND*state.speed*NORMAL_SPEED_SCALE;state.time+=gameDt;smartSignalStep();if(performanceDay(old)!==performanceDay())daily();if(Math.floor(old/1440)!==Math.floor(state.time/1440))window.SMGameCreatorActivity?.('progress');if(guide?.city!==state&&mayorEngine&&mayorEngine.needsAdvance(state.mayor,state.time))mayorAdvance();dispatchDueEvents(gameDt,old);
+function tick(dt){if(STUDIO_SANDBOX)return studioSandboxTick(dt);if(!state.speed)return;const old=state.time,gameDt=dt*GAME_MINUTES_PER_SECOND*state.speed*NORMAL_SPEED_SCALE;state.time+=gameDt;smartSignalStep();if(performanceDay(old)!==performanceDay())daily();if(Math.floor(old/1440)!==Math.floor(state.time/1440))window.SMGameCreatorActivity?.('progress');if(guide?.city!==state&&mayorEngine&&mayorEngine.needsAdvance(state.mayor,state.time))mayorAdvance();dispatchDueEvents(gameDt,old);
 if(state.time-state.lastImmigration>=1){state.lastImmigration=state.time;immigration();}
 if(Math.floor(old/2)!==Math.floor(state.time/2)){let n=0;for(const c of state.citizens.values()){if(c.pending&&!c.pending.life&&c.pending.next<=state.time&&n++<80){const p=c.pending;if(p.expires<state.time){c.pending=null;continue;}runAction(c,p.action,p);}}}
 if(state.time-state.lastPass>=90){state.lastPass=state.time;if(state.gates.length===4&&computeStats().pop<1200&&state.vehicles.size<3600){const index=Math.floor(state.time/90)%4;createTrip(null,'pass',null,null,state.gates[index],state.gates[(index+2)%4],null);}}
@@ -11115,6 +11198,7 @@ function readLocalSaveSlots(){
 }
 let saveDBPromise=null,durableSlots=[],durableSlotsReady=false;
 function openSaveDB(){
+ if(STUDIO_SANDBOX)return Promise.reject(Error('Sandbox storage disabled'));
  if(typeof indexedDB==='undefined')return Promise.reject(new Error('IndexedDBUnavailable'));
  if(!saveDBPromise)saveDBPromise=new Promise((resolve,reject)=>{const request=indexedDB.open('traffic-fixer-thailand',1);request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('saves'))request.result.createObjectStore('saves',{keyPath:'id'});};request.onerror=()=>reject(request.error||new Error('DatabaseOpenFailed'));request.onblocked=()=>reject(new Error('DatabaseBlocked'));request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();saveDBPromise=null;};resolve(db);};}).catch(e=>{saveDBPromise=null;throw e;});
  return saveDBPromise;
@@ -11124,6 +11208,7 @@ function readSaveSlots(){let local=[];try{local=readLocalSaveSlots();}catch(e){i
 async function readDurableSaveSlots(){try{const db=await openSaveDB();durableSlots=await saveDBOperation(db,'readonly');durableSlotsReady=true;}catch(e){console.warn('Save database unavailable:',e);return readSaveSlots();}return readSaveSlots();}
 function saveFailureMessage(error){const code=error?.name||'Error',message=error?.message||'Unknown';if(code==='QuotaExceededError')return 'พื้นที่บันทึกในเบราว์เซอร์เต็มค่ะ ('+code+')';if(code==='SecurityError'||code==='NotAllowedError')return 'เบราว์เซอร์ไม่อนุญาตให้เก็บข้อมูลเว็บไซต์ค่ะ ('+code+')';return 'บันทึกไม่สำเร็จ: '+code+' · '+message;}
 async function saveDurableGame(name,slotId){
+ if(STUDIO_SANDBOX)throw Error('Sandbox cannot save cities');
  const clean=String(name).trim().slice(0,80);if(!clean)throw Error('กรุณาใส่ชื่อเซฟ');
  const record={id:slotId,name:clean,savedAt:Date.now(),data:snapshot()};
  try{const db=await openSaveDB();await saveDBOperation(db,'readwrite',record);durableSlots=durableSlots.filter(s=>s.id!==slotId);durableSlots.push(record);durableSlotsReady=true;}
@@ -11132,6 +11217,7 @@ async function saveDurableGame(name,slotId){
 }
 async function commitDialogSave(name,slotId,button){const error=$('saveError');error.textContent='กำลังบันทึก…';button.disabled=true;try{await saveDurableGame(name,slotId);closeModal();toast('บันทึก “'+String(name).trim().slice(0,80)+'” แล้วค่ะ');}catch(e){error.textContent=saveFailureMessage(e);console.error('Save failed:',e);}finally{button.disabled=false;}}
 function saveGame(silent=false,name='บันทึกด่วน',slotId='quick'){
+ if(STUDIO_SANDBOX)return false;
  try{const slots=readSaveSlots(),clean=String(name).trim().slice(0,80);if(!clean)throw Error('Missing name');const record={id:slotId,name:clean,savedAt:Date.now(),data:snapshot()},index=slots.findIndex(s=>s.id===slotId);if(index<0)slots.push(record);else slots[index]=record;const raw=JSON.stringify({format:2,slots});localStorage.setItem(SAVE_KEY,raw);if(localStorage.getItem(SAVE_KEY)!==raw)throw Error('Save verification failed');if(!silent)toast('บันทึก “'+clean+'” แล้วค่ะ');return true;}catch(e){console.error('Save failed:',e);if(!silent)toast('บันทึกไม่สำเร็จ เบราว์เซอร์อาจไม่อนุญาตหรือพื้นที่เต็มค่ะ');return false;}
 }
 function savedBuildingBounds(b){
@@ -12073,6 +12159,7 @@ function openGraphicsMenu(){
  }
 }
 function openMainMenu(){
+ if(STUDIO_SANDBOX){modal('<h2>Traffic Sandbox</h2><p>เมืองทดสอบชั่วคราว ไม่บันทึกเซฟ</p><button id="sandboxMenuResume">เล่นต่อ</button><button id="sandboxMenuReset">เริ่มสนามใหม่</button>');$('sandboxMenuResume').onclick=closeModal;$('sandboxMenuReset').onclick=()=>{closeModal();setupStudioSandbox()};return;}
  const developerId=bugReportDeveloperId();
  modal('<div class="menu-heading"><span class="menu-logo">S</span><div><span class="eyebrow">SMCITY</span><h2>เมนูหลัก</h2></div></div><div class="smcity-menu-list" role="group" aria-label="เมนูหลัก"><button type="button" id="lessonMenu"><span class="menu-symbol">▷</span><b>สอนเล่น</b></button><button type="button" id="newCityMenu"><span class="menu-symbol">＋</span><span><b>เริ่มเมืองใหม่</b></span><span class="menu-chevron">›</span></button><button type="button" id="saveMenu"><span class="menu-symbol">▣</span><span><b>เซป/โหลด</b></span><span class="menu-chevron">›</span></button><button type="button" id="accountMenu"><span class="menu-symbol">♙</span><span><b>บัญชีผู้ใช้</b></span><span class="menu-chevron">›</span></button>'+(developerId?'<button type="button" id="reportMenu"><span class="menu-symbol">▤</span><span><b>รายงานรถบัค</b><small>บันทึกหลักฐาน: '+(bugCaptureEnabled?'เปิด':'ปิด')+'</small></span><span class="menu-chevron">›</span></button>':'')+'<button type="button" id="languageMenu"><span class="menu-symbol">🌐</span><span><b>ภาษา / Language</b><small>เปลี่ยนภาษาโดยไม่โหลดเซฟใหม่</small></span><span class="menu-chevron">›</span></button><button type="button" id="graphicsMenu"><span class="menu-symbol">◈</span><span><b>ตั้งค่ากราฟิก</b></span><span class="menu-chevron">›</span></button></div><button type="button" class="primary menu-resume" id="menuClose">กลับไปเล่น</button>');
  const creatorAnchor=$('reportMenu');
@@ -12178,7 +12265,101 @@ prepareParkingMerges=function(dt){return enginePerf.enabled?enginePerfTime('park
 roadMovementOrder=function(cars){return enginePerf.enabled?enginePerfTime('movementOrder',perfOrder,[cars]):perfOrder(cars);};
 scanIncidents=function(force){return enginePerf.enabled?enginePerfTime('incidents',perfIncidents,[force]):perfIncidents(force);};
 smartSignalStep=function(){return enginePerf.enabled?enginePerfTime('signals',perfSignals,[]):perfSignals();};
-resize();startNewCity();
+
+ // Studio scenario controls only. All movement, pathfinding, queues, parking,
+ // collisions, merging, signals and recovery use the ordinary city functions.
+ let sandboxNextDispatch=0,sandboxRound=0,sandboxSpawning=true,sandboxRate=60,sandboxFailed=0,sandboxStarted=0;
+ function setupStudioSandbox(){
+  stopGuide();reset('phuket',true);state.speed=1;state.money=1e9;state.mapExpansion=null;
+  state.buildingQuota=Object.fromEntries(Object.keys(CATALOG).map(k=>[k,10000]));
+  bugCaptureEnabled=false;mayorEntryPending=false;window.SMGameAuthLocked=false;
+  $('smcityWelcome').hidden=true;if($('lessonChoice').open)$('lessonChoice').close();
+  state.roads.clear();state.gates=[id(153,148),id(207,148)];
+  for(let x=153;x<=207;x++){const node=id(x,148);state.roads.set(node,{type:'small',main:false,links:new Set(),load:0,wait:0});if(x>153)link(id(x-1,148),node)}
+  roadChanged([]);cam.x=179;cam.y=143;cam.z=innerWidth<700?1.6:2.6;
+  sandboxNextDispatch=state.time;sandboxRound=0;sandboxFailed=0;sandboxStarted=0;sandboxSpawning=true;
+  if($('studioSandboxToggle'))$('studioSandboxToggle').textContent='หยุดสร้างรถ';
+  $('cityName').textContent='Traffic Sandbox';$('citySub').textContent='เมืองทดสอบ · ไม่บันทึกเซฟ';
+  selectTool('hand');updateUI();sandboxStatus();
+  return state;
+ }
+ function sandboxSeed(b){
+  if(parkingFree(b)<=0)return null;
+  const c=newCitizen(b);c.resident=false;c.vehicleTech='normal';c.locationId=b.id;c.location=CATALOG[b.key].kind;c.state='จอดรถในสนามทดสอบ';
+  if(parkingSpace(b,c.id,true)<0){removeCitizen(c);return null;}
+  b.parked.add(c.id);return c;
+ }
+ function sandboxGates(b){
+  // Only actual road endpoints, reachable through the city's normal route solver.
+  const entries=new Set(b.access.map(a=>a.node)),list=[];
+  for(const [node,r] of state.roads)if(r.links.size===1&&!entries.has(node))list.push(node);
+  list.sort((a,c)=>distance(a,b.access[0]?.node??a)-distance(c,b.access[0]?.node??c));
+  return list.slice(0,12);
+ }
+ function sandboxDepart(b,c){
+  if(!c||c.vehicleId||!b.parked.has(c.id))return false;
+  for(const gate of sandboxGates(b))if(createTrip(c,'moveOut',b.id,null,null,gate,state.time+100000)){sandboxStarted++;return true;}
+  sandboxFailed++;return false;
+ }
+ function sandboxArrival(b){
+  if(parkingFree(b)<=0)return false;
+  const c=newCitizen(b);c.vehicleTech='normal';
+  for(const gate of sandboxGates(b))if(createTrip(c,'home',null,b.id,gate,null,state.time+100000)){sandboxStarted++;return true;}
+  removeCitizen(c);sandboxFailed++;return false;
+ }
+ function sandboxDispatch(){
+  const buildings=[...state.buildings.values()].filter(b=>CATALOG[b.key].parkingCapacity>0&&b.access.some(a=>a.entry)&&b.access.some(a=>a.exit));
+  if(!buildings.length||state.vehicles.size>=400)return;
+  const b=buildings[Math.floor(sandboxRound/2)%buildings.length],arrival=(sandboxRound++%2===1);
+  if(arrival&&sandboxArrival(b))return;
+  const parked=[...b.parked].map(cid=>state.citizens.get(cid)).find(c=>c&&!c.vehicleId);
+  sandboxDepart(b,parked||sandboxSeed(b));
+ }
+ function sandboxBurst(){
+  if(!STUDIO_SANDBOX)return;
+  const b=selected?.kind==='building'?state.buildings.get(selected.id):null;
+  const targets=b?[b]:[...state.buildings.values()];
+  for(const building of targets){if(!building.access.some(a=>a.exit))continue;
+   while(parkingFree(building)>0&&sandboxSeed(building)){}
+   for(const cid of [...building.parked])sandboxDepart(building,state.citizens.get(cid));
+  }sandboxStatus();
+ }
+ function sandboxStatus(){
+  if(!STUDIO_SANDBOX||!$('studioSandboxStats'))return;
+  const d=missionDay(),arrived=d?.arrivalsByKind?.home||0,exited=d?.arrivalsByKind?.moveOut||0;
+  const parked=[...state.buildings.values()].reduce((n,b)=>n+b.parked.size,0);
+  const waiting=[...state.vehicles.values()].filter(v=>v.wait>=20||v.phase==='stuck'||v.departureNoRoute).length;
+  $('studioSandboxStats').textContent='เริ่ม '+sandboxStarted+' · เข้าจอด '+arrived+' · ออกสำเร็จ '+exited+' · รถบนทาง '+state.vehicles.size+' · จอด '+parked+' · รอ ≥20 นาทีเกม/ขาดเส้นทาง '+waiting+' · สร้างทริปไม่สำเร็จ '+sandboxFailed;
+ }
+ function studioSandboxTick(dt){
+  if(!state.speed)return;
+  const gameDt=dt*GAME_MINUTES_PER_SECOND*state.speed*NORMAL_SPEED_SCALE;state.time+=gameDt;
+  smartSignalStep();
+  if(sandboxSpawning&&state.time>=sandboxNextDispatch){sandboxNextDispatch=state.time+60/sandboxRate;sandboxDispatch();}
+  advanceVehicles(dt*NORMAL_SPEED_SCALE,gameDt);
+  scanIncidents();autoRescueIncidents();trafficPairCollect();
+  const decayDt=gameDt/(GAME_MINUTES_PER_SECOND*NORMAL_SPEED_SCALE);decayActiveRoads(Math.pow(.90,decayDt*4),Math.pow(.72,decayDt*4));
+ }
+ function setupSandboxControls(){
+  const cfg=window.SMGameStudioSandboxConfig||{};
+  if(cfg.model&&renderer3d&&typeof window.SMGameStudioPrepareModel==='function'){
+   const release=window.SMGameStudioPrepareModel(cfg.model,CATALOG,KINDS,{lotPoint,lotSlots,parkingVisuals});
+   renderer3d.studioSandboxAsset=release;
+  }
+  $('studioSandboxBar').hidden=false;
+  $('studioSandboxBuild').textContent='วาง '+(CATALOG[cfg.assetKey]?.name||'โมเดลทดสอบ');
+  $('studioSandboxBuild').onclick=()=>{if(CATALOG[cfg.assetKey])selectTool(cfg.assetKey)};
+  $('studioSandboxRoad').onclick=()=>selectTool('small');
+  $('studioSandboxToggle').onclick=()=>{sandboxSpawning=!sandboxSpawning;$('studioSandboxToggle').textContent=sandboxSpawning?'หยุดสร้างรถ':'เริ่มสร้างรถ';};
+  $('studioSandboxBurst').onclick=sandboxBurst;
+  $('studioSandboxReset').onclick=()=>{if(confirm('ล้างสนามทดสอบทั้งหมด?'))setupStudioSandbox();};
+  $('studioSandboxRate').oninput=()=>{sandboxRate=Number($('studioSandboxRate').value);$('studioSandboxRateLabel').textContent=sandboxRate+' / นาทีเกม';};
+  $('studioSandboxBack').onclick=()=>window.parent.postMessage({type:'smcity-sandbox-close'},location.origin);
+ }
+
+resize();
+if(STUDIO_SANDBOX){try{setupSandboxControls();setupStudioSandbox();requestAnimationFrame(frame);}catch(e){$('studioSandboxBar').hidden=false;$('studioSandboxStats').textContent='เปิดสนามทดสอบไม่ได้: '+e.message;state&&(state.speed=0);}}
+else{startNewCity();
 (async()=>{
  try{
   const url=new URL(location.href);
@@ -12193,6 +12374,7 @@ resize();startNewCity();
  }catch(e){state.speed=0;toast(e.message||'ไม่สามารถกู้เมืองก่อนเข้า Studio');}
  requestAnimationFrame(frame);
 })();
+}
 
 })();
 

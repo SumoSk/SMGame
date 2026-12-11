@@ -1,3 +1,0 @@
-import {defaultLayout,validateLayout,makeRoutes,TrafficLab} from '../../studio/traffic-lab.js';
-import {CATALOG,lotSlots} from '../../studio/registry.js';
-for(const t of Object.values(CATALOG)){const l=defaultLayout(t,lotSlots({key:t.key}));validateLayout(t,l,l);const routes=makeRoutes(t,l);if(routes.length!==t.parkingCapacity||routes.some(r=>!Number.isFinite(r.inLength+r.outLength)))throw Error(t.key);for(const scenario of ['stress','full','exit']){const sim=new TrafficLab(t,l,{scenario,rate:60});for(let i=0;i<100;i++)sim.step(.05);const s=sim.snapshot();if(!Number.isFinite(s.time)||s.occupancy>t.parkingCapacity)throw Error(t.key+' '+scenario)}}
