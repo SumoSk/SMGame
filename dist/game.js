@@ -6770,14 +6770,14 @@ function rememberRoute(key,path){
  cache.set(key,path);return path;
 }
 // New Core routing is used first on this integration branch. Legacy route is a safety fallback.
-let coreRouteBridge=null;
-import('./core/game-route-bridge.js').then(m=>{coreRouteBridge=m.createCityRouteBridge();state?.routeCache?.clear();}).catch(e=>console.warn('SMCITY Core route bridge unavailable',e));
-// Explicit opt-in on the integration branch: ?core=1. No live-game deployment or automatic save changes.
+// Playable beta: only ?core=1 enables the new traffic engine. Normal play is unchanged.
 const coreRoadRequested=new URL(location.href).searchParams.get('core')==='1';
+let coreRouteBridge=null;
+if(coreRoadRequested)import('./core/game-route-bridge.js').then(m=>{coreRouteBridge=m.createCityRouteBridge();state?.routeCache?.clear();}).catch(e=>console.warn('SMCITY Core route bridge unavailable',e));
 let coreRoadModule=null,coreRoadSession=null,coreRoadError=null,coreRoadLastReject=null;
-let coreRoadFrames=new WeakMap(),coreArrivalPoses=new WeakMap(),coreExternalGrid=null;
+let coreRoadFrames=new WeakMap(),coreArrivalPoses=new WeakMap(),coreExternalGrid=null,coreLegacyTrips=new WeakSet(),coreFallbackCount=0;
 if(coreRoadRequested)import('./core/game-traffic-session.js').then(m=>{coreRoadModule=m;}).catch(e=>{coreRoadError=String(e?.message||e);});
-function coreRoadEligible(v){return v.vehicleTech!=='fly'&&v.vehicleTech!=='warp'&&v.kind!=='delivery'&&v.kind!=='intercity';}
+function coreRoadEligible(v){return !coreLegacyTrips.has(v)&&v.vehicleTech!=='fly'&&v.vehicleTech!=='warp'&&v.kind!=='delivery'&&v.kind!=='intercity';}
 function coreRoadOwned(v){return !!(coreRoadSession&&coreRoadSession.city===state&&coreRoadSession.has(v.id));}
 function coreRoadPose(v){return v.phase==='driving'?(coreRoadOwned(v)?coreRoadFrames.get(v)?.pose:v.coreRoadResume?.pose)||null:null;}
 function coreRoadPause(reason){if(coreRoadError!==reason){coreRoadError=reason;console.warn('SMCITY Core:',reason);toast('Core ทดสอบหยุดเพื่อความปลอดภัย: '+reason);}state.speed=0;}
@@ -6805,7 +6805,7 @@ function coreRoadArrival(id,pose){
 }
 function ensureCoreRoad(){
  if(!coreRoadRequested||!coreRoadModule)return null;
- if(coreRoadSession?.city!==state){coreRoadSession=null;coreRoadFrames=new WeakMap();coreArrivalPoses=new WeakMap();coreRoadError=null;}
+ if(coreRoadSession?.city!==state){coreRoadSession=null;coreRoadFrames=new WeakMap();coreArrivalPoses=new WeakMap();coreLegacyTrips=new WeakSet();coreFallbackCount=0;coreRoadError=null;}
  if(coreRoadSession?.stale()){
   if(coreRoadSession.status().active)coreRoadTakeCheckpoints();
   coreRoadSession=null;
@@ -6843,7 +6843,11 @@ function tryCoreRoadStart(v){
  const session=ensureCoreRoad();if(!session){v.stopReason='Core ยังไม่พร้อม';return false;}
  const plan=motionPlan(v),start=state.buildings.has(v.fromId)?positionOnMotion(plan,0):coreCurbPose(v.path,0),end=state.buildings.has(v.toId)?positionOnMotion(plan,plan.total):coreCurbPose(v.path,v.path.length-1);
  const result=session.admit({id:v.id,path:v.path,startPose:start,endPose:end,speedMul:['speed','smart'].includes(v.vehicleTech)?3:1,canOvertake:true});
- if(!result.ok){coreRoadLastReject={id:v.id,...result};v.stopReason='Core: '+result.reason;return false;}
+ if(!result.ok){coreRoadLastReject={id:v.id,...result};
+  // Structural incompatibility is not a traffic jam. Preserve the original trip
+  // using its existing collision-safe road controller instead of blocking the gate.
+  if(['unmapped_path','handoff_geometry','invalid_portal_order','invalid_handoff_pose','invalid_trip_id'].includes(result.reason)){coreLegacyTrips.add(v);coreFallbackCount++;return true;}
+  v.stopReason='Core: '+result.reason;return false;}
  coreRoadFrames.set(v,session.get(v.id));return true;
 }
 function advanceCoreRoad(simDt,gameDt){
@@ -6872,11 +6876,11 @@ function advanceCoreRoad(simDt,gameDt){
    if(e.type==='arrived'){
     if(v.phase==='parking_in'){coreArrivalPoses.delete(v);updateTrafficSpatial(v);}
     else{v.pos=v.path.length-1;v.progress=0;arrive(v,true);}
-   }else{release(v);v.phase='stuck';v.heldPose=e.pose||old?.pose;v.speed=0;v.stopReason='Core: '+e.reason;setRouteMissing(v,true);v.nextRouteRetry=Infinity;coreRoadPause('รถ #'+v.id+' '+e.reason);updateTrafficSpatial(v);}
+   }else{release(v);v.phase='stuck';v.heldPose=e.pose||old?.pose;v.speed=0;v.stopReason='Core: '+e.reason;setRouteMissing(v,true);v.nextRouteRetry=state.time+2;v.recoveryVersion=-1;updateTrafficSpatial(v);}
   }
  }catch(e){coreRoadPause(String(e?.message||e));}
 }
-window.SMCityCoreStatus=()=>({routing:coreRouteBridge?'core-first':'legacy',movement:coreRoadRequested?(coreRoadModule?'core-opt-in':'loading'):'legacy',error:coreRoadError,lastReject:coreRoadLastReject,road:coreRoadSession?.status()||null,...(coreRouteBridge?.status()||{})});
+window.SMCityCoreStatus=()=>({routing:coreRouteBridge?'core-first':'legacy',movement:coreRoadRequested?(coreRoadModule?'core-opt-in':'loading'):'legacy',error:coreRoadError,lastReject:coreRoadLastReject,legacyTripFallbacks:coreFallbackCount,road:coreRoadSession?.status()||null,...(coreRouteBridge?.status()||{})});
 function route(start,end,firstNext=null,finalPrev=null,previousNode=null){
 if(!state.roads.has(start)||!state.roads.has(end))return null;
 const cacheKey=[state.version,start,end,firstNext?.join('.')||'',finalPrev?.join('.')||'',previousNode??-1].join('|');if(state.routeCache.has(cacheKey)){const cached=state.routeCache.get(cacheKey);state.routeCache.delete(cacheKey);state.routeCache.set(cacheKey,cached);return cached;}
