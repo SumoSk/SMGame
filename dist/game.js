@@ -6792,6 +6792,7 @@ function coreRoadExternalClear(id,p){
   const q=vehiclePosition(other);if(q&&capsulesOverlap(p,q))return false;
  }return true;
 }
+function coreRoadCanApproach(id,pose){const v=state.vehicles.get(id),b=v&&state.buildings.get(v.toId);return !!v&&v.phase==='driving'&&(!b||!v.citizenId||!parkingEntranceOccupied(v,b,pose));}
 function coreRoadArrival(id,pose){
  const v=state.vehicles.get(id);if(!v||v.phase!=='driving')return false;
  const b=state.buildings.get(v.toId);if(!b||!v.citizenId)return true;
@@ -6809,7 +6810,7 @@ function ensureCoreRoad(){
   if(coreRoadSession.status().active)coreRoadTakeCheckpoints();
   coreRoadSession=null;
  }
- if(!coreRoadSession)coreRoadSession=coreRoadModule.createGameTrafficSession(state,W,{externalClear:coreRoadExternalClear,externalNear:coreRoadExternalNear,canArrive:coreRoadArrival,hasSignal:node=>state.roads.has(node)&&signalRequired(node),signalColor:(node,previous)=>signalColor(node,dir(previous,node))});
+ if(!coreRoadSession)coreRoadSession=coreRoadModule.createGameTrafficSession(state,W,{externalClear:coreRoadExternalClear,externalNear:coreRoadExternalNear,canArrive:coreRoadArrival,canApproachArrival:coreRoadCanApproach,hasSignal:node=>state.roads.has(node)&&signalRequired(node),signalColor:(node,previous)=>signalColor(node,dir(previous,node))});
  return coreRoadSession;
 }
 function coreRoadTakeCheckpoints(){
@@ -8603,11 +8604,11 @@ function checkDepartureRoute(v){
 // Relocate a blocked trip while preserving its destination reservation.
 function respawnVehicle(v,reason='stalled'){
  if(!v||!state.vehicles.has(v.id))return false;
- if(coreRoadOwned(v))coreRoadSession.remove(v.id);delete v.coreRoadResume;coreRoadFrames.delete(v);
  if(v.kind==='intercity'){cancelVehicle(v);return true;}
  trafficPairFinalize(v);
  const gates=(state.gates||[]).filter(gate=>state.roads.has(gate));
  if(!gates.length)return false;
+ if(coreRoadOwned(v))coreRoadSession.remove(v.id);delete v.coreRoadResume;coreRoadFrames.delete(v);
  const target=state.buildings.get(v.toId),end=target?.access?.[0]?.node??v.toGate??v.path.at(-1);
  const gateQueue=new Map(gates.map(gate=>[gate,0]));
  for(const other of state.vehicles.values())if(other.phase==='gate_waiting'&&gateQueue.has(other.fromGate))gateQueue.set(other.fromGate,gateQueue.get(other.fromGate)+1);
