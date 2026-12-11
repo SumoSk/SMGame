@@ -24,7 +24,7 @@ export function createLiveIntelligence(){
    // The destination curb and a required turning connector are obligations, not optional overtakes.
    if(l?.kind===LANE_KIND.EDGE&&p){
     if(k===p.length-1){const dest=net.portals.get(soa.toPortalId[i]);if(dest&&dest.entryGroupId===l.groupId&&soa.s[i]<=dest.entryS&&l.id!==dest.entryLaneId){const goal=net.lanes[dest.entryLaneId];target=goal.laneIndex>l.laneIndex?l.leftLaneId:l.rightLaneId;u=1;}}
-    else if(k+1<p.length&&!l.outgoingByTargetGroup.has(p[k+1])){const oldTarget=selectOptimalLaneBackward(soa,net,i);if(oldTarget>=0){target=oldTarget;u=Math.max(u,.85);}}
+    else if(k+1<p.length&&!l.outgoingByTargetGroup.has(p[k+1])){const g=net.edgeGroups[l.groupId];let nearest=-1,d=Infinity;for(const lid of g.lanes){const cand=net.lanes[lid];const dist=Math.abs(cand.laneIndex-l.laneIndex);if(cand.outgoingByTargetGroup.has(p[k+1])&&dist<d){nearest=cand.laneIndex;d=dist;}}if(nearest>=0){target=nearest>l.laneIndex?l.leftLaneId:l.rightLaneId;u=1;}}
    }
    urgency[i]=u;if(target<0){li.mergeIntentLane[i]=-1;li.mergeIntentUrgency[i]=0;}return target;
   };
