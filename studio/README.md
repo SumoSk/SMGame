@@ -13,3 +13,5 @@ Base: 9e076c0c73f801fa77a5118240042ffa10fe3cb1. Not merged or deployed.
 - Draft save now debounced 5s, serialized, retry-idempotent; newest compatible revision loaded on opening an asset. Explicit warning on switching after a failed save. Database retention, rate limits and concurrent multi-device editing still require a release decision.
 - Studio return uses a dedicated preserve-time loader option; normal load behavior unchanged. Browser and EXE save/return regression tests still required, including active vehicles and failed save/restore.
 - Collision/road-swept-path analysis, exact material and animation parity, drag gizmos, FPS stress testing, and GitHub final export remain unimplemented. Not production-ready. Do not merge before release review.
+
+- Origin check mirrors deployed creator endpoint (GitHub Pages or localhost only) and forwards the validated origin for the server-to-server access check. Native file:// wrapper support is not verified. Do not disable creator authorization. Draft handler separated for mock tests. Concurrent asset switching guarded.
