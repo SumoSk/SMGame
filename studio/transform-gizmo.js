@@ -26,9 +26,9 @@ export function createTransformGizmo(T,scene,camera,canvas){
   const distance=camera.position.distanceTo(root.position),height=Math.max(1,canvas.clientHeight);
   root.scale.setScalar(Math.max(.035,2*distance*Math.tan(camera.fov*Math.PI/360)*92/height));
  }
- function show(p,mode){
+ function show(p,mode,localMove=false){
   currentMode=mode;root.visible=true;root.position.set(p.x,p.y,p.z);
-  root.rotation.set(mode==='move'?0:p.rx,mode==='move'?0:p.ry,mode==='move'?0:p.rz);
+  root.rotation.set(mode==='move'&&!localMove?0:p.rx,mode==='move'&&!localMove?0:p.ry,mode==='move'&&!localMove?0:p.rz);
   for(const k of Object.keys(modeGroups))modeGroups[k].visible=k===mode;
   resize();root.updateMatrixWorld(true);
  }
@@ -39,7 +39,7 @@ export function createTransformGizmo(T,scene,camera,canvas){
  }
  function project(v){const n=v.clone().project(camera);return new T.Vector2(n.x*canvas.clientWidth/2,-n.y*canvas.clientHeight/2)}
  const cap=(n,a,b)=>Math.max(a,Math.min(b,n)),round=(v,step)=>Math.round(v/step)*step;
- function begin(p,mode,handle,e,ray){
+ function begin(p,mode,handle,e,ray,localMove=false){
   const origin=new T.Vector3(p.x,p.y,p.z),q=new T.Quaternion().setFromEuler(new T.Euler(p.rx,p.ry,p.rz));
   const g={p:{...p},mode,handle,origin,q,x:e.clientX,y:e.clientY,size:root.scale.x};
   if(handle==='ground'){
@@ -47,7 +47,7 @@ export function createTransformGizmo(T,scene,camera,canvas){
   }
   if(handle==='uniform')return g;
   const index=Number(handle);if(!axes[index])return null;g.index=index;
-  const axis=axes[index].clone();if(mode!=='move')axis.applyQuaternion(q);g.axis=axis;
+  const axis=axes[index].clone();if(mode!=='move'||localMove)axis.applyQuaternion(q);g.axis=axis;
   const screen=project(origin.clone().addScaledVector(axis,g.size)).sub(project(origin));
   g.screen=screen;g.length=screen.length();
   if(mode==='rotate'){
@@ -63,7 +63,7 @@ export function createTransformGizmo(T,scene,camera,canvas){
    const pt=ray.intersectPlane(g.plane,new T.Vector3());if(!pt)return null;const d=pt.sub(g.start);
    p.x=cap(snap?round(p.x+d.x,.1):p.x+d.x,-500,500);p.z=cap(snap?round(p.z+d.z,.1):p.z+d.z,-500,500);
   }else if(g.mode==='move'){
-   const k=['x','y','z'][g.index],v=p[k]+delta*g.size;p[k]=cap(snap?round(v,.1):v,-500,500);
+   const d=g.axis.clone().multiplyScalar(snap?round(delta*g.size,.1):delta*g.size);for(const k of ['x','y','z'])p[k]=cap(p[k]+d[k],-500,500);
   }else if(g.mode==='scale'){
    const factor=Math.exp(cap(g.handle==='uniform'?(dx-dy)/110:delta,-6,6));
    if(g.handle==='uniform'){

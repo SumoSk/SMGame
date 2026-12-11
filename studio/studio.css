@@ -17,3 +17,5 @@
 #editDock .vdivider{flex:0 0 1px;margin:0 2px}
 #view .view-hints,#view .layer-legend{bottom:66px}
 @media(max-width:900px){#editDock{bottom:8px;max-width:calc(100% - 16px)}#editDock button{padding:7px 8px}#view .layer-legend{bottom:62px;right:8px;max-width:calc(100% - 16px)}}
+
+.advanced-tools{margin-top:14px;padding:10px;border:1px solid var(--line);border-radius:8px;background:#151e29}.advanced-tools summary{cursor:pointer;color:var(--accent);font-weight:600}.advanced-tools h3{font-size:12px;margin:14px 0 6px}.advanced-tools>button,.advanced-tools>select{width:100%;margin-top:6px}.advanced-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:7px 0}.advanced-row button{white-space:normal;padding:7px 4px}.advanced-tools #partGroups{margin-bottom:6px}#selectionSummary{margin:6px 0;color:var(--accent)}

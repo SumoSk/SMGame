@@ -10,7 +10,8 @@ import {plotGrid} from './plot-grid.js?v=20261211-grid1';
 import {cameraDragMode} from './camera-input.js?v=20261211-pan1';
 import {openDraftDB,draftKey,readLocalDraft,writeLocalDraft} from './local-drafts.js?v=20261211-local1';
 import {defaultLayout,validateLayout} from './layout-drafts.js?v=20261211-sandbox1';
-import {createTransformGizmo} from './transform-gizmo.js?v=20261211-transform1';
+import {createTransformGizmo} from './transform-gizmo.js?v=20261212-editor2';
+import {arrayCopies,alignParts,mirrorPositions} from './editor-operations.js?v=20261212-editor2';
 const $=id=>document.getElementById(id), clone=v=>structuredClone(v);
 const base='https://jeqbyhzbpivscsduwkcj.supabase.co/functions/v1/', apiKey='sb_publishable_yEaGo1wDqb4qehdi702eMQ_ZqyVcHuf';
 const token=()=>{let bridge=null;try{bridge=readStudioBridge(sessionStorage);}catch{}if(bridge)return bridge;try{return readStudioToken(localStorage);}catch{return null;}};
@@ -30,6 +31,30 @@ let desiredAz=.8,desiredEl=.65,desiredRadius=16,desiredTarget=new THREE.Vector3(
 const pointers=new Map(),dummy=new THREE.Object3D(),ray=new THREE.Raycaster();
 let selectionBox=null,materialPool=new Map(),selectionMap=new Map(),gizmo=null,transformMode="move",editGesture=null;
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+let extraSelection=new Set(),editorMeta={groups:[],names:{},hidden:[],locked:[]},isolated=null;
+const emptyMeta=()=>({groups:[],names:{},hidden:[],locked:[]});
+function readMeta(key){try{const v=JSON.parse(localStorage.getItem('smcity-editor-meta:'+SOURCE_REVISION+':'+key)||'null');return v&&Array.isArray(v.groups)&&Array.isArray(v.hidden)&&Array.isArray(v.locked)&&v.names&&typeof v.names==='object'?v:emptyMeta()}catch{return emptyMeta()}}
+function saveMeta(){try{localStorage.setItem('smcity-editor-meta:'+SOURCE_REVISION+':'+active,JSON.stringify(editorMeta))}catch(e){notice('บันทึกข้อมูลกลุ่ม/ชื่อในเครื่องไม่ได้: '+e.message)}}
+function editablePart(p){return p&&!editorMeta.locked.includes(p.id)&&!editorMeta.hidden.includes(p.id)&&(!isolated||isolated.has(p.id))}
+function chosen(){const ids=new Set([selected,...extraSelection]);return draft.filter(p=>ids.has(p.id)&&editablePart(p))}
+function setSelection(ids){const valid=new Set(draft.filter(editablePart).map(p=>p.id)),list=[...new Set(ids)].filter(id=>valid.has(id));selected=list[0]||'';extraSelection=new Set(list.slice(1))}
+function selectHit(id,toggle=false){if(!id)return;const old=chosen().map(p=>p.id);setSelection(toggle?(old.includes(id)?old.filter(x=>x!==id):[...old,id]):old.includes(id)&&old.length>1?old:[id]);updateParts();updateSelection();draw()}
+function refreshMeta(){saveMeta();updateParts();rebuild()}
+function doMeta(fn){if(!canTransform()||editGesture)return;fn();setSelection(chosen().map(p=>p.id));refreshMeta()}
+function selectGroup(id){const g=editorMeta.groups.find(g=>g.id===id);if(g){setSelection(g.parts);updateParts();updateSelection();draw()}}
+function syncGeometry(){const el=$('geometryChoice');if(!capture||!active)return;const old=el.value;el.replaceChildren(...ASSETS[active].geometries.filter(id=>capture.geometries.has(id)).map(id=>{const g=capture.geometries.get(id);return new Option((id===capture.box?'Box':g.type||'Geometry')+' · '+id,id)}));el.value=[...el.options].some(o=>o.value===old)?old:capture.box}
+function syncGroups(){const el=$('partGroups'),old=el.value;el.replaceChildren(new Option('เลือกกลุ่ม',''),...editorMeta.groups.filter(g=>g.parts.some(id=>draft.some(p=>p.id===id))).map(g=>new Option(g.name+' ('+g.parts.filter(id=>draft.some(p=>p.id===id)).length+')',g.id)));el.value=old}
+function selectionBounds(){const b=new THREE.Box3();for(const p of chosen()){const item=selectionMap.get(p.id);if(!item)continue;if(!item.geometry.boundingBox)item.geometry.computeBoundingBox();b.union(item.geometry.boundingBox.clone().applyMatrix4(item.matrix))}return b}
+function groupCandidates(g,p){
+ const primary=g.original,origin=new THREE.Vector3(primary.x,primary.y,primary.z),dest=new THREE.Vector3(p.x,p.y,p.z);
+ const oldQ=new THREE.Quaternion().setFromEuler(new THREE.Euler(primary.rx,primary.ry,primary.rz)),newQ=new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rx,p.ry,p.rz)),deltaQ=newQ.clone().multiply(oldQ.clone().invert());
+ const scale=new THREE.Vector3(p.sx/primary.sx,p.sy/primary.sy,p.sz/primary.sz);
+ return g.members.map(m=>{if(m.id===primary.id)return p;const q={...m};let pos=new THREE.Vector3(m.x,m.y,m.z).sub(origin);
+ if(g.drag.mode==='rotate'){pos.applyQuaternion(deltaQ);const r=new THREE.Euler().setFromQuaternion(deltaQ.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(m.rx,m.ry,m.rz))));q.rx=r.x;q.ry=r.y;q.rz=r.z}
+ if(g.drag.mode==='scale'){pos.applyQuaternion(oldQ.clone().invert()).multiply(scale).applyQuaternion(oldQ);q.sx*=scale.x;q.sy*=scale.y;q.sz*=scale.z}
+ pos.add(dest);q.x=pos.x;q.y=pos.y;q.z=pos.z;return q})
+}
+
 function panCamera(dx,dy){
  const height=Math.max(1,$('view').clientHeight),step=2*desiredRadius*Math.tan(camera.fov*Math.PI/360)/height;
  const right=new THREE.Vector3(Math.cos(desiredAz),0,-Math.sin(desiredAz));
@@ -44,7 +69,7 @@ function syncGizmo(){
  if(!gizmo)return;
  const p=draft.find(x=>x.id===selected);
  if(!manualOpen()||!canTransform()||!p||!selectionMap.has(selected)||transformMode==='select'){gizmo.hide();return}
- gizmo.show(p,transformMode);
+ gizmo.show(p,transformMode,$('axisSpace').value==='local'&&chosen().length===1);
 }
 function syncDock(){const on=manualOpen();$('dockManual').setAttribute('aria-pressed',String(on));for(const b of $('transformTools').querySelectorAll('[data-transform]'))b.setAttribute('aria-pressed',String(on&&b.dataset.transform===transformMode));}
 function selectTransform(mode){
@@ -55,7 +80,7 @@ function selectTransform(mode){
 function focusPart(){
  const p=selectionMap.get(selected);if(!p||!canTransform())return;
  if(!p.geometry.boundingBox)p.geometry.computeBoundingBox();
- const b=p.geometry.boundingBox.clone().applyMatrix4(p.matrix);
+ const b=selectionBounds();if(b.isEmpty())return;
  b.getCenter(desiredTarget);const size=b.getSize(new THREE.Vector3());
  desiredRadius=clamp(Math.max(size.x,size.y,size.z,.3)*(camera.aspect<1?2.5/camera.aspect:1.8)+.7,.6,500);draw();
 }
@@ -67,13 +92,12 @@ function previewPart(p){
  const item=selectionMap.get(p.id);if(!item)return;
  dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx,p.ry,p.rz);dummy.scale.set(p.sx,p.sy,p.sz);dummy.updateMatrix();
  item.matrix.copy(dummy.matrix);item.mesh.setMatrixAt(item.index,item.matrix);item.mesh.instanceMatrix.needsUpdate=true;item.mesh.computeBoundingSphere();
- if(selectionBox){if(!item.geometry.boundingBox)item.geometry.computeBoundingBox();selectionBox.box.copy(item.geometry.boundingBox).applyMatrix4(item.matrix)}
- gizmo.show(p,transformMode);draw();
+
 }
 function installEditorGestures(c){
  const consume=e=>{e.preventDefault();e.stopImmediatePropagation()};
  c.addEventListener('pointerdown',e=>{
-  if(e.button!==0||e.shiftKey||pointers.size||editGesture||!canTransform())return;
+  if(e.button!==0||e.shiftKey||e.ctrlKey||e.metaKey||pointers.size||editGesture||!canTransform())return;
   const rr=pointerRay(e,c);
   if(functionalOpen()&&functionalLayout&&!layoutFlight){
    const hit=ray.intersectObjects(routeGroup.children,false).find(x=>x.object.userData.layoutHandle);
@@ -86,13 +110,13 @@ function installEditorGestures(c){
    let p=draft.find(x=>x.id===selected),h=handle;
    if(!h&&transformMode==='move'){
     const hit=ray.intersectObjects(group.children,false)[0],id=hit&&hit.object.userData.partIds?.[hit.instanceId];
-    if(!id)return;p=draft.find(x=>x.id===id);if(!p)return;selected=id;updateParts();updateSelection();h='ground';
+    if(!id)return;selectHit(id);p=draft.find(x=>x.id===selected);if(!p)return;h='ground';
    }
    if(!h||!p)return;
    // Freeze the orbit interpolation during an edit; screen-space axes remain stable.
    desiredAz=az;desiredEl=el;desiredRadius=radius;desiredTarget.copy(target);
-   const drag=gizmo.begin(p,transformMode,h,e,rr);if(!drag)return;
-   editGesture={kind:'part',id:e.pointerId,asset:active,original:clone(p),candidate:null,drag};
+   const drag=gizmo.begin(p,transformMode,h,e,rr,$('axisSpace').value==='local'&&chosen().length===1);if(!drag)return;
+   editGesture={kind:'part',id:e.pointerId,asset:active,original:clone(p),members:clone(chosen()),candidate:null,drag};
   }else return;
   c.setPointerCapture(e.pointerId);c.classList.add('transforming');consume(e);
  },true);
@@ -102,7 +126,7 @@ function installEditorGestures(c){
   const rr=pointerRay(e,c),snap=$('transformSnap').checked;
   if(g.kind==='part'){
    const p=gizmo.apply(g.drag,e,rr,snap);if(!p)return;
-   g.candidate=p;previewPart(p);
+   const parts=groupCandidates(g,p);if(parts.some(v=>keys.some(k=>!Number.isFinite(v[k])||Math.abs(v[k])>500||(k.startsWith('s')&&v[k]<=0))))return;g.candidate=parts;for(const v of parts)previewPart(v);if(selectionBox)selectionBox.box.copy(selectionBounds());gizmo.show(p,transformMode,$('axisSpace').value==='local'&&parts.length===1);draw();
   }else{
    const pt=rr.intersectPlane(g.plane,new THREE.Vector3());if(!pt)return;
    const next=clone(g.original),t=CATALOG[active],round=x=>Math.round(x*20)/20,dx=pt.x-g.start.x,dz=pt.z-g.start.z;
@@ -116,8 +140,8 @@ function installEditorGestures(c){
   if(c.hasPointerCapture(e.pointerId))c.releasePointerCapture(e.pointerId);
   if(g.asset!==active)return;
   if(g.kind==='part'){
-   const p=g.candidate;
-   if(commit&&p&&canTransform()&&keys.some(k=>Math.abs(p[k]-g.original[k])>1e-7)){change(()=>{const part=draft.find(x=>x.id===g.original.id);if(!part)throw Error('ชิ้นส่วนไม่อยู่ใน Draft');for(const k of keys)part[k]=p[k]});rebuild();}
+   const parts=g.candidate;
+   if(commit&&parts&&canTransform()&&parts.some((p,i)=>keys.some(k=>Math.abs(p[k]-g.members[i][k])>1e-7))){change(()=>{for(const p of parts){const part=draft.find(x=>x.id===p.id);if(!editablePart(part))throw Error('ชิ้นส่วนไม่พร้อมแก้ไข');for(const k of keys)part[k]=p[k]}});rebuild();}
    else rebuild();
   }else{
    if(commit&&g.candidate&&JSON.stringify(g.candidate)!==JSON.stringify(g.original))void editLayout(l=>Object.assign(l,g.candidate));
@@ -178,7 +202,7 @@ function init3D(){
    const rect=c.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);
    const hit=ray.intersectObjects(group.children,false)[0];
    const id=hit&&hit.object.userData.partIds?.[hit.instanceId];
-   if(id){selected=id;updateParts();updateSelection();draw();}
+   if(id)selectHit(id,e.ctrlKey||e.metaKey);
   }
   if(!pointers.size)c.classList.remove('dragging');
  }
@@ -202,7 +226,7 @@ function clear(g){
 function rebuildBatches(parts){
  clear(group);for(const material of materialPool.values())material.dispose();materialPool.clear();selectionMap.clear();
  const batches=new Map();
- for(const {p,locked} of parts){
+ for(const item of parts){const p=item.p;if(!item.locked&&!showOriginal&&!aiPreview&&(editorMeta.hidden.includes(p.id)||(isolated&&!isolated.has(p.id))))continue;const locked=item.locked||(!showOriginal&&!aiPreview&&editorMeta.locked.includes(p.id));
   const geometry=capture.geometries.get(p.geometry);if(!geometry||p.glow&&!night)continue;
   const mk=JSON.stringify([p.color,p.finish,p.glow,night]),key=geometry.uuid+'|'+mk;
   if(!batches.has(key))batches.set(key,{geometry,mk,p,items:[]});batches.get(key).items.push({p,locked});
@@ -217,9 +241,7 @@ function rebuildBatches(parts){
 }
 function updateSelection(){
  if(selectionBox){scene.remove(selectionBox);selectionBox.geometry.dispose();selectionBox.material.dispose();selectionBox=null}
- gizmo?.hide();if(showOriginal||aiPreview)return;const part=selectionMap.get(selected);if(!part)return;
- if(!part.geometry.boundingBox)part.geometry.computeBoundingBox();
- const bounds=part.geometry.boundingBox.clone().applyMatrix4(part.matrix);
+ gizmo?.hide();if(showOriginal||aiPreview)return;const bounds=selectionBounds();if(bounds.isEmpty())return;
  selectionBox=new THREE.Box3Helper(bounds,0x57e9d2);selectionBox.material.depthTest=false;selectionBox.renderOrder=100;scene.add(selectionBox);syncGizmo();
 }
 function marker(x,z,w,d,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.025,d),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.46,depthWrite:false}));m.position.set(x,.125,z);m.userData.ownedGeometry=true;overlay.add(m)}
@@ -231,12 +253,17 @@ function rebuild(){if(!capture)return;clear(overlay);rebuildBatches([...capture.
 }
 function syncPlotGrid(t){const layout=plotGrid(t.plotWidth,t.plotHeight);grid.position.set(layout.outerCenter[0],-.025,layout.outerCenter[1]);for(const [mesh,points] of [[plotLines,layout.inner],[plotBorder,layout.border]]){mesh.geometry.dispose();mesh.geometry=new THREE.BufferGeometry();mesh.geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));} $('plotSize').textContent=t.plotWidth+' × '+t.plotHeight+' ช่อง';}
 function cameraHome(top=false){if(!active||!capture)return;const t=CATALOG[active];const bounds=new THREE.Box3().setFromObject(group);if(bounds.isEmpty())bounds.set(new THREE.Vector3(0,0,0),new THREE.Vector3(t.plotWidth,1,t.plotHeight));const size=bounds.getSize(new THREE.Vector3());bounds.getCenter(desiredTarget);const extent=Math.max(size.x,size.y,size.z,1);desiredRadius=clamp(extent*(camera.aspect<1?2.5/camera.aspect:1.65)+1.5,.6,500);desiredAz=top===true?0:.8;desiredEl=top===true?Math.PI/2-.002:.65;draw()}
-function updateParts(){const el=$('parts');el.replaceChildren();const q=$('partSearch').value.trim().toLowerCase();for(const p of draft){if(q&&p.id!==selected&&![p.id,p.role,p.finish,p.color].some(v=>String(v).toLowerCase().includes(q)))continue;const o=new Option(p.id+' · '+p.finish+' · '+p.role,p.id);el.add(o)}el.value=selected;const p=draft.find(v=>v.id===selected);$('properties').replaceChildren();if(!p)return;
- for(const k of keys){const l=document.createElement('label'),i=document.createElement('input');l.textContent=k;i.type='number';i.step='.05';i.value=p[k];i.disabled=showOriginal||!!aiPreview;i.onchange=()=>{const n=Number(i.value);if(!Number.isFinite(n)||(k.startsWith('s')&&n<=0)){i.value=p[k];return}change(()=>p[k]=n)};l.append(i);$('properties').append(l)}
- for(const k of ['color','finish','role']){const l=document.createElement('label'),i=k==='role'?document.createElement('select'):document.createElement('input');l.textContent=k;if(k==='role')for(const v of roles)i.add(new Option(v,v));i.value=p[k];if(k==='color'&&/^#[0-9a-f]{6}$/i.test(p.color))i.type='color';i.disabled=showOriginal||!!aiPreview;i.onchange=()=>change(()=>p[k]=i.value);l.append(i);$('properties').append(l)}
+function updateParts(){
+ const ids=new Set(chosen().map(p=>p.id)),el=$('parts');el.replaceChildren();const q=$('partSearch').value.trim().toLowerCase();
+ for(const p of draft){const name=editorMeta.names[p.id]||p.id;if(q&&!ids.has(p.id)&&![name,p.id,p.role,p.finish,p.color].some(v=>String(v).toLowerCase().includes(q)))continue;
+ const o=new Option((editorMeta.hidden.includes(p.id)?'◌ ':editorMeta.locked.includes(p.id)?'🔒 ':'')+name+' · '+p.finish+' · '+p.role,p.id);o.selected=ids.has(p.id);o.disabled=!editablePart(p);el.add(o)}
+ $('selectionSummary').textContent=ids.size+' ชิ้นที่เลือก · '+editorMeta.hidden.filter(id=>draft.some(p=>p.id===id)).length+' ซ่อน · '+editorMeta.locked.filter(id=>draft.some(p=>p.id===id)).length+' ล็อก';
+ syncGroups();const p=draft.find(v=>v.id===selected&&editablePart(v));$('properties').replaceChildren();if(!p)return;
+ for(const k of keys){const l=document.createElement('label'),i=document.createElement('input');l.textContent=k;i.type='number';i.step='.05';i.value=p[k];i.disabled=showOriginal||!!aiPreview||ids.size>1;i.title=ids.size>1?'ใช้แกนจับลากเพื่อปรับหลายชิ้น':'';i.onchange=()=>{const n=Number(i.value);if(!Number.isFinite(n)||(k.startsWith('s')&&n<=0)){i.value=p[k];return}change(()=>p[k]=n)};l.append(i);$('properties').append(l)}
+ for(const k of ['color','finish','role']){const l=document.createElement('label'),i=k==='role'?document.createElement('select'):document.createElement('input');l.textContent=k;if(k==='role')for(const v of roles)i.add(new Option(v,v));i.value=p[k];if(k==='color'&&/^#[0-9a-f]{6}$/i.test(p.color))i.type='color';i.disabled=showOriginal||!!aiPreview;i.onchange=()=>change(()=>{for(const part of chosen())part[k]=i.value});l.append(i);$('properties').append(l)}
 }
-function change(fn){if(showOriginal||loading||switching||!active||aiPreview)return;const old=clone(draft),oldSelection=selected;try{fn();validate(draft)}catch(e){draft=old;selected=oldSelection;notice(e.message);updateParts();return}history.push(old);if(history.length>35)history.shift();future=[];changed()}
-function changed(){clearAIPreview(false);dirty=true;localDirty=true;editEpoch++;requestId=crypto.randomUUID();updateParts();rebuild();void persistLocal();}
+function change(fn){if(showOriginal||loading||switching||!active||aiPreview)return;const old=clone(draft),oldSelection=selected,oldExtra=new Set(extraSelection);try{fn();validate(draft)}catch(e){draft=old;selected=oldSelection;extraSelection=oldExtra;notice(e.message);updateParts();return}history.push(old);if(history.length>35)history.shift();future=[];changed()}
+function changed(){setSelection(chosen().map(p=>p.id));clearAIPreview(false);dirty=true;localDirty=true;editEpoch++;requestId=crypto.randomUUID();updateParts();rebuild();void persistLocal();}
 async function persistLocal(){
  if(!active||!localDirty)return true;
  if(localFlight){const ok=await localFlight;if(!ok)return false;return localDirty?persistLocal():true}
@@ -285,7 +312,7 @@ async function selectAsset(key){
   if(localDirty||localFlight){if(!await persistLocal()||localDirty){notice('กรุณาบันทึกในเครื่องหรือ Export JSON ก่อนเปลี่ยนอาคาร');return;}}
   loading=true;const epoch=++selectEpoch;
   const next=captureStudioBuilding(key,CATALOG,KINDS,{lotPoint,lotSlots,parkingVisuals});
-  active=key;capture=next;await loadFunctionalLayout(key);syncPlotGrid(CATALOG[key]);original=next.editable.map(p=>({...p,role:'architecture'}));draft=clone(original);selected=draft[0]?.id||'';
+  active=key;capture=next;editorMeta=readMeta(key);extraSelection.clear();isolated=null;syncGeometry();await loadFunctionalLayout(key);syncPlotGrid(CATALOG[key]);original=next.editable.map(p=>({...p,role:'architecture'}));draft=clone(original);selected=draft[0]?.id||'';
   history=[];future=[];dirty=false;localDirty=false;showOriginal=false;editEpoch++;requestId=null;lastSaved='';lastSavedId=null;
   const published=resolveFinal(key,STUDIO_FINAL_MODELS,capture);
   $('publishedState').textContent=published?'Final: '+published.id:'Final: Original';$('restoreFinal').disabled=!published;updateReleaseOptions();
@@ -297,7 +324,7 @@ async function selectAsset(key){
   status(local?'เปิดแบบร่างในเครื่องแล้ว':'เปิดโมเดลต้นฉบับ / Final แล้ว');syncTrafficUI();rebuildTrafficOverlay();
   if(!$('panelTabs').querySelector('[data-panel="history"]').getAttribute('aria-pressed')?.includes('false'))void loadVersions();
  }catch(e){notice('เปิดอาคารหรือโหลดแบบร่างไม่ได้: '+e.message)}
- finally{loading=false;switching=false}
+ finally{loading=false;switching=false;syncGizmo();draw()}
 }
 async function loadVersions(){
  const key=active,epoch=selectEpoch;$('versions').replaceChildren(new Option('เลือกเวอร์ชัน',''));
@@ -323,11 +350,33 @@ async function saveRevision(){
  try{await saveFlight}finally{saveFlight=null;}
 }
 $('refreshVersions').onclick=()=>loadVersions();
-$('search').oninput=catalog;$('parts').onchange=()=>{selected=$('parts').value;updateParts();updateSelection();draw()};
+$('search').oninput=catalog;$('parts').onchange=()=>{setSelection([...$('parts').selectedOptions].map(o=>o.value));updateParts();updateSelection();draw()};
 $('original').onclick=()=>{showOriginal=!showOriginal;updateParts();rebuild()};$('night').onclick=()=>{night=!night;rebuild()};$('layers').onclick=()=>{layers=!layers;rebuild()};$('home').onclick=()=>cameraHome();$('topView').onclick=()=>cameraHome(true);
 $('undo').onclick=()=>{if(!history.length||showOriginal||loading||switching||aiPreview)return;future.push(clone(draft));draft=history.pop();changed()};$('redo').onclick=()=>{if(!future.length||showOriginal||loading||switching||aiPreview)return;history.push(clone(draft));draft=future.pop();changed()};
-$('add').onclick=()=>change(()=>{const t=CATALOG[active];selected='new-'+crypto.randomUUID();draft.push({id:selected,layer:'visual',geometry:capture.box,role:'architecture',color:'#a3b2bc',finish:'matte',glow:false,x:t.plotWidth/2,y:1,z:t.plotHeight/2,sx:1,sy:1,sz:1,rx:0,ry:0,rz:0})});
-$('duplicate').onclick=()=>{const p=draft.find(x=>x.id===selected);if(p)change(()=>{selected='new-'+crypto.randomUUID();draft.push({...p,id:selected})})};$('remove').onclick=()=>change(()=>{draft=draft.filter(p=>p.id!==selected);selected=draft[0]?.id||''});
+function freshId(){return 'new-'+crypto.randomUUID()}
+function addCopies(copies){if(!copies.length)return;if(draft.length+copies.length>ASSETS[active].limit)throw Error('เกินงบชิ้นส่วนของอาคาร');const next=copies.map(p=>({...p,id:freshId()}));draft.push(...next);setSelection(next.map(p=>p.id))}
+$('add').onclick=()=>{if(!canTransform())return;if(!manualOpen())showPanel('manual');change(()=>{const t=CATALOG[active];const id=freshId();draft.push({id,layer:'visual',geometry:$('geometryChoice').value||capture.box,role:'architecture',color:'#a3b2bc',finish:'matte',glow:false,x:t.plotWidth/2,y:1,z:t.plotHeight/2,sx:1,sy:1,sz:1,rx:0,ry:0,rz:0});isolated=null;setSelection([id])})};
+$('duplicate').onclick=()=>change(()=>addCopies(chosen()));
+$('remove').onclick=()=>{const ids=new Set(chosen().map(p=>p.id));if(!ids.size)return;if(ids.size>1&&!confirm('ลบ '+ids.size+' ชิ้น? Undo ได้'))return;change(()=>{draft=draft.filter(p=>!ids.has(p.id));setSelection([])})};
+$('advancedDock').onclick=()=>{showPanel('manual');$('advancedTools').open=true;$('advancedTools').scrollIntoView({block:'nearest'})};
+$('selectAllParts').onclick=()=>{if(!canTransform())return;setSelection(draft.filter(editablePart).map(p=>p.id));updateParts();updateSelection();draw()};
+$('clearParts').onclick=()=>{setSelection([]);updateParts();updateSelection();draw()};
+$('groupParts').onclick=()=>{if(!canTransform()||chosen().length<2)return;const name=prompt('ชื่อกลุ่ม','กลุ่ม '+(editorMeta.groups.length+1));if(!name?.trim())return;doMeta(()=>editorMeta.groups.push({id:crypto.randomUUID(),name:name.trim().slice(0,80),parts:chosen().map(p=>p.id)}))};
+$('ungroupParts').onclick=()=>{const id=$('partGroups').value;if(id)doMeta(()=>{editorMeta.groups=editorMeta.groups.filter(g=>g.id!==id)})};
+$('partGroups').onchange=()=>selectGroup($('partGroups').value);
+$('hideParts').onclick=()=>doMeta(()=>{editorMeta.hidden=[...new Set([...editorMeta.hidden,...chosen().map(p=>p.id)])]});
+$('lockParts').onclick=()=>doMeta(()=>{editorMeta.locked=[...new Set([...editorMeta.locked,...chosen().map(p=>p.id)])]});
+$('isolateParts').onclick=()=>doMeta(()=>{const ids=chosen().map(p=>p.id);if(ids.length)isolated=new Set(ids)});
+$('showParts').onclick=()=>doMeta(()=>{editorMeta.hidden=[];isolated=null});
+$('unlockParts').onclick=()=>doMeta(()=>{editorMeta.locked=[]});
+$('renamePart').onclick=()=>{if(!canTransform()||chosen().length!==1)return;const p=chosen()[0],name=prompt('ชื่อชิ้นส่วน',editorMeta.names[p.id]||p.id);if(name!==null)doMeta(()=>{editorMeta.names[p.id]=name.trim().slice(0,80)})};
+$('axisSpace').onchange=()=>{syncGizmo();draw()};
+const materials={concrete:{color:'#a3a7aa',finish:'matte'},glass:{color:'#6da9c7',finish:'glass'},metal:{color:'#a4b1be',finish:'metal'},wood:{color:'#9c704e',finish:'matte'},white:{color:'#f0eee7',finish:'matte'}};
+$('applyMaterial').onclick=()=>{const m=materials[$('materialChoice').value];if(m&&chosen().length)change(()=>{for(const p of chosen())Object.assign(p,m)})};
+$('arrayParts').onclick=()=>{if(!chosen().length)return;change(()=>addCopies(arrayCopies(chosen(),['X','Y','Z'].map(a=>Number($('array'+a).value)),['X','Y','Z'].map(a=>Number($('arrayD'+a).value)),ASSETS[active].limit-draft.length)))};
+for(const [id,mode] of [['alignMin','min'],['alignMid','mid'],['alignMax','max'],['distributeParts','distribute']])$(id).onclick=()=>{if(chosen().length<2)return;change(()=>alignParts(chosen(),$('alignAxis').value,mode))};
+$('mirrorParts').onclick=()=>{if(!chosen().length)return;change(()=>addCopies(mirrorPositions(chosen(),$('alignAxis').value,Number($('mirrorPlane').value))))};
+
 function clearAIPreview(render=true){
  aiPreview=null;$('aiReview').hidden=true;$('aiApply').disabled=true;$('aiCancel').disabled=true;
  if(render&&capture){updateParts();rebuild();}
@@ -366,9 +415,9 @@ $('aiApply').onclick=()=>{
 $('save').onclick=()=>saveRevision();$('restore').onclick=async()=>{const id=$('versions').value,key=active,epoch=editEpoch;if(!id||loading||switching||aiPreview)return;try{const r=await request('smgame-asset-studio','get',{id,assetKey:key});if(key!==active||epoch!==editEpoch||switching)return;const p=validateEnvelope(r.model);if(confirm('กู้คืนแบบร่างนี้หรือไม่?')){showOriginal=false;change(()=>draft=clone(p))}}catch(e){notice(e.message)}};
 function downloadJSON(value,name){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 $('export').onclick=()=>{if(active)downloadJSON(envelope(),active+'.draft.json')};
-function restoreOriginalDraft(){if(!active||!capture||loading||switching||aiPreview||editGesture||publishBusy)return;const name=CATALOG[active].name;if(!confirm('เริ่มแก้โมเดล '+name+' ใหม่จากต้นฉบับ?\nเปลี่ยนเฉพาะ Draft กราฟิกของอาคารนี้ในเครื่อง ย้อนกลับด้วย Undo ได้ ไม่เปลี่ยน Layout, Supabase หรือเกมหลัก'))return;showOriginal=false;change(()=>{draft=clone(original);selected=draft[0]?.id||''});notice('คืนโมเดล '+name+' เป็นต้นฉบับแล้ว · Undo ได้ · ยังไม่ส่ง Supabase');}
+function restoreOriginalDraft(){if(!active||!capture||loading||switching||aiPreview||editGesture||publishBusy)return;const name=CATALOG[active].name;if(!confirm('เริ่มแก้โมเดล '+name+' ใหม่จากต้นฉบับ?\nเปลี่ยนเฉพาะ Draft กราฟิกของอาคารนี้ในเครื่อง ย้อนกลับด้วย Undo ได้ ไม่เปลี่ยน Layout, Supabase หรือเกมหลัก'))return;showOriginal=false;change(()=>{draft=clone(original);extraSelection.clear();isolated=null;selected=draft.find(editablePart)?.id||''});notice('คืนโมเดล '+name+' เป็นต้นฉบับแล้ว · Undo ได้ · ยังไม่ส่ง Supabase');}
 $('restoreOriginal').onclick=restoreOriginalDraft;$('resetModelDraft').onclick=restoreOriginalDraft;
-$('restoreFinal').onclick=()=>{if(!active||loading||switching||aiPreview)return;const released=resolveFinal(active,STUDIO_FINAL_MODELS,capture);if(!released)return;if(!confirm('นำ Final ที่เผยแพร่อยู่กลับมาเป็น Draft?'))return;showOriginal=false;change(()=>{draft=clone(released.parts);selected=draft[0]?.id||''});};
+$('restoreFinal').onclick=()=>{if(!active||loading||switching||aiPreview)return;const released=resolveFinal(active,STUDIO_FINAL_MODELS,capture);if(!released)return;if(!confirm('นำ Final ที่เผยแพร่อยู่กลับมาเป็น Draft?'))return;showOriginal=false;change(()=>{draft=clone(released.parts);extraSelection.clear();isolated=null;selected=draft.find(editablePart)?.id||''});};
 $('backupOriginal').onclick=()=>{if(active)downloadJSON({schemaVersion:1,sourceRevision:SOURCE_REVISION,assetKey:active,parts:clone(original)},active+'.original.json')};
 $('prepareFinal').onclick=async()=>{if(!active||loading||switching||aiPreview)return;const epoch=editEpoch,key=active;const b=$('prepareFinal');b.disabled=true;try{if(!confirm('เตรียมแพ็กเกจ Final ของอาคารนี้? เกมจริงยังไม่เปลี่ยนจนกว่าจะอนุมัติและเผยแพร่ผ่าน GitHub'))return;if(functionalChanged())throw Error('Layout ทดลองยังไม่รองรับการเผยแพร่');if(capture.effects?.length)throw Error('อาคารนี้มีเอฟเฟกต์พิเศษ ต้องตรวจการรองรับก่อนเผยแพร่');if(!draft.length)throw Error('โมเดลไม่มีชิ้นส่วน');if(localDirty&&!await persistLocal())throw Error('ยังบันทึกแบบร่างในเครื่องไม่สำเร็จ');if(epoch!==editEpoch||key!==active)throw Error('แบบร่างเปลี่ยนระหว่างเตรียม Final');const revisionId=lastSaved===JSON.stringify(envelope())&&lastSavedId?lastSavedId:requestId||crypto.randomUUID();const pkg={releaseVersion:1,revisionId,originalFingerprint:modelFingerprint({schemaVersion:1,sourceRevision:SOURCE_REVISION,assetKey:active,parts:original}),model:envelope()};downloadJSON(pkg,active+'.'+revisionId+'.final.json');$('releaseInfo').textContent='Final candidate: '+revisionId+' · '+key;notice('เตรียม Final แล้ว ส่ง Revision ID ให้ผู้ดูแลเพื่อทดสอบและอนุมัติ GitHub · ยังไม่เผยแพร่');}catch(e){notice(e.message)}finally{b.disabled=false}};
 let publishBusy=false,publisherReady=false;
