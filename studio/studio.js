@@ -1,6 +1,7 @@
 import * as THREE from '../dist/vendor/three.module.js';
 import {captureStudioBuilding} from '../dist/renderer3d.js';
 import {CATALOG,KINDS,lotPoint,lotSlots,parkingVisuals,SOURCE_REVISION} from './registry.js';
+import {checkModel,ASSETS} from '../supabase/functions/smgame-asset-studio/schema.js';
 const $=id=>document.getElementById(id), clone=v=>structuredClone(v);
 const base='https://jeqbyhzbpivscsduwkcj.supabase.co/functions/v1/', apiKey='sb_publishable_yEaGo1wDqb4qehdi702eMQ_ZqyVcHuf';
 const token=()=>localStorage.getItem('smcity-simple-session-v1');
@@ -10,7 +11,7 @@ async function request(endpoint,action,fields={}){
  const data=await res.json();if(!res.ok)throw Error(data.message||'HTTP '+res.status);return data;
 }
 const notice=s=>{$('notice').textContent=s||'';}, status=s=>{$('status').textContent=s;};
-let active='',capture,original=[],draft=[],selected='',history=[],future=[],showOriginal=false,night=false,layers=true,dirty=false,saveTimer=0,editEpoch=0;
+let active='',capture,original=[],draft=[],selected='',history=[],future=[],showOriginal=false,night=false,layers=true,dirty=false,saveTimer=0,editEpoch=0,saveFlight=null,selectEpoch=0,loading=false,requestId=null,lastSaved='',pendingSave=null;
 let scene,camera,renderer,group,overlay,grid,hemi,sun,az=.8,el=.65,radius=16,target=new THREE.Vector3(),drag=null,scheduled=false;
 const roles=['architecture','wall','window','roof','column','door','decoration','light','unknown'];
 const keys=['x','y','z','sx','sy','sz','rx','ry','rz'];
@@ -37,38 +38,71 @@ function make(p,locked=false){const geometry=capture.geometries.get(p.geometry);
 function marker(x,z,w,d,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.025,d),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.46,depthWrite:false}));m.position.set(x,.125,z);m.userData.ownedGeometry=true;overlay.add(m)}
 function rebuild(){if(!capture)return;clear(group);clear(overlay);for(const p of capture.locked)make(p,true);for(const p of showOriginal?original:draft)make(p);
  const t=CATALOG[active],b={key:active,id:1,x:0,y:0,rotation:0};
- if(layers){for(const slot of lotSlots(b))marker(slot.u,slot.v,Math.max(.12,t.parkingPitch-.045),1.02,0xffd069);for(const rect of parkingVisuals(b))if(rect.color==='#58666a'||rect.color==='#465e65')marker(rect.u,rect.v,rect.w,rect.h,0x45aef5);for(const [u,c] of [[t.frontageEntranceU??.45,0x54e59b],[t.frontageExitU??t.plotWidth-.45,0xff856a]])marker(u,t.plotHeight-.15,.32,.30,c)}
+ if(layers){for(const slot of lotSlots(b))marker(slot.u,slot.v,Math.max(.12,t.parkingPitch-.045),1.02,0xffd069);for(const rect of parkingVisuals(b))if(rect.color==='#58666a'||rect.color==='#465e65')marker(rect.u,rect.v,rect.w,rect.h,0x45aef5);for(const [u,c] of [[t.frontageEntranceU??.45,0x54e59b],...(t.dualParking?[[t.parkingExitA,0xff856a],[t.parkingExitB,0xff856a]]:[[t.frontageExitU??t.plotWidth-.45,0xff856a]])])marker(u,t.plotHeight-.15,.32,.30,c)}
  scene.background=new THREE.Color(night?0x101b32:0x8ca9b9);hemi.intensity=night?.42:2;sun.intensity=night?.25:2;
- $('metrics').textContent=t.name+' · '+t.plotWidth+' × '+t.plotHeight+' · '+t.parkingCapacity+' ช่องจอด · '+draft.length+' ชิ้นส่วน · '+(showOriginal?'Original':'Draft')+' · Functional layer: '+(layers?'ON':'OFF');draw()
+ $('metrics').textContent=t.name+' · '+t.plotWidth+' × '+t.plotHeight+' · '+t.parkingCapacity+' ช่องจอด · '+draft.length+' ชิ้นส่วน · '+(showOriginal?'Original':'Draft')+' · งบชิ้นส่วน '+ASSETS[active].limit+' · Functional layer: '+(layers?'ON':'OFF');draw()
 }
 function cameraHome(){const t=CATALOG[active];target.set(t.plotWidth/2,Math.min(3,Math.max(...draft.map(p=>p.y),0)/2),t.plotHeight/2);radius=Math.max(t.plotWidth,t.plotHeight,Math.max(...draft.map(p=>p.y+p.sy),0))*1.65+4;az=.8;el=.65;draw()}
 function updateParts(){const el=$('parts');el.replaceChildren();for(const p of draft){const o=new Option(p.id+' · '+p.role,p.id);el.add(o)}el.value=selected;const p=draft.find(v=>v.id===selected);$('properties').replaceChildren();if(!p)return;
  for(const k of keys){const l=document.createElement('label'),i=document.createElement('input');l.textContent=k;i.type='number';i.step='.05';i.value=p[k];i.disabled=showOriginal;i.onchange=()=>{const n=Number(i.value);if(!Number.isFinite(n)||(k.startsWith('s')&&n<=0)){i.value=p[k];return}change(()=>p[k]=n)};l.append(i);$('properties').append(l)}
  for(const k of ['color','finish','role']){const l=document.createElement('label'),i=k==='role'?document.createElement('select'):document.createElement('input');l.textContent=k;if(k==='role')for(const v of roles)i.add(new Option(v,v));i.value=p[k];if(k==='color'&&/^#[0-9a-f]{6}$/i.test(p.color))i.type='color';i.disabled=showOriginal;i.onchange=()=>change(()=>p[k]=i.value);l.append(i);$('properties').append(l)}
 }
-function change(fn){if(showOriginal)return;const old=clone(draft);fn();try{validate(draft)}catch(e){draft=old;notice(e.message);updateParts();return}history.push(old);if(history.length>35)history.shift();future=[];changed()}
-function changed(){dirty=true;editEpoch++;updateParts();rebuild();clearTimeout(saveTimer);saveTimer=setTimeout(()=>saveRevision(false),1800)}
-function validate(parts){if(!Array.isArray(parts)||parts.length>Math.max(10000,original.length+1000))throw Error('จำนวนชิ้นส่วนเกินขอบเขต');const ids=new Set(),t=CATALOG[active];for(const p of parts){
- if(!p||typeof p.id!=='string'||p.id.length>80||ids.has(p.id)||p.layer!=='visual'||!capture.geometries.has(p.geometry)||!roles.includes(p.role)||typeof p.color!=='string'||!/^#[0-9a-f]{6}$/i.test(p.color)||typeof p.finish!=='string'||p.finish.length>80||typeof p.glow!=='boolean')throw Error('ข้อมูลชิ้นส่วนไม่ถูกต้อง: '+(p?.id||'?'));
- ids.add(p.id);for(const k of keys)if(!Number.isFinite(p[k])||Math.abs(p[k])>500||(k.startsWith('s')&&p[k]<=0))throw Error('ขนาดหรือตำแหน่งไม่ถูกต้อง: '+p.id);
- if(p.x<-.5||p.z<-.5||p.x>t.plotWidth+.5||p.z>t.plotHeight+.5)throw Error('จุดศูนย์กลางชิ้นส่วนอยู่นอกแปลง: '+p.id);
- }}
+function change(fn){if(showOriginal||loading||!active)return;const old=clone(draft);fn();try{validate(draft)}catch(e){draft=old;notice(e.message);updateParts();return}history.push(old);if(history.length>35)history.shift();future=[];changed()}
+function changed(){dirty=true;editEpoch++;requestId=crypto.randomUUID();updateParts();rebuild();clearTimeout(saveTimer);saveTimer=setTimeout(()=>saveRevision(false),5000)}
+function validate(parts){checkModel({schemaVersion:1,sourceRevision:SOURCE_REVISION,assetKey:active,parts});}
 function envelope(){return {schemaVersion:1,sourceRevision:SOURCE_REVISION,assetKey:active,parts:clone(draft)}}
 function validateEnvelope(v){if(v?.schemaVersion!==1||v.sourceRevision!==SOURCE_REVISION||v.assetKey!==active)throw Error('JSON ไม่ตรงกับอาคารหรือ source revision');validate(v.parts);return v.parts}
 function catalog(){const q=$('search').value.toLowerCase();$('catalog').replaceChildren();for(const t of Object.values(CATALOG)){if(![t.name,t.key].some(v=>v.toLowerCase().includes(q)))continue;const b=document.createElement('button');b.textContent=t.name+(t.legacyOnly?' · Legacy':'');b.classList.toggle('active',t.key===active);b.onclick=()=>selectAsset(t.key);$('catalog').append(b)}}
-async function selectAsset(key){if(key===active)return;if(dirty&&!confirm('แบบร่างยังไม่ได้บันทึก เปลี่ยนอาคารโดยไม่เก็บงานหรือไม่?'))return;clearTimeout(saveTimer);
- try{const next=captureStudioBuilding(key,CATALOG,KINDS,{lotPoint,lotSlots,parkingVisuals});active=key;capture=next;original=next.editable.map(p=>({...p,role:'architecture'}));draft=clone(original);selected=draft[0]?.id||'';history=[];future=[];dirty=false;showOriginal=false;editEpoch++;$('assetName').textContent=CATALOG[key].name;catalog();updateParts();rebuild();cameraHome();await loadVersions()}catch(e){notice('เปิดอาคารไม่ได้: '+e.message)}
+async function selectAsset(key){
+ if(key===active||loading)return;
+ if(dirty){await saveRevision(false);if(dirty&&!confirm('บันทึกบน Supabase ไม่สำเร็จ เปลี่ยนอาคารโดยทิ้งแบบร่างที่ยังไม่บันทึกหรือไม่?'))return;}
+ if(saveFlight)await saveFlight;
+ clearTimeout(saveTimer);loading=true;const epoch=++selectEpoch;
+ try{
+  const next=captureStudioBuilding(key,CATALOG,KINDS,{lotPoint,lotSlots,parkingVisuals});
+  active=key;capture=next;original=next.editable.map(p=>({...p,role:'architecture'}));draft=clone(original);selected=draft[0]?.id||'';
+  history=[];future=[];dirty=false;showOriginal=false;editEpoch++;requestId=null;lastSaved='';
+  $('assetName').textContent=CATALOG[key].name;catalog();updateParts();rebuild();cameraHome();
+  const revisions=await loadVersions();
+  if(epoch!==selectEpoch)return;
+  const latest=revisions.find(r=>r.source_revision===SOURCE_REVISION);
+  if(latest){const r=await request('smgame-asset-studio','get',{id:latest.id,assetKey:key});if(epoch!==selectEpoch)return;draft=clone(validateEnvelope(r.model));lastSaved=JSON.stringify(envelope());selected=draft[0]?.id||'';updateParts();rebuild();}
+ }catch(e){notice('เปิดอาคารหรือโหลดแบบร่างไม่ได้: '+e.message)}
+ finally{loading=false}
 }
-async function loadVersions(){const key=active;$('versions').replaceChildren(new Option('เลือกเวอร์ชัน',''));try{const v=await request('smgame-asset-studio','list',{assetKey:key});if(key!==active)return;for(const rev of v.revisions||[])$('versions').add(new Option(new Date(rev.created_at).toLocaleString('th-TH'),rev.id));status('Supabase workspace พร้อมใช้งาน')}catch(e){status('Supabase workspace ยังไม่พร้อม');notice('ยังบันทึกแบบร่างบนเซิร์ฟเวอร์ไม่ได้: '+e.message)}}
-async function saveRevision(manual=true){if(!active||(!dirty&&!manual))return;const payload=envelope(),epoch=editEpoch;try{validate(payload.parts);await request('smgame-asset-studio','save',{model:payload});if(epoch===editEpoch){dirty=false;status('บันทึกแบบร่างแล้ว');await loadVersions()}}catch(e){status('ยังไม่ได้บันทึก');notice(e.message+' — Export draft JSON เก็บไว้ได้ชั่วคราว')}}
+async function loadVersions(){
+ const key=active,epoch=selectEpoch;$('versions').replaceChildren(new Option('เลือกเวอร์ชัน',''));
+ try{
+  const v=await request('smgame-asset-studio','list',{assetKey:key});
+  if(key!==active||epoch!==selectEpoch)return [];
+  const revisions=v.revisions||[];
+  for(const rev of revisions){const o=new Option(new Date(rev.created_at).toLocaleString('th-TH')+(rev.source_revision!==SOURCE_REVISION?' · รุ่นเก่า':''),rev.id);o.disabled=rev.source_revision!==SOURCE_REVISION;$('versions').add(o)}
+  status('Supabase workspace พร้อมใช้งาน');return revisions;
+ }catch(e){if(epoch===selectEpoch){status('Supabase workspace ยังไม่พร้อม');notice('ยังบันทึกแบบร่างบนเซิร์ฟเวอร์ไม่ได้: '+e.message)}return []}
+}
+async function saveRevision(manual=true){
+ if(!active||loading||(!dirty&&!manual))return;
+ clearTimeout(saveTimer);
+ if(saveFlight){await saveFlight;if(dirty)return saveRevision(false);return;}
+ const payload=envelope(),signature=JSON.stringify(payload),epoch=editEpoch,key=active;
+ if(signature===lastSaved){dirty=false;return;}
+ if(!dirty&&!requestId)requestId=crypto.randomUUID();
+ const id=requestId||crypto.randomUUID();requestId=id;
+ saveFlight=(async()=>{try{
+  checkModel(payload);await request('smgame-asset-studio','save',{model:payload,requestId:id});
+  if(key===active){lastSaved=signature;if(epoch===editEpoch){dirty=false;requestId=null;status('บันทึกแบบร่างแล้ว');}await loadVersions();}
+ }catch(e){if(key===active){status('ยังไม่ได้บันทึก');notice(e.message+' — Export draft JSON เก็บไว้ได้ชั่วคราว')}}})();
+ try{await saveFlight}finally{saveFlight=null;}
+ if(dirty&&epoch!==editEpoch){clearTimeout(saveTimer);saveTimer=setTimeout(()=>saveRevision(false),5000);}
+}
 $('search').oninput=catalog;$('parts').onchange=()=>{selected=$('parts').value;updateParts();rebuild()};
 $('original').onclick=()=>{showOriginal=!showOriginal;updateParts();rebuild()};$('night').onclick=()=>{night=!night;rebuild()};$('layers').onclick=()=>{layers=!layers;rebuild()};$('home').onclick=cameraHome;
-$('undo').onclick=()=>{if(!history.length||showOriginal)return;future.push(clone(draft));draft=history.pop();changed()};$('redo').onclick=()=>{if(!future.length||showOriginal)return;history.push(clone(draft));draft=future.pop();changed()};
+$('undo').onclick=()=>{if(!history.length||showOriginal||loading)return;future.push(clone(draft));draft=history.pop();changed()};$('redo').onclick=()=>{if(!future.length||showOriginal||loading)return;history.push(clone(draft));draft=future.pop();changed()};
 $('add').onclick=()=>change(()=>{const t=CATALOG[active];selected='new-'+crypto.randomUUID();draft.push({id:selected,layer:'visual',geometry:capture.box,role:'architecture',color:'#a3b2bc',finish:'matte',glow:false,x:t.plotWidth/2,y:1,z:t.plotHeight/2,sx:1,sy:1,sz:1,rx:0,ry:0,rz:0})});
 $('duplicate').onclick=()=>{const p=draft.find(x=>x.id===selected);if(p)change(()=>{selected='new-'+crypto.randomUUID();draft.push({...p,id:selected})})};$('remove').onclick=()=>change(()=>{draft=draft.filter(p=>p.id!==selected);selected=draft[0]?.id||''});
-$('copy').onclick=async()=>{const t=CATALOG[active];try{await navigator.clipboard.writeText('Modify only visual parts in this JSON. Preserve schemaVersion, sourceRevision, assetKey, geometry IDs. Never modify parking, lanes, gates or game logic. Return JSON only. Parking data and plot are read-only. Check geometry clearance.\n'+JSON.stringify({plot:{width:t.plotWidth,depth:t.plotHeight},parkingSlots:lotSlots({key:active}),parkingSurfaces:parkingVisuals({key:active}),allowedGeometry:[...capture.geometries.keys()],model:envelope()}));notice('คัดลอกบริบท AI แล้ว')}catch(e){notice(e.message)}};
+$('copy').onclick=async()=>{const t=CATALOG[active];if(!t||loading)return;try{await navigator.clipboard.writeText('Modify only visual parts in this JSON. Preserve schemaVersion, sourceRevision, assetKey, geometry IDs. Never modify parking, lanes, gates or game logic. Return JSON only. Parking data and plot are read-only. Check geometry clearance.\n'+JSON.stringify({plot:{width:t.plotWidth,depth:t.plotHeight},parkingSlots:lotSlots({key:active}),parkingSurfaces:parkingVisuals({key:active}),allowedGeometry:[...capture.geometries.keys()],model:envelope()}));notice('คัดลอกบริบท AI แล้ว')}catch(e){notice(e.message)}};
 $('import').onclick=()=>{try{const p=validateEnvelope(JSON.parse($('json').value));if(confirm('นำเข้าแบบร่าง JSON นี้หรือไม่?')){showOriginal=false;change(()=>{draft=clone(p);selected=draft[0]?.id||''})}}catch(e){notice(e.message)}};
-$('save').onclick=()=>saveRevision();$('restore').onclick=async()=>{const id=$('versions').value,key=active;if(!id)return;try{const r=await request('smgame-asset-studio','get',{id,assetKey:key});if(key!==active)return;const p=validateEnvelope(r.model);if(confirm('กู้คืนแบบร่างนี้หรือไม่?')){showOriginal=false;change(()=>draft=clone(p))}}catch(e){notice(e.message)}};
+$('save').onclick=()=>saveRevision();$('restore').onclick=async()=>{const id=$('versions').value,key=active,epoch=editEpoch;if(!id||loading)return;try{const r=await request('smgame-asset-studio','get',{id,assetKey:key});if(key!==active||epoch!==editEpoch)return;const p=validateEnvelope(r.model);if(confirm('กู้คืนแบบร่างนี้หรือไม่?')){showOriginal=false;change(()=>draft=clone(p))}}catch(e){notice(e.message)}};
 $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(envelope(),null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=active+'.draft.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
-window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(dirty||saveFlight){e.preventDefault();e.returnValue=''}});
 try{const access=await request('smgame-creator-presence','access');if(access.developer!==true)throw Error('เฉพาะผู้สร้างเกมเท่านั้น');$('workspace').hidden=false;init3D();catalog();await selectAsset('home_starter')}catch(e){$('workspace').hidden=true;status('ไม่สามารถเปิด Studio');notice(e.message)}
