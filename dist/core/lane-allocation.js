@@ -5,6 +5,7 @@ export function allocateApproachLanes(inLanes, arms) {
  if(m===1){result.set(arms[0].id,inLanes.slice());return result;}
  if(n===1){for(const a of arms)result.set(a.id,[inLanes[0]]);return result;}
  if(n===2&&m===3&&Math.abs(arms[1].angle)<.45){result.set(arms[0].id,[inLanes[0]]);result.set(arms[1].id,inLanes.slice());result.set(arms[2].id,[inLanes[1]]);return result;}
+ if(n===2&&m===2){const straight=arms.findIndex(a=>Math.abs(a.angle)<.45&&a.lanes.length>=2);if(straight>=0&&Math.abs(arms[1-straight].angle)>=.45){result.set(arms[straight].id,inLanes.slice());result.set(arms[1-straight].id,[inLanes[straight===0?1:0]]);return result;}}
  if(n<m){for(let j=0;j<m;j++)result.get(arms[j].id).push(inLanes[Math.floor(j*n/m)]);return result;}
  const counts=Array(m).fill(1);for(let k=m;k<n;k++){let best=0;for(let j=1;j<m;j++){const w=a=>a.lanes.length*(Math.abs(a.angle)<.45?1.35:1);if(w(arms[j])/counts[j]>w(arms[best])/counts[best])best=j;}counts[best]++;}
  let cursor=0;for(let j=0;j<m;j++){result.set(arms[j].id,inLanes.slice(cursor,cursor+counts[j]));cursor+=counts[j];}return result;
