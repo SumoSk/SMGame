@@ -413,7 +413,17 @@ export function rebuildNetwork(net) {
   for (const node of net.nodes.values()) {
     // ทุกโหนดที่มีถนนเชื่อม >= 3 แขนต้องสร้าง junction เพื่อคำนวณ 64-bit Mask กันชนเสมอ (รวมแยกวันเวย์)
     const edgeTypes = new Set([...node.edgeIds].map(id=>net.edges.get(id)?.roadType));
-    const needsJunctionOverlap = node.edgeIds.size >= 3 || (node.edgeIds.size === 2 && edgeTypes.size > 1) || (node.edgeIds.size === 1 && node.incomingGroups.some(id=>net.edgeGroups[id].lanes.length>1));
+    // Even a two-arm bend may have overlapping swept paths. Only a truly straight,
+    // equal-width continuation can omit conflict reservations.
+    let bend=false;
+    if(node.edgeIds.size===2){
+      const a=net.edges.get([...node.edgeIds][0]),b=net.edges.get([...node.edgeIds][1]);
+      evalCurve(a.centerCurve,a.startNodeId===node.id?0:a.centerCurve.length,tmpIn);
+      evalCurve(b.centerCurve,b.startNodeId===node.id?0:b.centerCurve.length,tmpOut);
+      const sign=(a.startNodeId===node.id?1:-1)*(b.startNodeId===node.id?1:-1);
+      bend=(tmpIn.dx*tmpOut.dx+tmpIn.dy*tmpOut.dy)*sign>-.995;
+    }
+    const needsJunctionOverlap = node.edgeIds.size >= 3 || (node.edgeIds.size === 2 && (edgeTypes.size > 1||bend)) || (node.edgeIds.size === 1 && node.incomingGroups.some(id=>net.edgeGroups[id].lanes.length>1));
     let junc = null;
 
     if (needsJunctionOverlap) {
