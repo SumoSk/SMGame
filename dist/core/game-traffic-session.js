@@ -71,6 +71,7 @@ export function createGameTrafficSession(city,width=300,options={}){
  };
  hooks.canEnterLane=(slot,lid,s)=>{const r=bySlot.get(slot);if(!r)return false;const n=Math.max(1,Math.ceil(s/.10));for(let k=0;k<=n;k++)if(!externalClear(r,lanePose(lid,s*k/n)))return false;return true;};
  }
+ hooks.canApproachArrival=(slot)=>{const r=bySlot.get(slot);return !!r&&(!options.canApproachArrival||options.canApproachArrival(r.id,r.to));};
  hooks.canArrive=(slot)=>{const r=bySlot.get(slot);if(!r)return false;const pose={x:r.to.x,y:r.to.y,dx:r.to.dx,dy:r.to.dy,angle:r.to.angle};return !options.canArrive||options.canArrive(r.id,pose);};
  function admit(req){
   if(stale())return {ok:false,reason:'topology_changed'};
