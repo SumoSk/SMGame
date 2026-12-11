@@ -6766,9 +6766,14 @@ function rememberRoute(key,path){
  while(cache.size>=ROUTE_CACHE_LIMIT)cache.delete(cache.keys().next().value);
  cache.set(key,path);return path;
 }
+// New Core routing is used first on this integration branch. Legacy route is a safety fallback.
+let coreRouteBridge=null;
+import('./core/game-route-bridge.js').then(m=>{coreRouteBridge=m.createCityRouteBridge();state?.routeCache?.clear();}).catch(e=>console.warn('SMCITY Core route bridge unavailable',e));
+window.SMCityCoreStatus=()=>({routing:coreRouteBridge?'core-first':'legacy',movement:'legacy',...(coreRouteBridge?.status()||{})});
 function route(start,end,firstNext=null,finalPrev=null,previousNode=null){
 if(!state.roads.has(start)||!state.roads.has(end))return null;
 const cacheKey=[state.version,start,end,firstNext?.join('.')||'',finalPrev?.join('.')||'',previousNode??-1].join('|');if(state.routeCache.has(cacheKey)){const cached=state.routeCache.get(cacheKey);state.routeCache.delete(cacheKey);state.routeCache.set(cacheKey,cached);return cached;}
+if(coreRouteBridge){const result=coreRouteBridge.route(state,W,start,end,firstNext,finalPrev,previousNode,isTurnaround);if(result)return rememberRoute(cacheKey,result);}
 const bounds=routeComponentBounds(start);if(!bounds.members.has(end))return rememberRoute(cacheKey,null);
 const heuristic=node=>bounds.minimum*(bounds.orthogonal?Math.abs(node%W-end%W)+Math.abs(Math.floor(node/W)-Math.floor(end/W)):distance(node,end));
 const heap=new Heap(),g=new Map(),came=new Map(),origin=`${start}:${previousNode??-1}`;heap.push({node:start,prev:previousNode??-1,key:origin,g:0,f:heuristic(start)});g.set(origin,0);
