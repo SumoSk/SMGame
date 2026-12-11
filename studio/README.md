@@ -15,3 +15,6 @@ Base: 9e076c0c73f801fa77a5118240042ffa10fe3cb1. Not merged or deployed.
 - Collision/road-swept-path analysis, exact material and animation parity, drag gizmos, FPS stress testing, and GitHub final export remain unimplemented. Not production-ready. Do not merge before release review.
 
 - Origin check mirrors deployed creator endpoint (GitHub Pages or localhost only) and forwards the validated origin for the server-to-server access check. Native file:// wrapper support is not verified. Do not disable creator authorization. Draft handler separated for mock tests. Concurrent asset switching guarded.
+
+## AI-first editor
+AI Patch supports exact IDs, guarded property matches, add/update/remove, and stale-draft fingerprint checks. Compact group/selected/all context modes. Imported model or patch is staged in an unsaved visual preview with a diff; Apply changes only the draft and creates one undo step. Full JSON remains supported. Manual controls remain available. No code execution. Unit tests cover atomicity and 11 invalid cases. Browser interaction and full traffic collision validation still outstanding.
