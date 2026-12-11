@@ -32,3 +32,6 @@ Full-width workspace without permanent left sidebar; compact searchable grouped 
 
 ## Plot grid alignment
 The original 60-cell GridHelper was moved to half-integer plot centers for odd plot widths/depths, shifting the visible grid by half a cell. Studio now anchors the background grid on integer coordinates and renders an exact one-unit plot lattice and plot outline, matching the original renderer's lotPoint minus 0.5 coordinates. Tests check all catalog entries. No asset coordinates, draft data or gameplay changed.
+
+## Local-first drafts
+IndexedDB stores each asset's working draft after each accepted change. No Supabase writes on edit, undo, restore, switch, reload, exit or export. Only the explicit Save Supabase buttons call saveRevision. Cloud versions loaded on demand; selecting a model prefers its local draft, otherwise published Final/original. Cloud restore is a local edit. Final JSON export does not save to Supabase. Failed local writes warn and block switching. Local data is browser/origin-specific and can be cleared by the browser; use explicit Supabase save or export for durable backup.
