@@ -8,10 +8,10 @@ import {createEffects} from '../sm1/effects.js?v=r20';
 import {setupCloud} from '../sm1/account.js?v=r24-saves1';
 import {creatorActivity} from '../sm1/creator.js?v=r24-saves1';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r15';
-import {cityPanel} from '../sm1/ui.js?v=r25-guide';
-import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r19';
-import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r25-guide';
-import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,projectGround,focalLength,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=persp1';
+import {cityPanel} from '../sm1/ui.js?v=r26-mayor';
+import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
+import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r26-mayor';
+import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=persp1';
 import {coast,islandScale} from './phuket-coast.js?v=island4';
 import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
@@ -29,7 +29,7 @@ import {CATALOG,lotSlots} from '../core/catalog.js';
 import {point} from '../core/plots.js?v=gw4ghost';
 import {roadFootprints} from './grid.js?v=r17';
 import {planBuilding,lotPortal} from './buildings.js?v=r17';
-import {readCitySave,readPlaySave,writePlaySave,takeCloudSave} from './local-save.js?v=r15';
+import {takeCloudSave} from './local-save.js?v=r15';
 const gameBootKey=Symbol.for('smcity2.active-game');
 if(globalThis[gameBootKey])throw Error('SM City is already running in this page');
 globalThis[gameBootKey]=true;
@@ -37,12 +37,9 @@ let savedCity,loadProblem='';
 let incoming=null,freshCity=false;
 try{freshCity=sessionStorage.getItem('smcity2.fresh-once')==='1';sessionStorage.removeItem('smcity2.fresh-once');}catch{}
 try{if(!freshCity)incoming=await takeCloudSave();}catch(e){loadProblem='เปิดเมืองออนไลน์ไม่ได้ · '+e.message;}
-try{savedCity=incoming||await readPlaySave();}
-catch(e){savedCity=readCitySave();loadProblem='อ่านเซฟล่าสุดไม่ได้ · '+e.message;}
-// An online/imported city is not evidence that a local save exists.
-let savedExists=!!savedCity;
-if(incoming){try{savedExists=!!(await readPlaySave());}catch{savedExists=false;}}
-if(freshCity)savedCity=null;
+// Only restore a save explicitly staged by the online menu or backup importer.
+// Leave any legacy local snapshots untouched; do not automatically load them.
+savedCity=incoming||null;
 let map = savedCity?.map||starterCity();
 // Old saves can contain an arbitrary number of construction seams. Show
 // the compact geometry immediately. Preserve an active simulation byte for
@@ -236,15 +233,14 @@ let seconds = savedCity?.seconds||0;
 let ready = false;
 let lastTime = null;
 let debt = 0,simulationSpeed=savedCity?.speed||1;
-const saveNote=query('#save-note'),saveBtn=query('#save-city'),loadBtn=query('#load-city');
+const saveNote=query('#save-note');
 let noteTimer;
 function notifySave(msg){saveNote.textContent=msg;saveNote.classList.add('show');clearTimeout(noteTimer);noteTimer=setTimeout(()=>saveNote.classList.remove('show'),3500);}
-let hasSave=savedExists;
-if(incoming){incoming=null;notifySave('เปิดเมืองออนไลน์แล้ว · เซฟในเครื่องยังอยู่ที่เดิม');}
+if(incoming){incoming=null;notifySave('เปิดเมืองที่เลือกแล้ว');}
 const cloud={get open(){return get('memberGate').open}};
 let cloudRequest,cloudSerial=0;
 const captureBackup=()=>new Promise((resolve,reject)=>{
-  if(!ready||staged||skipping||cloudRequest||saveBtn.disabled)throw Error('รอให้เกมพร้อมก่อน');
+  if(!ready||staged||skipping||cloudRequest)throw Error('รอให้เกมพร้อมก่อน');
   const requestId=++cloudSerial;
   const timer=setTimeout(()=>{if(cloudRequest?.requestId===requestId)cloudRequest=null;reject(Error('เตรียมเซฟไม่สำเร็จ'));},60000);
   cloudRequest={resolve,reject,timer,requestId};
@@ -252,36 +248,14 @@ const captureBackup=()=>new Promise((resolve,reject)=>{
 });
 const openCloud=setupCloud(captureBackup);
 function openCloudMenu(mode='saves'){
- if(!ready||staged||skipping||saveBtn.disabled)return notifySave('รอให้เกมพร้อมก่อน');
+ if(!ready||staged||skipping)return notifySave('รอให้เกมพร้อมก่อน');
  if(cloud.open)return;
- closeSaveMenu();
  openCloud(typeof mode==='string'?mode:'saves');
 }
 for(const id of ['cloud-open','cloud-shortcut','cloud-save-menu'])
  get(id).onclick=openCloudMenu;
-loadBtn.disabled=!hasSave;
 for(const b of queryAll('#speed-controls button')){b.setAttribute('aria-pressed',String(Number(b.dataset.speed)===simulationSpeed));b.classList.toggle('active',Number(b.dataset.speed)===simulationSpeed);}
 if(loadProblem||savedCity?.warning)notifySave(loadProblem||savedCity.warning);
-saveBtn.onclick=()=>{
-  if(!ready||staged||skipping||cloudRequest||saveBtn.disabled){notifySave('รอให้เมืองพร้อมก่อน');return;}
-  saveBtn.disabled=true;loadBtn.disabled=true;
-  engine.send({type:'savePlay',viaPage:globalThis.location?.protocol==='file:',city:{map:deferredRoads?.map??map,camera:{center,scale,yaw,tilt},speed:simulationSpeed}});
-};
-loadBtn.onclick=async()=>{
-  if(!ready||staged||skipping||cloudRequest||saveBtn.disabled||loadBtn.disabled)return notifySave('รอให้เมืองพร้อมก่อน');
-  saveBtn.disabled=loadBtn.disabled=true;
-  try{
-    const latest=await readPlaySave();
-    if(!latest){notifySave('ไม่พบเซฟที่อ่านได้');return;}
-    const warning=latest.warning?'ข้อมูลรถเสียหาย เกมจะเริ่มจำลองรถใหม่\n':'';
-    const tr=t=>window.SMCityLanguage?.text(t)??t;
-    if(confirm((warning?tr(warning.trim())+'\n':'')+tr('โหลดเมืองที่บันทึกล่าสุด? การเปลี่ยนแปลงที่ยังไม่ได้บันทึกจะหายไป')))location.reload();
-  }catch(e){
-    notifySave('โหลดไม่ได้ · '+e.message);
-  }finally{
-    saveBtn.disabled=false;loadBtn.disabled=!hasSave;
-  }
-};
 for(const b of queryAll('#speed-controls button'))b.onclick=()=>{
   simulationSpeed=Number(b.dataset.speed);debt=0;lastTime=null;
   for(const p of queryAll('#speed-controls button')){p.setAttribute('aria-pressed',String(p===b));p.classList.toggle('active',p===b);}
@@ -289,7 +263,7 @@ for(const b of queryAll('#speed-controls button'))b.onclick=()=>{
 let pending=false,paused=false,landMode=false,skipping=false;
 const skipDayBtn=query('#skip-day');
 skipDayBtn.onclick=()=>{
- if(!ready||pending||staged||confirmation||lotLocked||skipping||saveBtn.disabled||cloudRequest||!office.data)return notifySave('รอให้เมืองพร้อมก่อน');
+ if(!ready||pending||staged||confirmation||lotLocked||skipping||cloudRequest||!office.data)return notifySave('รอให้เมืองพร้อมก่อน');
  const message='ข้ามไป 06:00 วันถัดไป? ไม่มีค่าธรรมเนียม แต่จะไม่ได้รับภาษีและรายได้ธุรกิจของวันที่ข้าม ยังจ่ายค่าดูแลตามปกติ และรถจะกลับบ้าน';if(!confirm(window.SMCityLanguage?.text(message)??message))return;
  hideQuick();skipping=true;skipDayBtn.disabled=true;debt=0;lastTime=null;
  engine.send({type:'skipDay',day:office.data.current.day});
@@ -297,7 +271,7 @@ skipDayBtn.onclick=()=>{
 const office=cityPanel(m=>engine.send(m),()=>setMode('land'),()=>ready&&!staged&&!skipping);
 // Hidden title shortcut; use the worker-owned, saved city balance.
 query('.dashboard-title').addEventListener('click',()=>{
- if(ready&&!staged&&!skipping&&!saveBtn.disabled&&!cloudRequest)engine.send({type:'brandBonus'});
+ if(ready&&!staged&&!skipping&&!cloudRequest)engine.send({type:'brandBonus'});
 });
 const pause=query('#pause');
 pause.onclick=()=>{
@@ -338,7 +312,6 @@ function refreshState(state,receipt=null){
 function fail(message) {
   ready = false;
   if(cloudRequest){clearTimeout(cloudRequest.timer);cloudRequest.reject(Error(message));cloudRequest=null;}
-  saveBtn.disabled=false;loadBtn.disabled=!hasSave;
   skipping=false;pending=false;skipDayBtn.disabled=false;hideQuick();cancelConfirmation();clearLot();
   staged=null; build.disabled=erase.disabled=lotButton.disabled=true;
   const error = query('#error');
@@ -347,7 +320,7 @@ function fail(message) {
 }
 
 
-const engine = createCoreBridge(new URL('./city-worker.js?v=r25-guide', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r26-mayor', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -382,8 +355,6 @@ const engine = createCoreBridge(new URL('./city-worker.js?v=r25-guide', import.m
   },
   onError: fail,
   async onMessage(message) {
-    // The offline file's blob worker may have an opaque origin. Use the same
-    // storage context as the loader only when the user explicitly saves.
     if(message.type==='cloudReady'||message.type==='cloudError'){
       if(cloudRequest&&message.requestId===cloudRequest.requestId){
         clearTimeout(cloudRequest.timer);
@@ -391,10 +362,6 @@ const engine = createCoreBridge(new URL('./city-worker.js?v=r25-guide', import.m
         cloudRequest=null;
       }
       return;
-    }
-    if(message.type==='storeCity'){
-      try{await writePlaySave(message.data);message={type:'playSaved'};}
-      catch(e){message={type:'playSaveError',message:e.message};}
     }
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state,message.receipt);
@@ -419,12 +386,7 @@ const engine = createCoreBridge(new URL('./city-worker.js?v=r25-guide', import.m
         staged={map};commitEdit([]);
       }
     }
-    if(message.type==='playSaved'||message.type==='playSaveError'){
-      saveBtn.disabled=false;
-      if(message.type==='playSaved'){hasSave=true;notifySave('บันทึกเมืองในเครื่องแล้ว');creatorActivity(office.data,'save');}
-      else notifySave('บันทึกไม่ได้ · '+message.message);
-      loadBtn.disabled=!hasSave;
-    }
+
     if(message.type==='labStatus')readParking(message.stats);
     if (message.type === 'labNotice' && message.message.startsWith('ERROR:')) fail(message.message);
   }
@@ -492,15 +454,7 @@ function render(now) {
     islandView.frame(renderMap,planned?planned.curves:curves,v,center,dpr,cars,
       building||deleting||lotMode,showGrid||building||deleting,engine.getRenderViews().signals,sites,office.data?.signals, !landMode);
     ctx.resetTransform();ctx.clearRect(0,0,width,height);
-    for(const p of cars)if(p.air){
-      const pt=topDown?{...projectGround(p.x,p.y,v.ox,v.oy,scale,tilt,yaw),depth:1}:
-        perspectiveProject(p.x,p.y,p.air.altitude*.9,w,h,v.ox,v.oy,scale,tilt,yaw);
-      if(pt.depth<=0)continue;
-      const unit=topDown?dpr*scale:dpr*scale*focalLength(h)/pt.depth;
-      ctx.save();ctx.strokeStyle=p.air.air==='warp'?'#00ff66':'#ffe650';ctx.lineWidth=.1*unit;
-      ctx.beginPath();ctx.arc(pt.x*dpr,pt.y*dpr,.46*unit,-Math.PI/2,Math.PI*(p.air.fraction*2-.5));
-      ctx.stroke();ctx.restore();
-    }
+    // Air and warp cars are already rendered by islandView; no oversized progress rings.
     if(moodVisible&&!landMode){
       const sprites=[];
       mood.draw(ctx,v,dpr,cars,seconds+(office.data?.start??360),map,{
@@ -720,11 +674,6 @@ erase.onclick=()=>setMode(deleting?'':'erase');
 const eraseShortcut=get('erase-shortcut');
 eraseShortcut.onclick=()=>erase.click();
 new MutationObserver(()=>{eraseShortcut.disabled=erase.disabled;}).observe(erase,{attributes:true,attributeFilter:['disabled']});
-const saveMenu=get('save-menu'),saveControls=get('local-save');
-function closeSaveMenu(){saveControls.hidden=true;saveMenu.setAttribute('aria-expanded','false');}
-saveMenu.onclick=()=>{saveControls.hidden=!saveControls.hidden;saveMenu.setAttribute('aria-expanded',String(!saveControls.hidden));};
-document.addEventListener('pointerdown',e=>{if(!saveControls.hidden&&!saveControls.contains(e.target)&&!saveMenu.contains(e.target))closeSaveMenu();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!saveControls.hidden)closeSaveMenu();});
 const bottomDeck=get('legacy-bottom');
 let deckHeight=0;
 const measureDeck=()=>{deckHeight=Math.ceil(bottomDeck.getBoundingClientRect().height);document.documentElement.style.setProperty('--deck-clearance',deckHeight+'px');};
@@ -1057,13 +1006,13 @@ office.connect({
  demolishBuilding(id){const l=map.lots.find(b=>b.id===id);if(!l||!ready||staged||skipping)return;get('inspector').classList.add('hidden');setMode('erase');requestDemolition({x:l.x,y:l.y});},
  newCity(){try{sessionStorage.setItem('smcity2.fresh-once','1');location.reload();}catch{notifySave('เริ่มเมืองใหม่ไม่ได้ในเบราว์เซอร์นี้');}},
  async exportBackup(){downloadBackup(await captureBackup());},
- async importBackup(file){if(!ready||staged||skipping||cloudRequest||saveBtn.disabled)throw Error('รอให้เกมพร้อมก่อน');await openBackup(file);location.reload();},
- save:()=>saveBtn.click(),load:()=>loadBtn.click(),account:()=>openCloudMenu('account'),cloud:()=>openCloudMenu('saves'),land:()=>setMode(landMode?'':'land'),
+ async importBackup(file){if(!ready||staged||skipping||cloudRequest)throw Error('รอให้เกมพร้อมก่อน');await openBackup(file);location.reload();},
+ account:()=>openCloudMenu('account'),cloud:()=>openCloudMenu('saves'),land:()=>setMode(landMode?'':'land'),
  nudge(dir){if(dir==='left')yaw+=.10;else if(dir==='right')yaw-=.10;else if(dir==='up')tilt=clampElevation(Math.asin(tilt)+.06);else if(dir==='down')tilt=clampElevation(Math.asin(tilt)-.06);else{yaw=CITY_YAW;tilt=CITY_TILT;}},
  graphicsQuality:()=>graphicQuality,setGraphicsQuality(q){if(!['veryHigh','medium','low'].includes(q))return false;graphicQuality=q;try{localStorage.setItem('smcity2.graphics',q)}catch{}minDpr=Math.min(nativeDpr,q==='low'?.75:1.25);targetDpr=maxDpr();islandView?.setQuality(q);markDirty();return true;},
  fit:fitIsland,top:()=>get('view-2d').click(),grid:()=>get('grid-toggle').click(),
  lessonCenter:()=>({...center}),lessonFocus(points){if(!points?.length)return;center={x:points.reduce((n,p)=>n+p.x,0)/points.length,y:points.reduce((n,p)=>n+p.y,0)/points.length};},
- get map(){return map;},get ready(){return ready;},get saved(){return hasSave;},get parking(){return parkingViews;}
+ get map(){return map;},get ready(){return ready;},get parking(){return parkingViews;}
 });
 
 export function startOnboardingLesson(){office.startTutorial();}
