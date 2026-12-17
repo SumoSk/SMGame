@@ -108,6 +108,8 @@ export function newLedger(map,start=360){
  const info=roadInfo(map),opened=new Set(),quota={},counts={};
  // Center six free sheets on the actual LAB landfall. Preserve all legacy builds.
  for(let x=7;x<=8;x++)for(let y=1;y<=3;y++)opened.add(x+':'+y);
+ // Twelve screenshot-marked neighbouring land sheets; never open water-only plots.
+ for(const id of ['6:0','6:1','6:2','6:3','6:4','7:4','8:4','9:3','9:2','9:1','8:0','9:4'])if(landPlots().has(id))opened.add(id);
  for(const id of info.opened)opened.add(id);
  for(const lot of map.lots){
   for(const id of sheetsFor(lotRect(lot)))opened.add(id);

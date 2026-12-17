@@ -3,7 +3,7 @@
 import {planSnappedRoad} from '../play/roads.js?v=r17';
 import {planBuilding} from '../play/buildings.js?v=r17';
 import {roadFootprints,frontageRow} from '../play/grid.js?v=r17';
-import {quote} from '../play/city-rules.js?v=r19';
+import {quote} from '../play/city-rules.js?v=r25-guide';
 import {CATALOG} from '../core/catalog.js';
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function nearbyEdges(map,center){
@@ -38,7 +38,7 @@ export function lessonTarget(map,data,kind,center={x:195,y:34},roadType='medium'
  if(kind==='road'){
   for(const {a,u,len,t} of edges)for(const d of offsets(t,len))for(const side of [1,-1]){
    const p={x:Math.round(a.x+u.x*d),y:Math.round(a.y+u.y*d)};
-   for(const length of [16,14,12,10,7,4]){const end={x:p.x-u.y*side*length,y:p.y+u.x*side*length};const plan=planSnappedRoad(map,p,end,roadType);
+   for(const length of [30,25,22,18,16,14,12,10,7,4]){const end={x:p.x-u.y*side*length,y:p.y+u.x*side*length};const plan=planSnappedRoad(map,p,end,roadType);
     if(plan.error||!plan.addedLength)continue;const road={a:plan.start||p,b:plan.end||end,type:roadType,length:plan.addedLength,...(plan.extraRoad?{extra:plan.extraRoad}:{})};
     if(!quote({road},data).error)return {points:[p,end]};
    }
@@ -48,12 +48,12 @@ export function lessonTarget(map,data,kind,center={x:195,y:34},roadType='medium'
   if(kind==='factory_starter')return factoryBesideHome(map,data,center,footprints);
   let fallback=null;
   for(const {e,a,u,len,t:at} of edges)for(const d of offsets(at,len))for(const side of [1,-1]){
-   if(kind==='home_starter'&&e.roadType==='large')continue;
+   if(e.roadType==='large')continue;
    const depth=frontageRow(e.roadType)+t.plotHeight/2;
    const p={x:a.x+u.x*d-u.y*depth*side,y:a.y+u.y*d+u.x*depth*side};
    const plan=planBuilding(map,kind,p,footprints);
    if(plan.lot&&!plan.error&&!quote({lot:plan.lot},data).error){
-    if(kind==='home_starter'&&(plan.lot.edge!==e.id||e.roadType==='large'))continue;
+    if(plan.lot.edge!==e.id)continue;
     const result={points:[{x:plan.lot.x,y:plan.lot.y}],rect:plan.rect};
     if(kind!=='home_starter'||factoryBesideHome(plan.map,data,plan.lot,footprints))return result;
     fallback??=result;

@@ -5,7 +5,7 @@ import {CATALOG} from '../core/catalog.js';
 import {BAY_STATE,seedOccupiedBay} from '../core/parking-sim.js?v=flow2';
 import {createMayorCore,MAYOR_EVENTS,MAYOR_CATEGORIES} from './mayor-core.js?v=sixkind2';
 import {profile,planForDay,serviceWindow,SERVICE_STAY,habitRandom} from './lifestyle.js?v=town6';
-import {retiredKind,score,dayAt,newDay,newLedger,newDiagnostics,performanceBreakdown,quota,landAvailable,landPrice,labels,clock,money} from './city-rules.js?v=r19';
+import {retiredKind,score,dayAt,newDay,newLedger,newDiagnostics,performanceBreakdown,quota,landAvailable,landPrice,labels,clock,money} from './city-rules.js?v=r25-guide';
 
 const retiredText=/(hotel|office|shop_|casino|โรงแรม|สำนักงาน|ออฟฟิ|ร้านค้า|คาสิโน)/i;
 const demandReplacements=new Map([['admin-shops','admin-mall-demand'],['people-shopping','people-mall-demand'],['admin-office-supply','admin-factory-demand'],['people-jobs','people-factory-demand']]);
@@ -31,7 +31,7 @@ const activeEvents=MAYOR_EVENTS.flatMap(e=>{
  return [next];
 });
 const events=new Map(activeEvents.map(e=>[e.id,e]));
-import {traits,fleet} from './upgrades.js?v=r23';
+import {traits,fleet} from './upgrades.js?v=r25-guide';
 const distance=(p,q)=>Math.abs(p.x-q.x)+Math.abs(p.y-q.y);
 const empty=()=>({total:0,ontime:0,tax:500});
 const dayIndex=t=>Math.floor(t/1440);
@@ -672,10 +672,14 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
  }
  function command(m){
   if(m.op==='tutorial-reward'){
-   if(m.reward!=='ai'&&m.reward!=='speed')return '';
+   if(!['ai','speed','fleet'].includes(m.reward))return '';
    d.tutorialRewards??={};
    if(d.tutorialRewards[m.reward])return '';
    d.tutorialRewards[m.reward]=true;
+   if(m.reward==='fleet'){
+    if(!d.tutorialRewards.speed){d.tutorialRewards.speed=true;d.tutorialSpeedCredit=1;}
+    d.tutorialFleetCredits={smart:1,fly:1,warp:1};return 'ได้รับสิทธิ์อัปเกรด F1 ฟรีทุกแบบอย่างละ 1 คัน';
+   }
    if(m.reward==='ai'){d.ai++;return 'ได้รับโควต้า AI ฟรี 1 จุดสำหรับบทสอน';}
    d.tutorialSpeedCredit=1;return 'ได้รับสิทธิ์อัปเกรดรถ F1 ฟรี 1 คันสำหรับบทสอน';
   }
@@ -736,7 +740,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   const view={demand:demandCache,now:d.now,start:d.start,money:d.money,pop,housing,jobs,employed,unemployed,beds,visitors,tax,maintenance,business,
    net:(tax+business)*d.factor-maintenance,current,waiting,roadVehicles:parking.trips.size,factor:d.factor,rating:effectiveness(),performancePenalties:PERFORMANCE_PENALTIES,gateEmigrationEnabled:gateMode,gatePending:pendingGate.size,performance:performanceBreakdown(current),todayRating:score(current),officialRating:d.official,immigrationBlock:immigrationBlock(),level:d.level,peak:d.peak,
    issueCount:d.issues.size,gifts:d.gifts.length,earned:Math.min(d.gifts.length,d.level-d.celebratedThrough),tasks:d.mayor.issues.filter(i=>i.status==='pending').length,
-   quota:d.quota,freeTower:d.freeTower,purchased:d.purchased,ai:d.ai,cars:d.cars,tutorialRewards:{...d.tutorialRewards},tutorialSpeedCredit:d.tutorialSpeedCredit===1?1:0};
+   quota:d.quota,freeTower:d.freeTower,purchased:d.purchased,ai:d.ai,cars:d.cars,tutorialRewards:{...d.tutorialRewards},tutorialSpeedCredit:d.tutorialSpeedCredit===1?1:0,tutorialFleetCredits:{smart:d.tutorialFleetCredits?.smart===1?1:0,fly:d.tutorialFleetCredits?.fly===1?1:0,warp:d.tutorialFleetCredits?.warp===1?1:0}};
   if(!detail)return view;
   const city=mayorCity();
   return {...view,vehicles:vehicles.owned,assigned:vehicles.counts,opened:d.opened,history:d.history,news:d.news,issues:[...d.issues.values()],

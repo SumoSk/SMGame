@@ -8,9 +8,9 @@ import {createEffects} from '../sm1/effects.js?v=r20';
 import {setupCloud} from '../sm1/account.js?v=r24-saves1';
 import {creatorActivity} from '../sm1/creator.js?v=r24-saves1';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r15';
-import {cityPanel} from '../sm1/ui.js?v=r24-readability';
+import {cityPanel} from '../sm1/ui.js?v=r25-guide';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r19';
-import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r19';
+import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r25-guide';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,projectGround,focalLength,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=persp1';
 import {coast,islandScale} from './phuket-coast.js?v=island4';
 import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
@@ -347,7 +347,7 @@ function fail(message) {
 }
 
 
-const engine = createCoreBridge(new URL('./city-worker.js?v=r23', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r25-guide', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);

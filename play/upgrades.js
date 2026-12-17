@@ -41,7 +41,7 @@ export function fleet(d){
  function purchase(trait,key,payment){
   const t=techs.find(t=>t.key===key);
   if(!t||!Number.isInteger(trait)||!owned[trait])return 'เลือกกลุ่มประชากรและรถก่อน';
-  if(payment==='tutorial'){if(key!=='speed'||d.tutorialSpeedCredit!==1)return 'ไม่มีสิทธิ์อัปเกรดรถฟรี';d.tutorialSpeedCredit=0;}
+  if(payment==='tutorial'){if(key==='speed'){if(d.tutorialSpeedCredit!==1)return 'ไม่มีสิทธิ์อัปเกรดรถฟรี';d.tutorialSpeedCredit=0;}else{if(d.tutorialFleetCredits?.[key]!==1)return 'ไม่มีสิทธิ์อัปเกรดรถฟรี';d.tutorialFleetCredits[key]=0;}}
   else{if(d.money<t.cost)return 'เงินเมืองไม่พอ';d.money-=t.cost;d.current.spent+=t.cost;}
   owned[trait][key]++;d.cars++;sync();
   return 'ซื้อ'+t.name+'ให้กลุ่ม'+traits[trait]+'แล้ว';

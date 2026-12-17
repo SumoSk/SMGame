@@ -1,6 +1,6 @@
 import {ensureCityGates} from './city-gate.js?v=r14';
 import {sampleTrafficHeat} from './traffic-heat.js';
-import {smartSignal,signalList,syncSignals,changeSignal,controlSM1Signal,signalTimingTick} from './upgrades.js?v=r23';
+import {smartSignal,signalList,syncSignals,changeSignal,controlSM1Signal,signalTimingTick} from './upgrades.js?v=r25-guide';
 import {packCity} from './cloud-codec.js?v=r15';
 // Play uses the same simulation as LAB. Only this entry point runs city management.
 import {createCoreRuntime} from '../core/worker-runtime.js?v=r21';
@@ -9,8 +9,8 @@ import {createLiveParking} from '../core/live-parking.js?v=r21';
 import {PHASE,PATH_STATE} from '../core/traffic-kernel.js?v=r21';
 import {removeBuildingPortal} from '../core/road-network.js?v=gw4ghost';
 import {writePlaySave} from './local-save.js?v=r15';
-import {createManagement} from './management.js?v=r23';
-import {quote,purchase} from './city-rules.js?v=r19';
+import {createManagement} from './management.js?v=r25-guide';
+import {quote,purchase} from './city-rules.js?v=r25-guide';
 
 let city,seconds=0,lastView=-Infinity,lastLevel=0;
 let heatEnabled=false,lastHeat=-Infinity;
