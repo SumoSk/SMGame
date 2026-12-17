@@ -1,4 +1,11 @@
 export const R22_EN={
+'ลากเพื่อเลื่อนกล้อง ใช้ล้อเมาส์หรือสองนิ้วเพื่อซูม กดมือเปล่าเพื่อยกเลิกเครื่องมือ':'Drag to pan, scroll or pinch to zoom. Tap the hand tool to deselect.',
+'สร้างโรงงานข้างบ้านบนถนนสายเล็กหรือกลาง แล้วกดยืนยัน':'Build a factory beside the home on a small or medium road, then confirm.',
+'เปิดเมนูรถ เลือกกลุ่มประชาชน แล้วอัปเกรดรถ F1 ฟรี 1 คัน':'Open vehicle upgrades, select a resident group, and upgrade one F1 car for free.',
+'ใช้โควต้า AI ที่ได้รับฟรี':'Use your free AI credit.',
+'เลือกกลุ่มประชาชน แล้วกดอัปเกรด F1 ฟรี':'Select a resident group, then upgrade one F1 car for free.',
+'กดบันทึกในเครื่อง':'Select Save locally.',
+'ตรวจตำแหน่ง แล้วกดยืนยัน':'Check the location and confirm.',
 'เลือกสี่แยกเพื่อดูการตั้งค่าไฟจราจร หากใช้โควต้าบทสอนไปแล้ว สามารถข้ามขั้นตอนนี้ได้':'Select a junction to view its signals. If you have used the tutorial credit, you can skip this step.',
 'เปิดเมนูอัปเกรดรถเพื่อดูเทคโนโลยี หากใช้สิทธิ์ฟรีไปแล้ว สามารถข้ามขั้นตอนนี้ได้':'Open vehicle upgrades to explore the technology. If you have used the free upgrade, you can skip this step.',
 

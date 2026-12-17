@@ -1,0 +1,49 @@
+/* Readability patch: paired surfaces, not a blanket recolor. Earlier important
+   layer wins over legacy inline skins. No canvas, SVG fills or game state touched. */
+@layer cityContrast, cityReadability, citySkin;
+@layer cityContrast {
+ :root{--r24-bg:#edf4f8;--r24-card:#fff;--r24-soft:#e0ebf1;--r24-ink:#203444;--r24-muted:#43596a;--r24-primary:#20566e;--r24-on:#fff;--r24-good:#175d40;--r24-warn:#794a09;--r24-bad:#9b2935;--r24-border:#90a5b3;--r24-focus:#145d8a}
+ :root.smcity-gray-ui{--r24-bg:#182737;--r24-card:#25394b;--r24-soft:#30485a;--r24-ink:#f4f7fa;--r24-muted:#c5d4df;--r24-primary:#386678;--r24-on:#fff;--r24-good:#a6e7b9;--r24-warn:#ffda98;--r24-bad:#ffb6b9;--r24-border:#7b92a3;--r24-focus:#ffd66b}
+ :is(#cityLesson,#lessonChoice,#smcityLanguageDialog,#smcityCreator){background:var(--r24-bg)!important;color:var(--r24-ink)!important;border-color:var(--r24-border)!important}
+ :is(#cityLesson,#lessonChoice,#smcityLanguageDialog) :is(h2,.lesson-title,.language-options strong,.lesson-step,.onboard-brand){color:var(--r24-ink)!important;text-shadow:none!important}
+ :is(#cityLesson,#lessonChoice,#smcityLanguageDialog) :is(p,small,.lesson-kicker,.language-subtitle,.language-note,.onboard-brand span,[role=status]){color:var(--r24-muted)!important;opacity:1!important}
+ #cityLesson .lesson-step,#cityLesson .lesson-progress,#smcityLanguageDialog .language-code{background:var(--r24-soft)!important;color:var(--r24-ink)!important}
+ #cityLesson .lesson-progress i{background:var(--r24-good)!important}
+ #cityLesson .lesson-practice{color:var(--r24-good)!important;font-weight:650}
+ :is(#cityLesson,#lessonChoice,#smcityLanguageDialog,#smcityCreator) button{background:var(--r24-card)!important;color:var(--r24-ink)!important;border-color:var(--r24-border)!important}
+ :is(#cityLesson,#lessonChoice) :is(.lesson-next,#lessonStart){background:var(--r24-primary)!important;color:var(--r24-on)!important;border-color:var(--r24-primary)!important}
+ :is(#cityLesson,#lessonChoice,#smcityLanguageDialog,#smcityCreator) button:disabled{background:var(--r24-soft)!important;color:var(--r24-muted)!important;opacity:1!important}
+ #smcityLanguageDialog .language-hero{background:linear-gradient(140deg,#164638,#245e50)!important;color:#fff!important}
+ #smcityLanguageDialog .language-wordmark{color:#fff!important}
+ #smcityLanguageDialog .language-island{color:#d5e9e1!important}
+ #smcityLanguageDialog .language-arrow{color:var(--r24-muted)!important}
+ #smcityLanguageDialog .language-options button:is(:hover,:focus-visible){background:var(--r24-soft)!important;outline-color:var(--r24-focus)!important}
+ #lessonChoice .onboard-art{background:#e9f2ed!important}
+ #smcityCreator :is(article,.cr-table){background:var(--r24-card)!important;color:var(--r24-ink)!important;border-color:var(--r24-border)!important}
+ #smcityCreator :is(h2,h3,td,label){color:var(--r24-ink)!important}
+ #smcityCreator :is(p,small,[data-status],[data-page]){color:var(--r24-muted)!important}
+ #smcityCreator article b{color:var(--r24-good)!important}
+ #smcityCreator th{background:var(--r24-soft)!important;color:var(--r24-ink)!important}
+ #smcityCreator :is(td,th){border-color:var(--r24-border)!important}
+ #inspector :is(.sm-inspector-heading,.game-building-capacity,.game-building-stats,.signal-current,.signal-control,.signal-direction,.signal-settings,.inspect-section,.inspect-overview){background:var(--r24-card)!important;color:var(--r24-ink)!important;border-color:var(--r24-border)!important}
+ #inspector :is(.sm-inspector-heading-text,.game-building-capacity,.game-building-stats,.signal-current,.signal-control,.signal-direction,.signal-settings,.inspect-section,.inspect-overview) :is(h2,h3,h4,strong,b,summary,label,dt,dd){color:var(--r24-ink)!important;text-shadow:none!important}
+ #inspector :is(.sm-inspector-heading-text small,.game-building-capacity small,.signal-current small,.signal-note,.signal-direction small,.inspect-section-body p,.detail-row span){color:var(--r24-muted)!important;opacity:1!important}
+ #inspector .signal-mode,#inspector .sm-inspector-mark{background:var(--r24-soft)!important;color:var(--r24-ink)!important}
+ #dialogContent :is(.garage-hero,.garage-wallet,.garage-group,.garage-product,.garage-bottom,.ai-checkout-v2>header,.ai-checkout-info,.ai-checkout-balance,.sm-level-reward,.sm-daily-hero,.sm-daily-mini,.daily-report-section,.mission-card){background:var(--r24-card)!important;color:var(--r24-ink)!important;border-color:var(--r24-border)!important}
+ #dialogContent :is(.garage-hero,.garage-wallet,.garage-group,.garage-product,.garage-bottom,.ai-checkout-v2>header,.ai-checkout-info,.ai-checkout-balance,.sm-level-reward,.sm-daily-hero,.sm-daily-mini,.daily-report-section,.mission-card) :is(h1,h2,h3,h4,b,strong,label,summary){color:var(--r24-ink)!important;text-shadow:none!important}
+ #dialogContent :is(.garage-hero,.garage-wallet,.garage-group,.garage-product,.garage-bottom,.ai-checkout-v2>header,.ai-checkout-info,.ai-checkout-balance,.sm-level-reward,.sm-daily-hero,.sm-daily-mini,.daily-report-section,.mission-card) :is(p,small,.garage-product-type,.garage-aura,.garage-group-heading span,.ai-checkout-info>span,.ai-checkout-balance>span,.sm-level-kicker,.sm-level-reward-foot){color:var(--r24-muted)!important;opacity:1!important}
+ #dialogContent :is(.garage-product-stats>div,.garage-price,.sm-level-reward-list,.sm-daily-finance,.daily-report-highlights>div,.mission-grid>div){background:var(--r24-soft)!important;color:var(--r24-ink)!important;border-color:var(--r24-border)!important}
+ #dialogContent :is(.garage-buy,.sm-level-actions .primary,.ai-checkout-actions .primary){background:var(--r24-primary)!important;color:var(--r24-on)!important}
+ #dialogContent :is(.garage-buy,.sm-level-actions .primary,.ai-checkout-actions .primary):disabled{background:var(--r24-soft)!important;color:var(--r24-muted)!important}
+ #dialogContent .sm-daily-finance-income strong{color:var(--r24-good)!important}
+ #dialogContent .sm-daily-finance-expense strong{color:var(--r24-bad)!important}
+ :is(#citizensDashboard,#touristsDashboard) .life-planner{--life-ink:var(--r24-ink);--life-muted:var(--r24-muted);--life-card:var(--r24-card);--life-line:var(--r24-border);color:var(--r24-ink)!important}
+ :is(#citizensDashboard,#touristsDashboard) :is(.life-section,.life-need-card,.life-place,.life-source-note,.life-spotlight,.life-note,.life-heat-row,.life-hours){background:var(--r24-card)!important;color:var(--r24-ink)!important;border-color:var(--r24-border)!important}
+ :is(#citizensDashboard,#touristsDashboard) :is(.life-section,.life-need-card,.life-place,.life-source-note,.life-spotlight,.life-note) :is(h2,h3,h4,b,strong){color:var(--r24-ink)!important}
+ :is(#citizensDashboard,#touristsDashboard) :is(.life-section,.life-need-card,.life-place,.life-source-note,.life-spotlight,.life-note) :is(p,small){color:var(--r24-muted)!important;opacity:1!important}
+ :is(#citizensDashboard,#touristsDashboard) .life-need-card>b{background:var(--r24-soft)!important;color:var(--r24-ink)!important}
+ :is(#citizensDashboard,#touristsDashboard) .life-need-card.has-shortage>b{color:var(--r24-bad)!important}
+ .lesson-focus{outline:3px solid var(--r24-focus)!important;outline-offset:-3px!important}
+ dialog[open] .lesson-focus{box-shadow:0 0 0 3px #ffcc55,0 0 14px #ffcc5580!important;outline-color:#ffcc55!important}
+ .lesson-inline-hint{display:block;padding:9px 11px;margin:0 0 12px;border:1px solid var(--r24-border);border-left:4px solid var(--r24-focus);border-radius:8px;background:var(--r24-soft)!important;color:var(--r24-ink)!important;font:650 13px/1.45 system-ui,sans-serif}
+}

@@ -1,7 +1,7 @@
 import {missionFailureSummary} from './mission-failures.js?v=r20';
 import {demandRows} from './demand-rows.js?v=r16';
 import {createMayorUI} from './mayor-ui.js?v=r21';
-import {startLesson} from './lesson.js?v=r23';
+import {startLesson} from './lesson.js?v=r24-readability';
 import {CATALOG} from '../core/catalog.js';
 import {retiredKind,quota,clock,landPrice} from '../play/city-rules.js?v=r19';
 const $=id=>document.getElementById(id),fmt=n=>Math.round(n).toLocaleString('th-TH'),money=n=>Number.isFinite(n)?'฿'+fmt(n):'—',escapeSaveText=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

@@ -23,7 +23,6 @@ function factoryBesideHome(map,data,center,footprints=roadFootprints(map)){
    if(!l||plan.error||l.edge!==h.edge||l.angle!==h.angle||Math.hypot(l.x-x,l.y-y)>.25)continue;
    if(!quote({lot:l},data).error)return {points:[{x:l.x,y:l.y}],rect:plan.rect};
   }
-  if(fallback)return fallback;
  }
  return null;
 }
