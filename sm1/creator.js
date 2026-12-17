@@ -1,4 +1,5 @@
 // Read-only creator statistics, using the original server-verified developer role.
+import {attachCreatorSaves} from './creator-saves.js?v=r24-saves1';
 const endpoint='https://jeqbyhzbpivscsduwkcj.supabase.co/functions/v1/smgame-creator-presence';
 const apikey='sb_publishable_yEaGo1wDqb4qehdi702eMQ_ZqyVcHuf';
 const sessionKey='smcity2.session.v1';
@@ -54,7 +55,7 @@ export async function openCreator(user,token){
  }catch(e){if(valid(n)){status.textContent='โหลดไม่สำเร็จ: '+e.message;refreshOptions();draw();}}
  }
  $('[data-close]').onclick=()=>d.close();$('[data-recent]').onclick=()=>load(false);$('[data-all]').onclick=()=>load(true);$('[data-prev]').onclick=()=>{page--;draw();};$('[data-next]').onclick=()=>{page++;draw();};for(const s of ['search','device','city','from','to','member'])$('[data-'+s+']').addEventListener('input',()=>{page=0;draw();});
- d.addEventListener('close',()=>{seq++;controller?.abort();rows=[];d.remove();},{once:true});d.showModal();void load(false);
+ d.addEventListener('close',()=>{seq++;controller?.abort();rows=[];d.remove();},{once:true});d.showModal();attachCreatorSaves(d,token);void load(false);
 }
 // Original event-based activity: no polling, no bug reports or city snapshots.
 let tracker=null;
