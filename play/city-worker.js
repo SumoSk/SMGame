@@ -1,0 +1,147 @@
+import {ensureCityGates} from './city-gate.js?v=r14';
+import {sampleTrafficHeat} from './traffic-heat.js';
+import {smartSignal,signalList,syncSignals,changeSignal,controlSM1Signal,signalTimingTick} from './upgrades.js?v=r23';
+import {packCity} from './cloud-codec.js?v=r15';
+// Play uses the same simulation as LAB. Only this entry point runs city management.
+import {createCoreRuntime} from '../core/worker-runtime.js?v=r21';
+import {createLiveIntelligence} from '../core/live-intelligence.js?v=restore374v1';
+import {createLiveParking} from '../core/live-parking.js?v=r21';
+import {PHASE,PATH_STATE} from '../core/traffic-kernel.js?v=r21';
+import {removeBuildingPortal} from '../core/road-network.js?v=gw4ghost';
+import {writePlaySave} from './local-save.js?v=r15';
+import {createManagement} from './management.js?v=r23';
+import {quote,purchase} from './city-rules.js?v=r19';
+
+let city,seconds=0,lastView=-Infinity,lastLevel=0;
+let heatEnabled=false,lastHeat=-Infinity;
+function publishHeat(force=false){if(!heatEnabled||!city)return;const now=performance.now();if(!force&&now-lastHeat<500)return;lastHeat=now;post({type:"trafficHeat",edges:sampleTrafficHeat(core.getNet(),core.soa)});}
+const intel=createLiveIntelligence(),parking=createLiveParking(intel,(...args)=>city?.finish(...args));
+// Sample only real road congestion, not parking, route requests or elapsed trip time.
+let congestionSample=-Infinity;
+const gameplayObserver={onPreStep(dt,frame,now,r){if(frame%4===0&&(city?.data.signalSettings?.size||city?.data.signalDefaults))signalTimingTick(r.getNet());if(now-congestionSample<1&&now>=congestionSample)return;congestionSample=now;if(!city?.hasTourists()||!parking.trips.size)return;const s=r.soa;for(let i=0;i<s.highWater;i++){if(!s.active[i]||s.phase[i]!==PHASE.DRIVING||s.pathState[i]!==PATH_STATE.READY||s.waitSeconds[i]<=1)continue;const t=parking.trips.get(s.agentId[i]);if(!t||t.state!=='road')continue;const c=city.data.people.get(t.resident?.cityId);if(!c?.tourist||!c.flight||!c.flight.service)continue;t.congestionMinutes=(t.congestionMinutes||0)+Math.min(1,s.waitSeconds[i]-1);}}};
+const core=createCoreRuntime([intel,gameplayObserver,parking.plugin],{motionFactor:2}),cache=new Map();
+core.hooks.signalPolicy=smartSignal;
+function detail(){return {...city.snapshot(true),signals:signalList(core.getNet()),signalDefaults:city.data.signalDefaults||{eastWest:8,northSouth:8}};}
+const post=(msg,transfer)=>self.postMessage(msg,transfer||[]);
+// Effects are transient and travel on existing frames. The ledger is never
+// limited or replayed when the user restores a saved game.
+const payouts=new Map();let showMood=true;
+const failures=[];
+function onMood(id,x,y,outcome,detail={}){if(showMood&&failures.length<12)failures.push({x,y,amount:0,outcome,...detail});}
+function status(){return showMood?city.visualStatus():{deadlines:[],shortages:[]};}
+function onPayout(id,x,y,amount,tourist){
+ if(!showMood&&!tourist)return;
+ const key=(tourist?'tour:':'mission:')+id;
+ const prev=payouts.get(key);
+ if(prev)prev.amount+=amount;
+ else if(payouts.size<12)payouts.set(key,{x,y,amount,tourist});
+}
+function view(full=false,receipt=null){
+ const state=full?detail():city.snapshot();
+ post({type:'ledger',state,receipt});
+}
+function ready(msg,m){
+ if(m.initial){
+  seconds=m.seconds||0;core.restoreClock(seconds);parking.setElapsed(seconds);
+  parking.setCommute(false,true);
+  for(const l of m.initial.lots)parking.add(l);
+  ensureCityGates(core,parking);
+  city=createManagement(parking,m.initial,seconds,null,onPayout,onMood);
+ }else{
+  const a=m.action;
+  if(a?.lot)parking.add({...a.lot,parked:0});
+  purchase(city.data,a);city.sync();
+ }
+ syncSignals(core.getNet(),city.data);cache.clear();
+ post({...msg,state:detail(),mood:status(),stats:parking.snapshot({},cache)});publishHeat(true);
+}
+function edit(m){
+ if(!m.initial){
+  const {error}=quote(m.action,city.data);
+  if(error){post({type:'refused',error});return;}
+ }
+ if(m.action?.move){
+  const l=m.action.move,f=parking.lots.get(l.id);
+  if(!f?.plot||f.plot.key!==l.key||f.capacity!==l.capacity){post({type:'refused',error:'ไม่พบอาคารเดิม'});return;}
+  if(f.reservedCount||f.movingSlots.length||[...parking.trips.values()].some(t=>t.from===l.id||t.to===l.id||t.resident?.home===l.id)){post({type:'refused',error:'ยังมีรถเดินทางเกี่ยวข้องกับอาคารนี้ · รอให้จอดเสร็จก่อนย้าย'});return;}
+  f.plot={...f.plot,...l};
+ }
+ const ids=m.ops.filter(o=>o.op==='removePortal'&&o.demolish).map(o=>o.portalId);
+ if(ids.length){
+  parking.removeMany(ids);
+  if(ids.length===m.ops.length){
+   for(const id of ids)removeBuildingPortal(core.getNet(),id);
+   ready({type:'topologyReady',plotsOnly:true},m);return;
+  }
+ }
+ core.handleMessage(m,msg=>ready(msg,m));
+}
+function emit(msg,transfer){
+ if(msg.type==='frame'){
+  publishHeat();
+  seconds=msg.nowSeconds;
+  const s=core.soa,ids=new Uint32Array(msg.count);
+  for(let i=0,k=0;i<s.highWater&&k<msg.count;i++)
+   if(s.active[i]&&s.phase[i]===PHASE.DRIVING&&s.laneId[i]>=0)ids[k++]=s.agentId[i];
+  const lab=parking.snapshot(msg,cache);
+  lab.simSeconds=seconds;msg.roadIds=ids;msg.lab=lab;
+  const now=performance.now();
+  if(payouts.size||failures.length){
+   // Keep at least one failure in a busy frame; success effects never starve reasons.
+   const wins=[...payouts.values()],bad=failures.slice(0,wins.length?6:12);
+   msg.payouts=[...bad,...wins.slice(0,12-bad.length)];payouts.clear();failures.length=0;
+  }
+  if(now-lastView>=400||city.data.level!==lastLevel){lastView=now;lastLevel=city.data.level;msg.state=city.snapshot(false,lab.waiting);msg.mood=status();}
+ }
+ post(msg,transfer);
+}
+self.onmessage=async({data:m})=>{
+ try{
+  switch(m.type){
+   case 'trafficHeat':heatEnabled=!!m.visible;if(heatEnabled)publishHeat(true);return;
+   case 'moodVisibility':showMood=!!m.visible;failures.length=0;for(const [k,v] of payouts)if(!v.tourist)payouts.delete(k);if(city)post({type:'moodStatus',mood:status()});return;
+   case 'restorePlay':{
+    const s=m.save;seconds=s.seconds;congestionSample=-Infinity;core.restoreTraffic(s.traffic);intel.restore(s.intelligence);
+    parking.restore(s.parking);parking.setCommute(false,true);ensureCityGates(core,parking);cache.clear();
+    city=createManagement(parking,s.map,seconds,s.management,onPayout,onMood);
+    syncSignals(core.getNet(),city.data);
+    post({type:'playRestored',stats:parking.snapshot({},cache),state:detail(),mood:status()});return;
+   }
+   case 'savePlay':{
+    try{
+     const traffic=core.captureTraffic();
+     // One clone keeps all queue identities and the cash ledger on the same tick.
+     const data={...m.city,version:2,traffic,savedAt:Date.now(),seconds:traffic.nowSeconds,
+       parking:parking.capture(),intelligence:intel.capture(),management:city.data};
+     if(m.cloud){post({type:'cloudReady',requestId:m.requestId,blob:await packCity(data)});return;}
+     if(m.viaPage){post({type:"storeCity",data});return;}
+     await writePlaySave(structuredClone(data));post({type:'playSaved'});
+    }catch(e){post({type:m.cloud?'cloudError':'playSaveError',requestId:m.requestId,message:e.message});}
+    return;
+   }
+   case 'editBatch':edit(m);return;
+   case 'brandBonus':{
+    if(city){city.data.money+=1000000;view(true);}
+    return;
+   }
+   case 'cityAction':{
+    const gift=m.op==='claim'?city.data.gifts[0]:null;
+    const message=m.op==='signal'?changeSignal(core.getNet(),city.data,m.id,m.payment):m.op==='signal-control'?controlSM1Signal(core.getNet(),city.data,m):city.command(m);if(message)post({type:'notice',message});
+    view(true,!message&&gift?{gift}:!message&&m.op==='land'?{land:m.id}:null);return;
+   }
+   case 'skipDay':{
+    if(!city||m.day!==city.data.current.day){post({type:'daySkipRefused',message:'วันเปลี่ยนแล้วหรือเมืองยังไม่พร้อม'});return;}
+    // Resolve queued route callbacks before disposing their trips.
+    core.captureTraffic();
+    seconds=city.skipDay();congestionSample=-Infinity;core.restoreClock(seconds);cache.clear();payouts.clear();failures.length=0;lastView=-Infinity;
+    // Publish a fresh traffic frame even if the player had paused.
+    core.handleMessage({type:'step',steps:1,simDt:1/30},emit);
+    post({type:'daySkipped',state:detail()});return;
+   }
+   case 'inspect':if(city)post({type:'building',info:city.inspect(m.id)});return;
+   case 'summary':if(city){if(m.life==='people'||m.life==='travel')post({type:'lifeView',life:m.life,records:city.lifeSnapshot(m.life==='travel')});else view(true);}return;
+   case 'step':city.advance(seconds+m.steps*m.simDt);break;
+  }
+  core.handleMessage(m,emit);
+ }catch(e){post({type:'labNotice',message:'ERROR: '+e.message});}
+};

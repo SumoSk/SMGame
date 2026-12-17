@@ -1,0 +1,226 @@
+import {validGateSave} from './city-gate.js?v=r14';
+import {validDecorationState} from '../sm1/decoration.js';
+import {createVehiclesSoA,createOccupancyPool,MAX_VEHICLES} from '../core/traffic-kernel.js?v=gw4ghost';
+import {createParkingManager} from '../core/parking-sim.js?v=flow2';
+import {CATALOG} from '../core/catalog.js';
+import {MIN_CITY_TILT,MAX_CITY_TILT} from '../render/camera.js?v=persp1';
+import {coast} from './phuket-coast.js?v=island4';
+
+const KEY='smcity2.phuket.local.v1';
+const validId=id=>Number.isInteger(id)&&id>0&&id<2147483647;
+const sizes=['small','medium','large'];
+const xs=coast.map(p=>p[0]),ys=coast.map(p=>p[1]);
+const bounds=[Math.floor(Math.min(...xs,195)),Math.ceil(Math.max(...xs,195)),
+ Math.floor(Math.min(...ys,-8)),Math.ceil(Math.max(...ys,55))];
+
+export function validateCitySave(v){
+ if(![1,2].includes(v?.version)||!Number.isFinite(v.seconds)||v.seconds<0||
+    !Number.isSafeInteger(Math.floor(v.seconds*30))||![1,2,5,10].includes(v.speed))return false;
+ const m=v.map,c=v.camera;
+ if(m?.roadStyle!=='smcity'||!validDecorationState(m)||![m.nodes,m.edges,m.lots].every(a=>Array.isArray(a)&&a.length<=100000))return false;
+ if(![c?.center?.x,c?.center?.y,c?.scale,c?.yaw,c?.tilt].every(Number.isFinite)||
+    !Number.isSafeInteger(Math.trunc(c.center.x))||!Number.isSafeInteger(Math.trunc(c.center.y))||
+    c.scale<.00001||c.scale>76||c.tilt<MIN_CITY_TILT||c.tilt>MAX_CITY_TILT)return false;
+ const nodes=new Map(),positions=new Set(),edges=new Map(),pairs=new Set(),used=new Set(),lots=new Set();
+ for(const n of m.nodes){
+  if(!validId(n?.id)||nodes.has(n.id)||!Number.isInteger(n.x)||!Number.isInteger(n.y)||
+     n.x<bounds[0]||n.x>bounds[1]||n.y<bounds[2]||n.y>bounds[3])return false;
+  const pos=n.x+','+n.y;if(positions.has(pos))return false;
+  nodes.set(n.id,n);positions.add(pos);
+ }
+ const entrance=nodes.get(1);
+ if(entrance?.x!==195||entrance.y!==-8)return false;
+ for(const e of m.edges){
+  if(!validId(e?.id)||edges.has(e.id)||!sizes.includes(e.roadType))return false;
+  const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);
+  if(!a||!b||a===b||(a.x!==b.x&&a.y!==b.y)||Math.abs(a.x-b.x)+Math.abs(a.y-b.y)<3)return false;
+  const pair=Math.min(a.id,b.id)+':'+Math.max(a.id,b.id);
+  if(pairs.has(pair))return false;
+  pairs.add(pair);edges.set(e.id,e);used.add(a.id);used.add(b.id);
+ }
+ if(used.size!==nodes.size)return false;
+ for(const l of m.lots){
+  if(!validId(l?.id)||lots.has(l.id)||typeof l.key!=='string'||!Object.hasOwn(CATALOG,l.key)||!edges.has(l.edge))return false;
+  if(![l.x,l.y,l.angle,l.frontageGap,l.portalGap].every(Number.isFinite)||
+     l.x<bounds[0]||l.x>bounds[1]||l.y<bounds[2]||l.y>bounds[3]||
+     ![0,Math.PI/2,Math.PI,3*Math.PI/2].includes(l.angle)||
+     l.frontageGap<0||l.frontageGap>2||l.portalGap<0||l.portalGap>2||
+     l.capacity!==CATALOG[l.key].parkingCapacity||!Number.isInteger(l.parked)||l.parked<0||l.parked>l.capacity)return false;
+  const road=edges.get(l.edge),a=nodes.get(road.startNodeId),b=nodes.get(road.endNodeId);
+  const vertical=a.x===b.x,along=vertical?'y':'x';
+  const half=CATALOG[l.key].plotWidth/2;
+  if(vertical!==(l.angle===Math.PI/2||l.angle===3*Math.PI/2)||
+     l[along]-half<Math.min(a[along],b[along])||l[along]+half>Math.max(a[along],b[along]))return false;
+  lots.add(l.id);
+ }
+ return true;
+}
+export function readCitySave(storage){
+ try{const v=JSON.parse((storage||localStorage).getItem(KEY));return v?.version===1&&validateCitySave(v)?v:null;}catch{return null;}
+}
+export function writeCitySave(data,storage){
+ const v={...data,version:1,savedAt:Date.now()};
+ if(!validateCitySave(v))throw Error('ข้อมูลเมืองไม่สมบูรณ์');
+ (storage||localStorage).setItem(KEY,JSON.stringify(v));return v;
+}
+
+// Derive the column types from the engine without allocating full-size vehicle pools.
+const vehicleColumns=createVehiclesSoA(0);
+const occupancyColumns=createOccupancyPool(0);
+const parkingColumns=createParkingManager(0);
+
+function validColumns(data,columns,size){
+ return Object.entries(columns).every(([key,example])=>{
+  const value=data?.[key];
+  if(ArrayBuffer.isView(example))return value instanceof example.constructor&&value.length===size;
+  if(Array.isArray(example))return Array.isArray(value);
+  if(example instanceof Map)return value instanceof Map;
+  return Number.isSafeInteger(value)&&value>=0;
+ });
+}
+
+function validParking(p){
+ const slots=MAX_VEHICLES*2;
+ if(!validColumns(p.mgr,parkingColumns,slots)||p.gen.length!==slots||
+    !(p.claimed instanceof Set)||![p.free,p.pendingRecycle,p.events].every(Array.isArray)||
+    ![p.departures,p.sourceBySlot,p.destBySlot,p.rests,p.dailyIssued,p.barriers,p.exitGrants,p.exitWait]
+      .every(value=>value instanceof Map))return false;
+ if(p.departures.size!==p.lots.size||p.trips.size!==p.destBySlot.size||
+    p.free.length+p.sourceBySlot.size+p.destBySlot.size+p.pendingRecycle.length!==slots)return false;
+ for(const [id,f] of p.lots){
+  const queue=p.departures.get(id);
+  if(!f||!Array.isArray(queue)||![f.bays,f.movingSlots,f.aisleCars,f.entryQueue,f.exitQueue].every(Array.isArray)||
+     f.bays.length!==f.capacity||f.bayColors?.length!==f.capacity||
+     f.bayOwnerSlot?.length!==f.capacity||f.bayOwnerToken?.length!==f.capacity||
+     f.freeCount+f.occupiedCount+f.reservedCount!==f.capacity)return false;
+  if(queue.some(t=>!t||t.from!==id||t.state!=='queued'||p.trips.get(t.agent)!==t))return false;
+ }
+ for(const [agent,t] of p.trips){
+  if(!t||t.agent!==agent||!p.lots.has(t.from)||!p.lots.has(t.to)||p.destBySlot.get(t.destSlot)!==t||
+     p.mgr.resFacility[t.destSlot]!==t.to||t.state==='departing'&&p.sourceBySlot.get(t.sourceSlot)!==t)return false;
+ }
+ return true;
+}
+
+// Validate the worker snapshot against the map before replacing a live engine.
+function validPlayState(v){
+ const t=v.traffic,p=v.parking,i=v.intelligence,net=t?.net,soa=t?.soa;
+ if(!net||!soa||!p?.mgr||!i?.guard||!i.flow||!i.li||!Number.isInteger(t.simFrame)||
+    t.simFrame<0||t.nowSeconds!==v.seconds||!Number.isFinite(p.elapsed)||
+    !(net.nodes instanceof Map)||!(net.edges instanceof Map)||!(net.portals instanceof Map)||
+    !(p.lots instanceof Map)||!(p.trips instanceof Map)||
+    !Array.isArray(net.lanes)||!Array.isArray(net.edgeGroups)||!net.bucketTable||
+    !(p.gen instanceof Uint32Array)||
+    !(i.gen instanceof Uint32Array)||!Array.isArray(i.events))return false;
+ if(![i.gen,i.progress,i.urgency,i.guard.stalledSec,i.guard.blockerSlot,i.guard.blockerReason,
+       i.li.mergeIntentLane,i.li.mergeIntentUrgency,i.li.lastLaneChangeAt,i.flow.lastRerouteAt]
+    .every(column=>ArrayBuffer.isView(column)&&column.length===MAX_VEHICLES))return false;
+ if(![i.flow.capacity,i.flow.accDist,i.flow.accTime,i.flow.emaSpeed,i.flow.emaDensity,i.flow.congestionMul]
+    .every(column=>column instanceof Float32Array&&column.length===net.edgeGroups.length))return false;
+ if(!validColumns(soa,vehicleColumns,MAX_VEHICLES)||soa.capacity!==MAX_VEHICLES||
+    soa.highWater>soa.capacity||soa.groupPaths.length!==soa.capacity||soa.freeTop+soa.activeCount!==soa.capacity||
+    !validColumns(t.pool,occupancyColumns,MAX_VEHICLES*2)||t.pool.capacity!==MAX_VEHICLES*2||
+    !validParking(p)||!Array.isArray(net.junctions)||!(net.routeCache instanceof Map)||
+    !(net.signalConfigs instanceof Map)||!(net.nodeToJunction instanceof Map))return false;
+ let active=0;
+ for(let slot=0;slot<soa.highWater;slot++){
+  if(!soa.active[slot])continue;
+  active++;
+  const lane=net.lanes[soa.laneId[slot]],occ=soa.primaryOcc[slot];
+  if(!lane||!(soa.groupPaths[slot] instanceof Int32Array)||!Number.isFinite(soa.s[slot])||!Number.isFinite(soa.speed[slot])||
+     !t.pool.occAlive[occ]||t.pool.occVehicle[occ]!==slot||t.pool.occLane[occ]!==lane.id||
+     p.trips.get(soa.agentId[slot])?.state!=='road')return false;
+ }
+ if(active!==soa.activeCount)return false;
+ if(net.nodes.size!==v.map.nodes.length||net.edges.size!==v.map.edges.length||
+    p.lots.size!==v.map.lots.length+(v.management?.gateVersion===1?2:0)||net.portals.size!==p.lots.size||!validGateSave(v))return false;
+ for(const n of v.map.nodes){
+  const saved=net.nodes.get(n.id);if(saved?.x!==n.x||saved.y!==n.y)return false;
+ }
+ for(const e of v.map.edges){
+  const saved=net.edges.get(e.id);
+  if(saved?.startNodeId!==e.startNodeId||saved.endNodeId!==e.endNodeId||saved.roadType!==e.roadType)return false;
+ }
+ return v.map.lots.every(l=>{
+  const f=p.lots.get(l.id),portal=net.portals.get(l.id);
+  return f?.capacity===l.capacity&&f.plot?.key===l.key&&f.bayState?.length===l.capacity&&
+    p.mgr.facilities.get(l.id)===f&&portal?.access?.edge===l.edge;
+ });
+}
+
+// IndexedDB commits the map and the worker's typed arrays together. Keep legacy saves readable.
+async function cityRecord(mode,value,key='managed-v1'){
+ const db=await new Promise((resolve,reject)=>{
+  const req=indexedDB.open('smcity2.phuket',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore('city');
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+ });
+ try{
+  return await new Promise((resolve,reject)=>{
+   const tx=db.transaction('city',mode),store=tx.objectStore('city');
+   const req=mode==='readonly'?store.get(key):value===undefined?store.get(key):store.put(value,key);
+   let previous;
+   if(mode==='readonly'&&key==='managed-v1')req.onsuccess=()=>{if(req.result===undefined)previous=store.get('latest');};
+   if(mode==='readwrite'&&value===undefined)store.delete(key);
+   tx.oncomplete=()=>resolve(req.result??previous?.result);
+   tx.onabort=()=>reject(tx.error||req.error||Error('บันทึกไม่สำเร็จ'));
+  });
+ }finally{db.close();}
+}
+export function validManagementSave(d){
+ if(!d||d.version!==1||!(d.people instanceof Map)||!(d.issues instanceof Map)||!(d.opened instanceof Set)||
+    !Number.isFinite(d.money)||!Number.isFinite(d.start)||!d.current||!d.mayor||!d.quota||!Array.isArray(d.gifts)||
+    !Array.isArray(d.history)||!Array.isArray(d.news)||!Array.isArray(d.mayor.issues)||!Array.isArray(d.mayor.effects)||
+    !Number.isSafeInteger(d.nextId)||d.nextId<1)return false;
+ for(const [id,c] of d.people){
+  if(!Number.isSafeInteger(id)||id<1||id>=d.nextId||c?.id!==id||!Number.isInteger(c.profile?.trait)||c.profile.trait<0||c.profile.trait>3||
+     !c.day||![c.day.total,c.day.ontime,c.day.tax].every(Number.isFinite)||c.day.total<0||c.day.ontime<0||c.day.ontime>c.day.total||
+     !Number.isFinite(c.ready)||!Number.isFinite(c.due))return false;
+ }
+ return true;
+}
+function safePlayState(value){try{return validPlayState(value);}catch{return false;}}
+export function decodePlaySave(value){
+ if(!validateCitySave(value)||value.version!==2)throw Error('ข้อมูลเมืองที่บันทึกไว้ไม่สมบูรณ์');
+ if(value.management&&!validManagementSave(value.management))throw Error('ข้อมูลการบริหารเมืองไม่สมบูรณ์');
+ if(!safePlayState(value)){
+  if(value.management)throw Error('ข้อมูลรถในเซฟเมืองไม่สมบูรณ์');
+  const {map,camera,speed,seconds}=value;
+  return {version:1,map,camera,speed,seconds,warning:'กู้แผนที่และเวลาแล้ว · เริ่มจำลองรถใหม่เพราะข้อมูลรถไม่สมบูรณ์'};
+ }
+ return value;
+}
+export async function readPlaySave(){
+ const value=await cityRecord('readonly');
+ return value===undefined?readCitySave():decodePlaySave(value);
+}
+export function writePlaySave(value){
+ if(decodePlaySave(value).version!==2)throw Error('ข้อมูลเมืองไม่สมบูรณ์');
+ return cityRecord('readwrite',value);
+}
+
+// Open a cloud city once, leaving both the legacy and local city slots untouched.
+export async function stageCloudSave(value){
+ if(!decodePlaySave(value).management)throw Error('ต้องใช้เซฟ SM CITY II');
+ const previous=sessionStorage.getItem('smcity2.incoming');
+ const key='incoming-'+crypto.randomUUID();
+ await cityRecord('readwrite',value,key);
+ try{sessionStorage.setItem('smcity2.incoming',key);}
+ catch(e){await cityRecord('readwrite',undefined,key);throw e;}
+ // Only discard the older staged import once the new one is safely registered.
+ if(isIncomingKey(previous)&&previous!==key)await cityRecord('readwrite',undefined,previous).catch(()=>{});
+}
+const isIncomingKey=key=>/^incoming-[a-f0-9-]{36}$/.test(key||'');
+export async function takeCloudSave(){
+ let key;
+ try{key=sessionStorage.getItem('smcity2.incoming');}catch{return null}
+ if(!isIncomingKey(key))return null;
+ // Never delete an incoming snapshot before it has been read and validated.
+ const value=decodePlaySave(await cityRecord('readonly',undefined,key));
+ if(!value.management)throw Error('ต้องใช้เซฟ SM CITY II');
+ if(sessionStorage.getItem('smcity2.incoming')===key){
+  sessionStorage.removeItem('smcity2.incoming');
+  await cityRecord('readwrite',undefined,key).catch(()=>{});
+ }
+ return value;
+}

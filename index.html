@@ -1,9 +1,6 @@
-<!doctype html>
-<html lang="th" data-ui-version="7.4" class="building-labels-off"><head><meta charset="utf-8"><script>(function(){if(window.parent===window||new URLSearchParams(location.search).get('studioSandbox')!=='1')return;
-window.SMGameStudioSandbox=true;document.documentElement.classList.add('studio-sandbox');
-const data=new Map(),store={getItem:k=>data.has(String(k))?data.get(String(k)):null,setItem:(k,v)=>data.set(String(k),String(v)),removeItem:k=>data.delete(String(k)),clear:()=>data.clear(),key:i=>[...data.keys()][i]??null,get length(){return data.size}};
-try{Object.defineProperty(window,'localStorage',{configurable:true,value:store});if(window.localStorage!==store)throw Error('Storage isolation failed');}catch(e){window.SMGameStudioSandboxBlocked=true;}
-})();</script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=2"><meta name="theme-color" content="#103b39"><title>SMCITY เมืองที่การเดินทางมีความหมาย</title><meta name="description" content="สร้างเมืองไทย วางถนน และแก้ปัญหาจราจรจากชีวิตประชาชนแต่ละคน"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23103b39'/%3E%3Cpath d='M13 3h6v26h-6z' fill='%23f9c75c'/%3E%3Cpath d='M16 5v4m0 4v4m0 4v4' stroke='%23103b39' stroke-width='2'/%3E%3C/svg%3E"><meta name="apple-mobile-web-app-title" content="SMCITY"><link rel="apple-touch-icon" sizes="180x180" href="./smcity-home-180.png"><link rel="manifest" href="./smcity.webmanifest"><script>(function(){try{document.documentElement.classList.toggle('smcity-gray-ui',localStorage.getItem('smcity-theme-light-default-v1')==='dark')}catch(_){}})();</script><link rel="stylesheet" href="dist/style.css?v=smcity-world-anchored-ai-pins-20261124"><style id="smcity-dark-mode-v242">
+<!DOCTYPE html>
+
+<html class="building-labels-off" data-ui-version="7.4" lang="th"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1,maximum-scale=2" name="viewport"/><meta content="#103b39" name="theme-color"/><title>SMCITY เมืองที่การเดินทางมีความหมาย</title><meta content="สร้างเมืองไทย วางถนน และแก้ปัญหาจราจรจากชีวิตประชาชนแต่ละคน" name="description"/><link href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23103b39'/%3E%3Cpath d='M13 3h6v26h-6z' fill='%23f9c75c'/%3E%3Cpath d='M16 5v4m0 4v4m0 4v4' stroke='%23103b39' stroke-width='2'/%3E%3C/svg%3E" rel="icon"/><meta content="SMCITY" name="apple-mobile-web-app-title"/><link href="sm1/smcity-home-180.png" rel="apple-touch-icon" sizes="180x180"/><link href="sm1/smcity.webmanifest" rel="manifest"/><link href="sm1/style.css?v=r19" rel="stylesheet"/><style id="smcity-dark-mode-v242">
 /* SMCITY v4.2 — high-contrast BLACK interface mode.
    Keep the current theme class and localStorage key so existing choices survive.
    Only app panels, controls and dialogs are themed; never recolor the 3D world. */
@@ -321,7 +318,7 @@ body>.bottom>#cityAdvisorTicker .city-advisor-dismiss{
   pointer-events:none;user-select:none;
  }
 }
-</style><link rel="stylesheet" href="dist/modal-system.css?v=saveui-mobile-v2-20261031"><style id="smcity-ux-audit-20261101">
+</style><link href="sm1/modal-system.css?v=saveui-mobile-v2-20261031" rel="stylesheet"/><style id="smcity-ux-audit-20261101">
 /* SMCITY UX audit 2026-11-01: typography, safe edges, and overflow only.
    Keep the v5.0 construction frame and simulation logic untouched. */
 :root{--smcity-readable-small:11px}
@@ -1049,7 +1046,6 @@ dialog.member-gate .member-card :is(input,button){box-sizing:border-box!importan
  #citySummaryStats .metric-money .metric-text{gap:3px!important}
 }
 </style>
-
 <style id="smcity-level-copy-fit-20261101">
 /* Phone-only: one-line level objective with both conditions visible. */
 @media (max-width:520px) and (orientation:portrait){
@@ -1307,10 +1303,7 @@ html body>.bottom>.control-deck:not(.tools-collapsed) .builder-zone .tools>.tool
 html body>.bottom>.control-deck:not(.tools-collapsed){height:116px!important;min-height:0!important;max-height:116px!important}
 }
 </style>
-
-
-
-<style>#cityLesson{position:fixed;z-index:12000;top:calc(env(safe-area-inset-top,0px) + clamp(48px,7dvh,64px));left:50%;transform:translateX(-50%);width:min(360px,82vw);background:#173d37;color:white;padding:9px 32px 9px 12px;border-radius:12px;font:13px/1.45 system-ui;box-shadow:0 3px 14px #0004}#cityLesson button{cursor:pointer;color:#153d35;background:#f3edcf;border:0;border-radius:6px;padding:3px 8px}.lesson-exit{position:absolute;right:5px;top:5px}.lesson-focus{outline:3px solid #ffad23!important;outline-offset:-3px}#lessonPoint{position:fixed;border:4px solid #ffb321;border-radius:100%;width:32px;height:32px;transform:translate(-50%,-50%);pointer-events:none;z-index:900;box-shadow:0 0 0 2px #fff}#cityLesson [hidden],#lessonPoint[hidden]{display:none}</style><style>#lessonChoice{position:fixed;inset:0;margin:auto;width:min(350px,86vw);height:fit-content;padding:22px;border:0;border-radius:15px;background:#fff;color:#183c34;box-shadow:0 12px 50px #0004}#lessonChoice:not([open]){display:none}#lessonChoice::backdrop{background:#10282088}#lessonChoice h2{font-size:19px;margin:0}#lessonChoice p{margin:8px 0 16px}#lessonChoice button{padding:8px 12px;border:0;border-radius:8px;cursor:pointer}#lessonStart{background:#185e48;color:white}</style><link rel="stylesheet" href="dist/city-theme.css?v=mayor-personality-score-20261126">
+<style>#cityLesson{position:fixed;z-index:12000;top:calc(env(safe-area-inset-top,0px) + clamp(48px,7dvh,64px));left:50%;transform:translateX(-50%);width:min(360px,82vw);background:#173d37;color:white;padding:9px 32px 9px 12px;border-radius:12px;font:13px/1.45 system-ui;box-shadow:0 3px 14px #0004}#cityLesson button{cursor:pointer;color:#153d35;background:#f3edcf;border:0;border-radius:6px;padding:3px 8px}.lesson-exit{position:absolute;right:5px;top:5px}.lesson-focus{outline:3px solid #ffad23!important;outline-offset:-3px}#lessonPoint{position:fixed;border:4px solid #ffb321;border-radius:100%;width:32px;height:32px;transform:translate(-50%,-50%);pointer-events:none;z-index:900;box-shadow:0 0 0 2px #fff}#cityLesson [hidden],#lessonPoint[hidden]{display:none}</style><style>#lessonChoice{position:fixed;inset:0;margin:auto;width:min(350px,86vw);height:fit-content;padding:22px;border:0;border-radius:15px;background:#fff;color:#183c34;box-shadow:0 12px 50px #0004}#lessonChoice:not([open]){display:none}#lessonChoice::backdrop{background:#10282088}#lessonChoice h2{font-size:19px;margin:0}#lessonChoice p{margin:8px 0 16px}#lessonChoice button{padding:8px 12px;border:0;border-radius:8px;cursor:pointer}#lessonStart{background:#185e48;color:white}</style><link href="sm1/city-theme.css?v=mayor-personality-score-20261126" rel="stylesheet"/>
 <style id="smcity-optional-lesson-20261204">
 #lessonChoice{width:min(410px,calc(100vw - 30px));max-height:90dvh;overflow:auto;padding:22px 20px;border:1px solid #607b85;border-radius:16px;background:#172936;color:#edf6f8;text-align:center;box-shadow:0 18px 60px #0009}
 #lessonChoice::backdrop{background:#08172299}
@@ -1340,231 +1333,106 @@ html body>.bottom>.control-deck:not(.tools-collapsed){height:116px!important;min
 @media(max-height:480px){#lessonChoice{padding:10px 16px}#lessonChoice .lesson-welcome-icon{display:none}#lessonChoice h2{font-size:19px}#lessonChoice p{margin:5px 0 9px}#cityLesson{width:min(280px,calc(100vw - 118px));top:calc(env(safe-area-inset-top,0px) + 48px)}#cityLesson [role=status]{max-height:22dvh}}
 @media(max-width:420px){#cityLesson{width:min(330px,calc(100vw - 86px));padding:6px 7px}}
 </style>
-</head>
+<link href="sm1/engine-surface.css" rel="stylesheet"/><style id="r20-account-fit">
+/* Account only: use one scrollable surface, with a safe viewport and no competing transforms. */
+html body #dialog[open]:has(.account-identity),html body #memberGate[open]{
+ box-sizing:border-box!important;position:fixed!important;inset:0!important;margin:auto!important;
+ transform:none!important;translate:none!important;zoom:1!important;animation:none!important;
+ width:min(410px,calc(100vw - 24px))!important;height:fit-content!important;min-height:0!important;
+ max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;
+ max-width:calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))!important;
+ overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;
+}
+html body #dialog:has(.account-identity) #dialogContent,html body #memberGate .member-card{min-height:0!important;max-height:none!important;height:auto!important;box-sizing:border-box!important;overflow:visible!important;}
+html body #dialog:has(.account-identity) .account-footer{position:static!important;margin-top:12px!important;}
+html body #memberGate[open]{display:block!important;}
+html body #memberGate .member-card{margin:0!important;}
+@media(max-height:520px){html body #dialog:has(.account-identity) .account-identity{padding:4px 0 8px!important;margin:4px 0!important}html body #dialog:has(.account-identity) .account-avatar{width:36px!important;height:36px!important;font-size:23px!important;margin-bottom:4px!important}}
+</style><style id="r21-detail-fit">html body #inspector[data-kind="signals"] #inspectContent .sm-inspector-heading .sm-inspector-heading-text h2{color:#fff8da!important;opacity:1!important}html body #inspector[data-kind="signals"] #inspectContent .sm-inspector-heading .sm-inspector-heading-text .tag{color:#c5e6d6!important;opacity:1!important}#cityLesson .lesson-practice{color:#bde8d4;font-size:11px}#cityLesson .lesson-practice:empty{display:none}#cityLesson .lesson-content{max-height:55dvh;overflow:auto}</style></head>
 <body>
-<canvas id="world" aria-label="แผนที่เมือง ลากเพื่อเลื่อน เลือกเครื่องมือเพื่อสร้างถนนและอาคาร"></canvas>
-<aside id="cameraPitchRail" aria-label="ควบคุมมุมก้มเงยกล้อง" hidden>
- <button type="button" id="cameraPitchReset" aria-label="คืนมุมกล้องพื้นฐาน">↺</button>
- <div id="cameraPitchTrack" role="slider" tabindex="0" aria-label="มุมก้มเงยกล้อง" aria-orientation="vertical" aria-valuemin="35" aria-valuemax="78" aria-valuenow="50">
-  <span id="cameraPitchThumb" aria-hidden="true"></span>
- </div>
-</aside>
+<canvas aria-label="แผนที่เมือง ลากเพื่อเลื่อน เลือกเครื่องมือเพื่อสร้างถนนและอาคาร" id="world"></canvas><div hidden="" id="engine-error"></div>
+<aside aria-label="เครื่องมือด่วนด้านซ้าย" class="city-left-rail" id="cityLeftRail">
+<nav aria-label="โหมดด่วนของเมือง" class="city-quick-modes" id="cityQuickModes">
+<button aria-label="อัปเกรดรถของประชาชน" aria-pressed="false" data-city-shortcut="vehicleUpgrade" title="อัปเกรดรถของประชาชน" type="button"><span aria-hidden="true" class="quick-mode-icon"><svg aria-hidden="true" class="f1-upgrade-art" focusable="false" height="28" viewbox="0 0 96 52" width="48" xmlns="http://www.w3.org/2000/svg"><defs><lineargradient id="smcity-f1-paint" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#ff7863"></stop><stop offset=".46" stop-color="#f52d3c"></stop><stop offset="1" stop-color="#ac0c2d"></stop></lineargradient></defs><path d="M2 15h14M0 26h12M3 38h13" opacity=".8" stroke="#36aeea" stroke-linecap="round" stroke-width="2.4"></path><ellipse cx="49" cy="28" fill="#0d2330" opacity=".10" rx="41" ry="19"></ellipse><rect fill="#111c29" height="13" rx="4.1" width="13" x="19" y="5"></rect><rect fill="#111c29" height="13" rx="4.1" width="13" x="19" y="34"></rect><rect fill="#101b28" height="12" rx="4" width="13" x="68" y="7"></rect><rect fill="#101b28" height="12" rx="4" width="13" x="68" y="33"></rect><path d="M23 8v7m0 22v7m49-34v6m0 20v6" stroke="#566a78" stroke-linecap="round" stroke-width="2.1"></path><path d="M15 20 27 16 40 17 47 20 60 21 79 24 88 26 79 28 60 31 47 32 40 36 27 36 15 32Z" fill="url(#smcity-f1-paint)" stroke="#851528" stroke-linejoin="round" stroke-width="1.15"></path><path d="M29 18 37 15 51 18 60 22 53 25 39 25 30 24Z" fill="#ffb3a6" opacity=".8"></path><path d="M29 34 37 37 51 34 60 30 53 27 39 27 30 28Z" fill="#98132b" opacity=".85"></path><path d="M43 18 53 20 60 26 53 32 43 34 39 26Z" fill="#132f40"></path><path d="M45 21 53 22 56 26 53 30 45 31 43 26Z" fill="#17394c" stroke="#a9eaf7" stroke-width="1"></path><ellipse cx="47.5" cy="26" fill="#ffe27b" rx="4.1" ry="4.4" stroke="#e5a539" stroke-width="1"></ellipse><path d="m44.5 25 5.2-1.8" stroke="#fff7bd" stroke-linecap="round" stroke-width="1.6"></path><path d="M63 24 79 25 84 26 79 27 63 28Z" fill="#fff9f3"></path><path d="M13 13h7v26h-7z" fill="#142b3a" stroke="#42b6dd" stroke-width=".9"></path><path d="M10 10h7v32h-7z" fill="#df273d" stroke="#92162a" stroke-width=".8"></path><path d="M81 15h6v22h-6z" fill="#131f30" stroke="#51b8db" stroke-width="1"></path><path d="M84 13h7v26h-7z" fill="#f12a3b" stroke="#af1727" stroke-width=".9"></path><path d="M26 23h10m-10 6h10" opacity=".9" stroke="#fff6e9" stroke-linecap="round" stroke-width="1.4"></path></svg></span><span class="quick-mode-name">อัปเกรด!</span></button>
+<button aria-label="แดชบอร์ดประชาชน" aria-pressed="false" data-city-shortcut="citizenDashboard" title="แดชบอร์ดประชาชน" type="button"><span aria-hidden="true" class="quick-mode-icon">👥</span><span class="quick-mode-name">ประชาชน</span></button>
+<button aria-label="นักท่องเที่ยว" aria-pressed="false" data-city-shortcut="touristDashboard" title="นักท่องเที่ยว" type="button"><span aria-hidden="true" class="quick-mode-icon">🚐</span><span class="quick-mode-name">นักท่องเที่ยว</span></button>
+<button aria-label="ควบคุมไฟจราจร" aria-pressed="false" data-city-shortcut="signalManage" title="ควบคุมไฟจราจร" type="button"><span aria-hidden="true" class="quick-mode-icon">🚦</span><span class="quick-mode-name">ไฟจราจร</span></button>
+<button aria-label="ความหนาแน่นจราจร" aria-pressed="false" data-city-shortcut="trafficHeat" title="ความหนาแน่นจราจร" type="button"><span aria-hidden="true" class="quick-mode-icon">🌡️</span><span class="quick-mode-name">รถติด</span></button>
+<button aria-label="สรุปเมืองรายวัน" aria-pressed="false" data-city-shortcut="missionDashboard" title="สรุปเมืองรายวัน" type="button"><span aria-hidden="true" class="quick-mode-icon">📆</span><span class="quick-mode-name">รายวัน</span></button>
+<button aria-label="รื้อถอนถนนและอาคาร" aria-pressed="false" data-city-shortcut="erase" title="รื้อถอนถนนและอาคาร" type="button"><span aria-hidden="true" class="quick-mode-icon">🚧</span><span class="quick-mode-name">รื้อถอน</span></button>
 
-<span id="cameraRotateHint" class="camera-rotate-hint" role="note">คลิกซ้ายและขวาพร้อมกันเพื่อหมุนจอ</span>
-<aside id="cityLeftRail" class="city-left-rail" aria-label="เครื่องมือด่วนด้านซ้าย">
- <div id="cameraJoystick" class="camera-joystick" role="group" aria-label="จอยควบคุมมุมกล้อง 3D">
-  <button type="button" class="cam-dir cam-up" data-camera-direction="up" aria-label="เงยกล้อง มองจากมุมสูงขึ้น" title="มุมสูงขึ้น">▲</button>
-  <button type="button" class="cam-dir cam-left" data-camera-direction="left" aria-label="หมุนกล้องซ้าย" title="หมุนซ้าย">◀</button>
-  <button type="button" class="cam-dir cam-right" data-camera-direction="right" aria-label="หมุนกล้องขวา" title="หมุนขวา">▶</button>
-  <button type="button" class="cam-dir cam-down" data-camera-direction="down" aria-label="ก้มกล้อง มองจากมุมต่ำลง" title="มุมต่ำลง">▼</button>
-  <button type="button" id="resetCameraAngle" class="cam-reset" aria-label="คืนค่ามุมกล้องเริ่มต้น" title="รีเซ็ตมุมกล้อง">⌂</button>
- </div>
- <nav id="cityQuickModes" class="city-quick-modes" aria-label="โหมดด่วนของเมือง">
-  <button type="button" data-city-shortcut="vehicleUpgrade" title="อัปเกรดรถของประชาชน" aria-label="อัปเกรดรถของประชาชน" aria-pressed="false"><span class="quick-mode-icon" aria-hidden="true"><svg class="f1-upgrade-art" viewBox="0 0 96 52" width="48" height="28" xmlns="http://www.w3.org/2000/svg" focusable="false" aria-hidden="true"><defs><linearGradient id="smcity-f1-paint" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7863"/><stop offset=".46" stop-color="#f52d3c"/><stop offset="1" stop-color="#ac0c2d"/></linearGradient></defs><path d="M2 15h14M0 26h12M3 38h13" stroke="#36aeea" stroke-width="2.4" stroke-linecap="round" opacity=".8"/><ellipse cx="49" cy="28" rx="41" ry="19" fill="#0d2330" opacity=".10"/><rect x="19" y="5" width="13" height="13" rx="4.1" fill="#111c29"/><rect x="19" y="34" width="13" height="13" rx="4.1" fill="#111c29"/><rect x="68" y="7" width="13" height="12" rx="4" fill="#101b28"/><rect x="68" y="33" width="13" height="12" rx="4" fill="#101b28"/><path d="M23 8v7m0 22v7m49-34v6m0 20v6" stroke="#566a78" stroke-width="2.1" stroke-linecap="round"/><path d="M15 20 27 16 40 17 47 20 60 21 79 24 88 26 79 28 60 31 47 32 40 36 27 36 15 32Z" fill="url(#smcity-f1-paint)" stroke="#851528" stroke-width="1.15" stroke-linejoin="round"/><path d="M29 18 37 15 51 18 60 22 53 25 39 25 30 24Z" fill="#ffb3a6" opacity=".8"/><path d="M29 34 37 37 51 34 60 30 53 27 39 27 30 28Z" fill="#98132b" opacity=".85"/><path d="M43 18 53 20 60 26 53 32 43 34 39 26Z" fill="#132f40"/><path d="M45 21 53 22 56 26 53 30 45 31 43 26Z" fill="#17394c" stroke="#a9eaf7" stroke-width="1"/><ellipse cx="47.5" cy="26" rx="4.1" ry="4.4" fill="#ffe27b" stroke="#e5a539" stroke-width="1"/><path d="m44.5 25 5.2-1.8" stroke="#fff7bd" stroke-width="1.6" stroke-linecap="round"/><path d="M63 24 79 25 84 26 79 27 63 28Z" fill="#fff9f3"/><path d="M13 13h7v26h-7z" fill="#142b3a" stroke="#42b6dd" stroke-width=".9"/><path d="M10 10h7v32h-7z" fill="#df273d" stroke="#92162a" stroke-width=".8"/><path d="M81 15h6v22h-6z" fill="#131f30" stroke="#51b8db" stroke-width="1"/><path d="M84 13h7v26h-7z" fill="#f12a3b" stroke="#af1727" stroke-width=".9"/><path d="M26 23h10m-10 6h10" stroke="#fff6e9" stroke-width="1.4" stroke-linecap="round" opacity=".9"/></svg></span><span class="quick-mode-name">อัปเกรด!</span></button>
-  <button type="button" data-city-shortcut="citizenDashboard" title="แดชบอร์ดประชาชน" aria-label="แดชบอร์ดประชาชน" aria-pressed="false"><span class="quick-mode-icon" aria-hidden="true">👥</span><span class="quick-mode-name">ประชาชน</span></button>
-  <button type="button" data-city-shortcut="touristDashboard" title="นักท่องเที่ยว" aria-label="นักท่องเที่ยว" aria-pressed="false"><span class="quick-mode-icon" aria-hidden="true">🚐</span><span class="quick-mode-name">นักท่องเที่ยว</span></button>
-  <button type="button" data-city-shortcut="signalManage" title="ควบคุมไฟจราจร" aria-label="ควบคุมไฟจราจร" aria-pressed="false"><span class="quick-mode-icon" aria-hidden="true">🚦</span><span class="quick-mode-name">ไฟจราจร</span></button>
-  <button type="button" data-city-shortcut="trafficHeat" title="ความหนาแน่นจราจร" aria-label="ความหนาแน่นจราจร" aria-pressed="false"><span class="quick-mode-icon" aria-hidden="true">🌡️</span><span class="quick-mode-name">รถติด</span></button>
-  <button type="button" data-city-shortcut="missionDashboard" title="สรุปเมืองรายวัน" aria-label="สรุปเมืองรายวัน" aria-pressed="false"><span class="quick-mode-icon" aria-hidden="true">📆</span><span class="quick-mode-name">รายวัน</span></button>
-  <button type="button" data-city-shortcut="erase" title="รื้อถอนถนนและอาคาร" aria-label="รื้อถอนถนนและอาคาร" aria-pressed="false"><span class="quick-mode-icon" aria-hidden="true">🚧</span><span class="quick-mode-name">รื้อถอน</span></button>
-  <button type="button" id="developerChatOpen" data-city-shortcut="developerChat" aria-label="เปิดแชทกับผู้พัฒนา" title="แชทกับผู้พัฒนา"><span class="quick-mode-icon" aria-hidden="true"><svg viewBox="0 0 28 26" width="1.25em" height="1.25em"><path fill="#7758b5" stroke="#463b74" d="M12 8h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-1v3l-5-3h-6z"/><path fill="#80e4df" stroke="#255969" stroke-width="1.5" d="M4 2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-5 4v-4H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path fill="none" stroke="#254a61" stroke-linecap="round" stroke-width="2" d="m9 6-3 3 3 2m6-5 3 3-3 2"/></svg></span><span class="quick-mode-name">แชทผู้พัฒนา</span><span id="developerChatBadge" hidden aria-label="ข้อความใหม่"></span></button>
- </nav>
+</nav>
 </aside>
-
-<div id="buildingQuickActions" class="building-quick-actions" role="group" aria-label="จัดการสิ่งที่เลือก" hidden>
- <span id="selectionQuickName" class="selection-quick-name" title="สิ่งที่เลือก"></span>
- <button type="button" id="buildingQuickMove" class="building-quick-action building-quick-move" aria-label="ย้ายอาคาร" title="ย้ายอาคาร">
-  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/></svg><span>ย้าย</span>
- </button>
- <button type="button" id="buildingQuickDemolish" class="building-quick-action building-quick-demolish" aria-label="รื้อถอนอาคาร" title="รื้อถอนอาคาร">
-  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg><span>รื้อถอน</span>
- </button>
- <button type="button" id="selectionQuickTow" class="building-quick-action selection-quick-tow" aria-label="เอารถออก" title="เอารถออก" hidden>
-  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14l-1-6H6l-1 6ZM8 11l2-4h4l2 4M5 17v2M19 17v2M8 15h.01M16 15h.01"/></svg><span>เอารถออก</span>
- </button>
- <button type="button" id="selectionQuickInfo" class="building-quick-action selection-quick-info" aria-label="ดูข้อมูล" title="ดูข้อมูล">
-  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><span>ดูข้อมูล</span>
- </button>
+<div aria-label="จัดการสิ่งที่เลือก" class="building-quick-actions" hidden="" id="buildingQuickActions" role="group">
+<span class="selection-quick-name" id="selectionQuickName" title="สิ่งที่เลือก"></span>
+<button aria-label="ย้ายอาคาร" class="building-quick-action building-quick-move" id="buildingQuickMove" title="ย้ายอาคาร" type="button">
+<svg aria-hidden="true" fill="none" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="19"><path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"></path></svg><span>ย้าย</span>
+</button>
+<button aria-label="รื้อถอนอาคาร" class="building-quick-action building-quick-demolish" id="buildingQuickDemolish" title="รื้อถอนอาคาร" type="button">
+<svg aria-hidden="true" fill="none" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="19"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 10v7M14 10v7"></path></svg><span>รื้อถอน</span>
+</button>
+<button aria-label="เอารถออก" class="building-quick-action selection-quick-tow" hidden="" id="selectionQuickTow" title="เอารถออก" type="button">
+<svg aria-hidden="true" fill="none" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="19"><path d="M5 17h14l-1-6H6l-1 6ZM8 11l2-4h4l2 4M5 17v2M19 17v2M8 15h.01M16 15h.01"></path></svg><span>เอารถออก</span>
+</button>
+<button aria-label="ดูข้อมูล" class="building-quick-action selection-quick-info" id="selectionQuickInfo" title="ดูข้อมูล" type="button">
+<svg aria-hidden="true" fill="none" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="19"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7h.01"></path></svg><span>ดูข้อมูล</span>
+</button>
 </div>
-<aside id="inspector" class="inspector hidden"><button id="closeInspector" class="close" aria-label="ปิดรายละเอียด">×</button><div id="inspectContent"></div></aside>
-<aside id="citizensDashboard" class="citizens-dashboard hidden" aria-label="แดชบอร์ดชีวิตประชาชน"><div class="citizens-top"><div class="sm-panel-title"><h2>ชีวิตประชาชน <span id="citizenDashDay"></span></h2></div><button id="closeCitizensDashboard" class="citizens-close" aria-label="ปิดแดชบอร์ดประชาชน">×</button></div><details class="citizens-toolbar"><summary>🔎 ค้นหาประชาชนและตัวกรอง</summary><label for="citizenSearch">ค้นหาประชาชน</label><input id="citizenSearch" type="search" placeholder="ชื่อหรือหมายเลขประชาชน" autocomplete="off"><div id="citizenFilters" class="citizens-filters" role="group" aria-label="กรองประชาชน"></div></details><div id="citizensDashboardBody" class="citizens-dashboard-body" aria-live="polite"></div></aside>
-<aside id="touristsDashboard" class="citizens-dashboard tourists-dashboard hidden" aria-label="นักท่องเที่ยวในเมือง"><div class="citizens-top"><div class="sm-panel-title"><h2>นักท่องเที่ยว</h2></div><button id="closeTouristsDashboard" class="citizens-close" aria-label="ปิดรายชื่อนักท่องเที่ยว">×</button></div><details class="citizens-toolbar"><summary>🔎 ค้นหานักท่องเที่ยวและตัวกรอง</summary><label for="touristSearch">ค้นหานักท่องเที่ยว</label><input id="touristSearch" type="search" placeholder="ชื่อหรือหมายเลขนักท่องเที่ยว" autocomplete="off"><div id="touristFilters" class="citizens-filters" role="group" aria-label="กรองสถานะนักท่องเที่ยว"></div></details><div id="touristsDashboardBody" class="citizens-dashboard-body" aria-live="polite"></div></aside>
-<div class="map-caption"><span class="compass">N ↑</span><span id="mapLabel">PHUKET ISLAND<small>อ่าวไทย · อันดามัน</small></span></div>
-<div class="city-level-strip" aria-label="เลเวลเมืองและโควต้าแยก AI">
-   <button type="button" id="cityLevelButton" class="city-level-button" title="แตะเพื่อดูเลเวลและเปิดกล่องสุ่ม">
-    <span class="city-level-emblem">LV <strong id="cityLevelValue">1</strong></span>
-    <span class="city-level-detail"><span class="city-level-progress-head"><b id="cityLevelProgress">เพิ่มประชาชนอีก 20 คน • ภารกิจ 80%</b><small id="cityLevelNext">อีก 20 คน · เลเวล 2</small></span><span id="cityLevelCompact" class="city-level-compact" aria-hidden="true">อีก 20 • 80%</span><span class="city-level-track"><i id="cityLevelBar" style="width:0%"></i></span></span>
-    <span id="cityCrateBadge" class="city-crate-badge" aria-label="กล่องที่เปิดได้">🎁 0</span>
-   </button>
-
-    <div class="city-mission-total" aria-label="ผลภารกิจของประชาชนวันนี้"><span class="city-mission-label">ภารกิจวันนี้</span><button type="button" id="missionSuccessDetails" class="city-mission-result city-mission-ok" aria-label="ดูรายละเอียดภารกิจสำเร็จวันนี้">✓ สำเร็จ <b id="missionSuccessCount">0</b><span class="city-mission-result-unit"> ครั้ง</span></button><span class="city-mission-failed-row"><button type="button" id="missionFailedDetails" class="city-mission-result city-mission-bad" aria-label="ดูสาเหตุภารกิจไม่สำเร็จวันนี้">✕ ไม่สำเร็จ <b id="missionFailedCount">0</b><span class="city-mission-result-unit"> ครั้ง</span></button><button type="button" id="missionFailureToggle" class="city-mission-failure-toggle" aria-label="หุบหรือขยายสาเหตุภารกิจไม่สำเร็จ" aria-expanded="false" aria-controls="missionFailureSummary" hidden>⌄</button></span><div id="missionFailureSummary" class="city-mission-failure-summary" role="status" aria-label="สาเหตุภารกิจไม่สำเร็จวันนี้" hidden></div></div>
-    <div id="missionMoodCollector" class="city-mood-collector" role="status" aria-label="ถังเก็บภารกิจ แสดงคะแนนภารกิจวันนี้ตรงกับแถบเครื่องมือ"><span class="city-mood-heart" aria-hidden="true">❤️</span><span class="city-mood-label"><small>ถังเก็บภารกิจ</small><b id="missionMoodValue">—</b></span></div>
-   <button type="button" id="cityAiQuotaButton" class="city-ai-quota-button" title="ดูโควต้า AI สำหรับติดตั้งทางแยกฟรี"><span aria-hidden="true">✦</span><span>AI <b id="cityAiQuotaValue">0</b><small>โควต้า</small></span></button>
-  </div>
-<div id="missionMoodFlights" aria-hidden="true"></div>
-<div class="bottom"><details id="cityAdvisor" class="city-advisor" open><summary><span class="advisor-avatar" aria-hidden="true">อ</span><span><small>ที่ปรึกษาเมือง</small><strong id="advisorHeadline">มาดูเมืองของเรากันค่ะ</strong></span><span class="advisor-chevron" aria-hidden="true">⌄</span></summary><div class="advisor-body"><p id="advisorOverview"></p><div class="advisor-columns"><section><h3>สิ่งที่ไปได้ดี</h3><ul id="advisorGood"></ul></section><section><h3>เรื่องที่ควรดูแล</h3><ul id="advisorProblems"></ul></section></div><div class="advisor-next"><h3>ทำอะไรก่อนดี</h3><ol id="advisorNext"></ol></div></div></details><span id="hint" class="ui-legacy-hidden" hidden aria-hidden="true"></span><section id="cityCommandBar" class="city-command-bar" aria-label="เวลา ความเร็ว และการแสดงผลเมือง"><div class="dock-head"><div class="dock-timebar"><div class="dock-clock" aria-label="วัน วันที่ และเวลาในเกม"><span id="day">วันจันทร์ · วันที่ 1</span><strong id="clock">06:00</strong></div><div class="dock-speed"><div class="playback"><button id="pause" title="หยุดหรือเล่นต่อ">Ⅱ</button><button data-speed="1" class="active">1×</button><button data-speed="2">2×</button><button data-speed="5">5×</button><button data-speed="10" data-creator-only-speed hidden style="display:none">10×</button><button data-speed="20" title="เร่งเวลา 20× (ระบบจะลดความเร็วอัตโนมัติเมื่อเครื่องทำงานหนัก)">20×</button><button id="skip" type="button" aria-label="ข้ามวัน ไม่ได้รับรายได้ภาษีและธุรกิจของวันที่ข้าม" title="ข้ามวัน · สละรายได้ของวันที่ข้าม"><span class="skip-day-label">ข้ามวัน</span> <span aria-hidden="true">↠</span></button></div><span id="status">ทุกการเดินทาง เริ่มจากเมืองที่คุณสร้าง</span><span class="edition">THAILAND / SANDBOX</span></div></div><span class="dock-display-actions" role="group" aria-label="ตัวเลือกการแสดงผล"><button id="toggleCarDiamonds" type="button" class="toggle-car-diamonds" aria-pressed="true" aria-label="ซ่อนสถานะรถใกล้สายหรือสายแล้ว" title="ซ่อนสถานะรถ · 😥 ใกล้สาย · 😡 สายแล้ว"><span class="toggle-car-diamonds-icon" aria-hidden="true">😥</span> <span id="toggleCarDiamondsText">ซ่อนสถานะ</span></button><button id="toggleEyeComfort" type="button" class="toggle-eye-comfort" aria-pressed="false" aria-label="โหมดมืด" title="สลับเป็นโหมดมืด"><span aria-hidden="true">☀️</span> <span class="command-theme-label">สว่าง</span></button></span><button id="toggleDock" type="button" class="toggle-dock" aria-controls="dockBody" aria-expanded="true" aria-label="หุบแถบเครื่องมือ"><span id="toggleDockIcon" aria-hidden="true">⌄</span> <span id="toggleDockText">หุบเครื่องมือ</span></button></div></section><div class="control-deck" aria-label="แผงควบคุมเมือง">
- <section class="city-dashboard" aria-label="ภาพรวมเมือง">
-  <div class="dashboard-heading"><div class="dashboard-title" aria-label="SMCITY v7.4.4 · Final version"><strong>SMCITY</strong><small>v7.4.4 · Final version</small></div><div class="dashboard-actions"></div></div>
-  <div id="citySummaryStats" class="stats dashboard-stats" aria-label="ตัวชี้วัดของเมือง"><button type="button" class="city-metric metric-money" data-inspect="money" aria-label="งบประมาณ — ดูรายละเอียด"><span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 9h20M17 14h.01"/></svg></span><span class="metric-text"><small>เงิน</small><strong id="money">฿500,000</strong><span id="moneyDelta" class="metric-delta" data-change="flat" title="เทียบยอดก่อน 06:00 น.">วันนี้ ฿0</span></span><span class="metric-arrow" aria-hidden="true">›</span></button><button type="button" class="city-metric metric-population" data-inspect="population" aria-label="ประชาชน — ดูรายละเอียด"><span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2.5 20v-2a6.5 6.5 0 0 1 13 0v2M17 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2.5 4.5V20"/></svg></span><span class="metric-text"><small>ประชาชน</small><strong id="population">0 <span class="metric-delta" data-change="flat" title="เปลี่ยนแปลงสุทธิตั้งแต่เริ่มวัน">(0)</span></strong></span><span class="metric-arrow" aria-hidden="true">›</span></button><button type="button" class="city-metric metric-tourists" data-inspect="tourists" aria-label="นักท่องเที่ยว — ดูรายละเอียด"><span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="14" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2M4 12h16M9 11v3m6-3v3"/></svg></span><span class="metric-text"><small>นักท่องเที่ยว</small><strong id="tourists">0 <span class="metric-delta" data-change="flat" title="เปลี่ยนแปลงสุทธิตั้งแต่เริ่มวัน">(0)</span></strong></span><span class="metric-arrow" aria-hidden="true">›</span></button></div>
-  <span hidden aria-hidden="true"><span id="happy"></span><span id="flow"></span></span>
-  <div class="dashboard-shortcuts" aria-label="บัญชีและเซฟเกม">
- <div class="dashboard-member-buttons" role="group" aria-label="บัญชีและเซฟเกม"><button type="button" id="accountQuick" class="map-account" title="บัญชีผู้ใช้ / เข้าสู่ระบบ" aria-label="บัญชีผู้ใช้และเข้าสู่ระบบ"><svg class="map-rail-svg account-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5 20v-1.1c0-3.2 2.9-5.3 7-5.3s7 2.1 7 5.3V20"/></svg><small>บัญชี</small></button><button type="button" id="saveGameQuick" class="map-save" title="เซป/โหลดเกม" aria-label="เปิดเมนูเซปและโหลดเกม"><svg class="map-rail-svg save-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h13l3 3v15H4z"/><path d="M7 3v6h10V3M7 21v-9h10v9"/><path d="M14 3v4"/></svg><small>เซป/โหลด</small></button><button type="button" id="menu" aria-label="เมนูหลัก" title="เมนูหลัก"><svg class="map-rail-svg menu-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5h15M4.5 12h15M4.5 17.5h15"/></svg></button></div>
-
- </div>
-  
- </section>
- <section class="city-control-mini" aria-label="ความต้องการของเมือง"><aside class="city-panel city-demand-panel" aria-label="ความต้องการของเมือง">
- <div class="mini-control-heading"><strong>ความต้องการ</strong><small class="mini-demand-legend" title="ความจุทั้งหมด / ใช้พื้นที่แล้วหรือจองสำเร็จ / จำนวนที่ขาดความจุจริง">จุ / จอง / ขาด</small></div>
- <div class="panel-content"><div id="demand" class="mini-needs-list" aria-live="off"></div></div><div class="demand-scroll-track" aria-hidden="true"><span class="demand-scroll-thumb"></span></div>
- <div class="ui-legacy-hidden" hidden aria-hidden="true"><span id="cityName"></span><span id="citySub"></span><span id="sun"></span><span id="steps"></span><div id="guide"></div><span id="net"></span><div id="news"></div></div>
- </aside></section>
- <section class="builder-zone" aria-label="เครื่องมือสร้างเมือง">
- <div class="build-dock" id="buildDock"><div id="dockBody" class="dock-body"><section class="dock-context" role="region" aria-label="เครื่องมือของหมวดที่เลือก"><nav id="subcategories" aria-label="หมวดย่อย"></nav><div id="tools" class="tools" aria-label="เครื่องมือที่เลือกได้"></div></section><nav id="categories" aria-label="หมวดเครื่องมือหลัก"></nav></div></div>
- 
- </section></div></div>
-<section id="planningCoverageControls" class="planning-coverage-controls" aria-label="วงอ้างอิงสำหรับวางอาคาร" hidden>
- <header><strong>วางแผน · <span id="planningCoverageTitle">อาคาร</span></strong><button type="button" id="planningCoverageClose" aria-label="ซ่อนวงอ้างอิง">×</button></header>
- <div class="planning-coverage-legend"><span><i class="coverage-blue" aria-hidden="true"></i>อาคารหมวดนี้</span><span><i class="coverage-green" aria-hidden="true"></i>บ้านพัก</span></div>
- <label for="planningCoverageRadius" title="ขนาดวงเปลี่ยนตามจำนวนคนที่อาคารรองรับ">ระยะฐาน · 20 คน <output id="planningCoverageValue" for="planningCoverageRadius">25 ช่อง</output></label>
- <input id="planningCoverageRadius" type="range" min="5" max="60" step="5" value="25" aria-label="ระยะฐานของวงอ้างอิงสำหรับความจุ 20 คน หน่วยช่อง">
- <label for="planningCoverageOpacity">ความเข้มสีน้ำเงิน <output id="planningCoverageOpacityValue" for="planningCoverageOpacity">10%</output></label>
- <input id="planningCoverageOpacity" type="range" min="2" max="80" step="2" value="10" aria-label="ความเข้มสีน้ำเงินของวงอ้างอิง เปอร์เซ็นต์">
+<aside class="inspector hidden" id="inspector"><button aria-label="ปิดรายละเอียด" class="close" id="closeInspector">×</button><div id="inspectContent"></div></aside>
+<aside aria-label="แดชบอร์ดชีวิตประชาชน" class="citizens-dashboard hidden" id="citizensDashboard"><div class="citizens-top"><div class="sm-panel-title"><h2>ชีวิตประชาชน <span id="citizenDashDay"></span></h2></div><button aria-label="ปิดแดชบอร์ดประชาชน" class="citizens-close" id="closeCitizensDashboard">×</button></div><details class="citizens-toolbar"><summary>🔎 ค้นหาประชาชนและตัวกรอง</summary><label for="citizenSearch">ค้นหาประชาชน</label><input autocomplete="off" id="citizenSearch" placeholder="ชื่อหรือหมายเลขประชาชน" type="search"/><div aria-label="กรองประชาชน" class="citizens-filters" id="citizenFilters" role="group"></div></details><div aria-live="polite" class="citizens-dashboard-body" id="citizensDashboardBody"></div></aside>
+<aside aria-label="นักท่องเที่ยวในเมือง" class="citizens-dashboard tourists-dashboard hidden" id="touristsDashboard"><div class="citizens-top"><div class="sm-panel-title"><h2>นักท่องเที่ยว</h2></div><button aria-label="ปิดรายชื่อนักท่องเที่ยว" class="citizens-close" id="closeTouristsDashboard">×</button></div><details class="citizens-toolbar"><summary>🔎 ค้นหานักท่องเที่ยวและตัวกรอง</summary><label for="touristSearch">ค้นหานักท่องเที่ยว</label><input autocomplete="off" id="touristSearch" placeholder="ชื่อหรือหมายเลขนักท่องเที่ยว" type="search"/><div aria-label="กรองสถานะนักท่องเที่ยว" class="citizens-filters" id="touristFilters" role="group"></div></details><div aria-live="polite" class="citizens-dashboard-body" id="touristsDashboardBody"></div></aside>
+<div class="map-caption"><span class="compass">N ↑</span><span id="mapLabel">เกาะภูเก็ต<small>อ่าวไทย · อันดามัน</small></span></div>
+<div aria-label="เลเวลเมืองและโควต้าแยก AI" class="city-level-strip">
+<button class="city-level-button" id="cityLevelButton" title="แตะเพื่อดูเลเวลและเปิดกล่องสุ่ม" type="button">
+<span class="city-level-emblem">LV <strong id="cityLevelValue">1</strong></span>
+<span class="city-level-detail"><span class="city-level-progress-head"><b id="cityLevelProgress">เพิ่มประชาชนอีก 20 คน • ภารกิจ 80%</b><small id="cityLevelNext">อีก 20 คน · เลเวล 2</small></span><span aria-hidden="true" class="city-level-compact" id="cityLevelCompact">อีก 20 • 80%</span><span class="city-level-track"><i id="cityLevelBar" style="width:0%"></i></span></span>
+<span aria-label="กล่องที่เปิดได้" class="city-crate-badge" id="cityCrateBadge">🎁 0</span>
+</button>
+<div aria-label="ผลภารกิจของประชาชนวันนี้" class="city-mission-total"><span class="city-mission-label">ภารกิจวันนี้</span><button aria-label="ดูรายละเอียดภารกิจสำเร็จวันนี้" class="city-mission-result city-mission-ok" id="missionSuccessDetails" type="button">✓ สำเร็จ <b id="missionSuccessCount">0</b><span class="city-mission-result-unit"> ครั้ง</span></button><span class="city-mission-failed-row"><button aria-label="ดูสาเหตุภารกิจไม่สำเร็จวันนี้" class="city-mission-result city-mission-bad" id="missionFailedDetails" type="button">✕ ไม่สำเร็จ <b id="missionFailedCount">0</b><span class="city-mission-result-unit"> ครั้ง</span></button><button aria-controls="missionFailureSummary" aria-expanded="false" aria-label="หุบหรือขยายสาเหตุภารกิจไม่สำเร็จ" class="city-mission-failure-toggle" hidden="" id="missionFailureToggle" type="button">⌄</button></span><div aria-label="สาเหตุภารกิจไม่สำเร็จวันนี้" class="city-mission-failure-summary" hidden="" id="missionFailureSummary" role="status"></div></div>
+<div aria-label="ถังเก็บภารกิจ แสดงคะแนนภารกิจวันนี้ตรงกับแถบเครื่องมือ" class="city-mood-collector" id="missionMoodCollector" role="status"><span aria-hidden="true" class="city-mood-heart">❤️</span><span class="city-mood-label"><small>ถังเก็บภารกิจ</small><b id="missionMoodValue">—</b></span></div>
+<button class="city-ai-quota-button" id="cityAiQuotaButton" title="ดูโควต้า AI สำหรับติดตั้งทางแยกฟรี" type="button"><span aria-hidden="true">✦</span><span>AI <b id="cityAiQuotaValue">0</b><small>โควต้า</small></span></button>
+</div>
+<div aria-hidden="true" id="missionMoodFlights"></div><div id="missionFailureNotice" role="status" aria-live="polite" hidden></div>
+<div class="bottom"><details class="city-advisor" id="cityAdvisor" open=""><summary><span aria-hidden="true" class="advisor-avatar">อ</span><span><small>ที่ปรึกษาเมือง</small><strong id="advisorHeadline">มาดูเมืองของเรากันค่ะ</strong></span><span aria-hidden="true" class="advisor-chevron">⌄</span></summary><div class="advisor-body"><p id="advisorOverview"></p><div class="advisor-columns"><section><h3>สิ่งที่ไปได้ดี</h3><ul id="advisorGood"></ul></section><section><h3>เรื่องที่ควรดูแล</h3><ul id="advisorProblems"></ul></section></div><div class="advisor-next"><h3>ทำอะไรก่อนดี</h3><ol id="advisorNext"></ol></div></div></details><span aria-hidden="true" class="ui-legacy-hidden" hidden="" id="hint"></span><section aria-label="เวลา ความเร็ว และการแสดงผลเมือง" class="city-command-bar" id="cityCommandBar"><div class="dock-head"><div class="dock-timebar"><div aria-label="วัน วันที่ และเวลาในเกม" class="dock-clock"><button id="handTool" type="button" aria-label="มือเปล่า · ยกเลิกเครื่องมือ" title="มือเปล่า · ยกเลิกเครื่องมือ" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7c0 4-2.5 6-6 6h-2c-2 0-3.5-1-4.8-2.7L3.5 13a1.6 1.6 0 0 1 2.4-2L8 13Z"/></svg></button><span id="day">วันจันทร์ · วันที่ 1</span><strong id="clock">06:00</strong></div><div class="dock-speed"><div class="playback"><button id="pause" title="หยุดหรือเล่นต่อ">Ⅱ</button><button class="active" data-speed="1">1×</button><button data-speed="2">2×</button><button data-speed="5">5×</button><button data-creator-only-speed="" data-speed="10" hidden="" style="display:none">10×</button><button data-speed="20" title="เร่งเวลา 20× (ระบบจะลดความเร็วอัตโนมัติเมื่อเครื่องทำงานหนัก)">20×</button><button aria-label="ข้ามวัน ไม่ได้รับรายได้ภาษีและธุรกิจของวันที่ข้าม" id="skip" title="ข้ามวัน · สละรายได้ของวันที่ข้าม" type="button"><span class="skip-day-label">ข้ามวัน</span> <span aria-hidden="true">↠</span></button></div><span id="status">ทุกการเดินทาง เริ่มจากเมืองที่คุณสร้าง</span><span class="edition">ประเทศไทย / โหมดอิสระ</span></div></div><span aria-label="ตัวเลือกการแสดงผล" class="dock-display-actions" role="group"><button aria-label="ซ่อนสถานะรถใกล้สายหรือสายแล้ว" aria-pressed="true" class="toggle-car-diamonds" id="toggleCarDiamonds" title="ซ่อนสถานะรถ · 😥 ใกล้สาย · 😡 สายแล้ว" type="button"><span aria-hidden="true" class="toggle-car-diamonds-icon">😥</span> <span id="toggleCarDiamondsText">ซ่อนสถานะ</span></button><button id="view-2d" type="button" class="toggle-car-diamonds" aria-pressed="false" aria-label="มุมมอง 2D จากด้านบน" title="มุมมอง 2D จากด้านบน"><span id="view-2d-label">2D</span></button><button aria-label="โหมดมืด" aria-pressed="false" class="toggle-eye-comfort" id="toggleEyeComfort" title="สลับเป็นโหมดมืด" type="button"><span aria-hidden="true">☀️</span> <span class="command-theme-label">สว่าง</span></button></span><button aria-controls="dockBody" aria-expanded="true" aria-label="หุบแถบเครื่องมือ" class="toggle-dock" id="toggleDock" type="button"><span aria-hidden="true" id="toggleDockIcon">⌄</span> <span id="toggleDockText">หุบเครื่องมือ</span></button></div></section><div aria-label="แผงควบคุมเมือง" class="control-deck">
+<section aria-label="ภาพรวมเมือง" class="city-dashboard">
+<div class="dashboard-heading"><div aria-label="SMCITY R19" class="dashboard-title"><strong>SMCITY</strong><small>R19</small></div><div class="dashboard-actions"></div></div>
+<div aria-label="ตัวชี้วัดของเมือง" class="stats dashboard-stats" id="citySummaryStats"><button aria-label="งบประมาณ — ดูรายละเอียด" class="city-metric metric-money" data-inspect="money" type="button"><span class="metric-icon"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24"><rect height="14" rx="3" width="20" x="2" y="5"></rect><path d="M2 9h20M17 14h.01"></path></svg></span><span class="metric-text"><small>เงิน</small><strong id="money">฿500,000</strong><span class="metric-delta" data-change="flat" id="moneyDelta" title="เทียบยอดก่อน 06:00 น.">วันนี้ ฿0</span></span><span aria-hidden="true" class="metric-arrow">›</span></button><button aria-label="ประชาชน — ดูรายละเอียด" class="city-metric metric-population" data-inspect="population" type="button"><span class="metric-icon"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24"><circle cx="9" cy="8" r="3"></circle><path d="M2.5 20v-2a6.5 6.5 0 0 1 13 0v2M17 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2.5 4.5V20"></path></svg></span><span class="metric-text"><small>ประชาชน</small><strong id="population">0 <span class="metric-delta" data-change="flat" title="เปลี่ยนแปลงสุทธิตั้งแต่เริ่มวัน">(0)</span></strong></span><span aria-hidden="true" class="metric-arrow">›</span></button><button aria-label="นักท่องเที่ยว — ดูรายละเอียด" class="city-metric metric-tourists" data-inspect="tourists" type="button"><span class="metric-icon"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24"><rect height="14" rx="2" width="16" x="4" y="7"></rect><path d="M9 7V5a3 3 0 0 1 6 0v2M4 12h16M9 11v3m6-3v3"></path></svg></span><span class="metric-text"><small>นักท่องเที่ยว</small><strong id="tourists">0 <span class="metric-delta" data-change="flat" title="เปลี่ยนแปลงสุทธิตั้งแต่เริ่มวัน">(0)</span></strong></span><span aria-hidden="true" class="metric-arrow">›</span></button></div>
+<span aria-hidden="true" hidden=""><span id="happy"></span><span id="flow"></span></span>
+<div aria-label="บัญชีและเซฟเกม" class="dashboard-shortcuts">
+<div aria-label="บัญชีและเซฟเกม" class="dashboard-member-buttons" role="group"><button aria-label="บัญชีผู้ใช้และเข้าสู่ระบบ" class="map-account" id="accountQuick" title="บัญชีผู้ใช้ / เข้าสู่ระบบ" type="button"><svg aria-hidden="true" class="map-rail-svg account-svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24"><circle cx="12" cy="8" r="3.4"></circle><path d="M5 20v-1.1c0-3.2 2.9-5.3 7-5.3s7 2.1 7 5.3V20"></path></svg><small>บัญชี</small></button><button aria-label="เปิดเมนูเซปและโหลดเกม" class="map-save" id="saveGameQuick" title="เซป/โหลดเกม" type="button"><svg aria-hidden="true" class="map-rail-svg save-svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24"><path d="M4 3h13l3 3v15H4z"></path><path d="M7 3v6h10V3M7 21v-9h10v9"></path><path d="M14 3v4"></path></svg><small>เซป/โหลด</small></button><button aria-label="เมนูหลัก" id="menu" title="เมนูหลัก" type="button"><svg aria-hidden="true" class="map-rail-svg menu-svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24"><path d="M4.5 6.5h15M4.5 12h15M4.5 17.5h15"></path></svg></button></div>
+</div>
 </section>
-<aside id="buildVariantPopup" class="build-variant-popup" hidden role="region" aria-label="เลือกขนาดอาคาร"></aside><button type="button" id="cancelMoveBuilding" class="cancel-building-move" hidden>✕ ยกเลิกย้ายอาคาร</button><div id="toast" role="status"></div><div id="cityLevelCelebration" class="city-level-celebration" role="status" aria-live="polite" aria-atomic="true" hidden></div><dialog id="dialog"><button type="button" id="dialogCloseTop" class="dialog-close-top" aria-label="ปิดหน้าต่าง" title="ปิดหน้าต่าง">×</button><div id="dialogContent"></div></dialog>
-<dialog id="memberGate" class="member-gate" role="dialog" hidden aria-modal="true" aria-label="เข้าสู่ระบบ SMGame">
- <section class="member-card" style="position:relative"><button id="memberClose" type="button" aria-label="กลับไปเล่นโดยไม่บันทึก" title="กลับไปเล่นโดยไม่บันทึก" style="position:absolute;top:10px;right:10px;font-size:22px;width:32px;height:32px;border-radius:8px">×</button>
-  <h2 id="memberTitle">บัญชีผู้ใช้</h2>
-  <p id="memberIntro" class="member-intro">เข้าสู่ระบบเพื่อบันทึกเมืองและเล่นต่อบนอุปกรณ์อื่น</p>
-  <form id="memberForm" class="member-form">
-   <label>ชื่อผู้เล่น หรืออีเมลเดิม<input id="memberEmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="80" required placeholder="เช่น ซูโม่ หรือ Sumo"></label>
-   <label>รหัสผ่าน<input id="memberPassword" type="password" autocomplete="current-password" required placeholder="รหัสผ่านตามต้องการ"></label>
-   <p id="memberNotice" class="member-notice" role="status" aria-live="polite"></p>
-   <button id="memberSubmit" class="member-submit" type="submit">เข้าสู่ระบบและบันทึกเกม</button><button id="memberRetrySave" type="button" hidden style="width:100%;margin-top:9px;padding:10px;border-radius:10px;background:#e5eee6">ลองบันทึกอีกครั้ง</button>
-  </form>
-  <button id="memberBack" type="button" class="member-back">กลับไปเล่น</button>
- </section>
+<section aria-label="ความต้องการของเมือง" class="city-control-mini"><aside aria-label="ความต้องการของเมือง" class="city-panel city-demand-panel">
+<div class="mini-control-heading"><strong>ความต้องการ</strong><small class="mini-demand-legend" title="ความจุทั้งหมด / ใช้พื้นที่แล้วหรือจองสำเร็จ / จำนวนที่ขาดความจุจริง">จุ/จอง/ขาด</small></div>
+<div class="panel-content"><div aria-live="off" class="mini-needs-list" id="demand"></div></div><div aria-hidden="true" class="demand-scroll-track"><span class="demand-scroll-thumb"></span></div>
+<div aria-hidden="true" class="ui-legacy-hidden" hidden=""><span id="cityName"></span><span id="citySub"></span><span id="sun"></span><span id="steps"></span><div id="guide"></div><span id="net"></span><div id="news"></div></div>
+</aside></section>
+<section aria-label="เครื่องมือสร้างเมือง" class="builder-zone">
+<div class="build-dock" id="buildDock"><div class="dock-body" id="dockBody"><section aria-label="เครื่องมือของหมวดที่เลือก" class="dock-context" role="region"><nav aria-label="หมวดย่อย" id="subcategories"></nav><div aria-label="เครื่องมือที่เลือกได้" class="tools" id="tools"></div></section><nav aria-label="หมวดเครื่องมือหลัก" id="categories"></nav></div></div>
+</section></div></div>
+<section aria-label="วงอ้างอิงสำหรับวางอาคาร" class="planning-coverage-controls" hidden="" id="planningCoverageControls">
+<header><strong>วางแผน · <span id="planningCoverageTitle">อาคาร</span></strong><button aria-label="ซ่อนวงอ้างอิง" id="planningCoverageClose" type="button">×</button></header>
+<div class="planning-coverage-legend"><span><i aria-hidden="true" class="coverage-blue"></i>อาคารหมวดนี้</span><span><i aria-hidden="true" class="coverage-green"></i>บ้านพัก</span></div>
+<label for="planningCoverageRadius" title="ขนาดวงเปลี่ยนตามจำนวนคนที่อาคารรองรับ">ระยะฐาน · 20 คน <output for="planningCoverageRadius" id="planningCoverageValue">25 ช่อง</output></label>
+<input aria-label="ระยะฐานของวงอ้างอิงสำหรับความจุ 20 คน หน่วยช่อง" id="planningCoverageRadius" max="60" min="5" step="5" type="range" value="25"/>
+<label for="planningCoverageOpacity">ความเข้มสีน้ำเงิน <output for="planningCoverageOpacity" id="planningCoverageOpacityValue">10%</output></label>
+<input aria-label="ความเข้มสีน้ำเงินของวงอ้างอิง เปอร์เซ็นต์" id="planningCoverageOpacity" max="80" min="2" step="2" type="range" value="10"/>
+</section>
+<aside aria-label="เลือกขนาดอาคาร" class="build-variant-popup" hidden="" id="buildVariantPopup" role="region"></aside><button class="cancel-building-move" hidden="" id="cancelMoveBuilding" type="button">✕ ยกเลิกย้ายอาคาร</button><div id="toast" role="status"></div><div aria-atomic="true" aria-live="polite" class="city-level-celebration" hidden="" id="cityLevelCelebration" role="status"></div><dialog id="dialog"><button aria-label="ปิดหน้าต่าง" class="dialog-close-top" id="dialogCloseTop" title="ปิดหน้าต่าง" type="button">×</button><div id="dialogContent"></div></dialog>
+<dialog aria-label="เข้าสู่ระบบ SMGame" aria-modal="true" class="member-gate" hidden="" id="memberGate" role="dialog">
+<section class="member-card" style="position:relative"><button aria-label="กลับไปเล่นโดยไม่บันทึก" id="memberClose" style="position:absolute;top:10px;right:10px;font-size:22px;width:32px;height:32px;border-radius:8px" title="กลับไปเล่นโดยไม่บันทึก" type="button">×</button>
+<h2 id="memberTitle">บัญชีผู้ใช้</h2>
+<p class="member-intro" id="memberIntro">เข้าสู่ระบบเพื่อบันทึกเมืองและเล่นต่อบนอุปกรณ์อื่น</p>
+<form class="member-form" id="memberForm">
+<label>ชื่อผู้เล่น หรืออีเมลเดิม<input autocapitalize="none" autocomplete="username" id="memberEmail" maxlength="80" placeholder="เช่น ซูโม่ หรือ Sumo" required="" spellcheck="false" type="text"/></label>
+<label>รหัสผ่าน<input autocomplete="current-password" id="memberPassword" placeholder="รหัสผ่านตามต้องการ" required="" type="password"/></label>
+<p aria-live="polite" class="member-notice" id="memberNotice" role="status"></p>
+<button class="member-submit" id="memberSubmit" type="submit">เข้าสู่ระบบและบันทึกเกม</button><button hidden="" id="memberRetrySave" style="width:100%;margin-top:9px;padding:10px;border-radius:10px;background:#e5eee6" type="button">ลองบันทึกอีกครั้ง</button>
+</form>
+<button class="member-back" id="memberBack" type="button">กลับไปเล่น</button>
+</section>
 </dialog>
 
-<dialog id="lessonChoice" aria-labelledby="lessonTitle"><div class="lesson-welcome-icon" aria-hidden="true">⌂</div><h2 id="lessonTitle">ยินดีต้อนรับสู่เมืองใหม่</h2><p>อยากเรียนรู้วิธีสร้างเมืองก่อนเริ่มไหม? มีคำแนะนำทีละขั้นตอนระหว่างเล่น และออกจากบทสอนได้ตลอดเวลา</p><div class="lesson-choice-actions"><button type="button" id="lessonStart"><b>เริ่มสอนเล่น</b><small>เรียนรู้พร้อมสร้างเมืองจริง</small></button><button type="button" id="lessonSkip">เล่นเอง · ข้ามบทสอน</button></div></dialog>
-<section id="smcityWelcome" aria-label="ยินดีต้อนรับสู่ SMCITY">
- <div class="smcity-welcome-card" id="smcityWelcomeCard">
-  <img class="smcity-welcome-image" id="smcityWelcomeImage" src="assets/smcity-welcome.webp?v=traffic-city" width="1536" height="1024" alt="SMCITY เกมแก้ปัญหารถติดและขยายเมืองในแบบคุณ วางถนน สร้างเมือง ดูแลทุกการเดินทาง อัปเกรดแยก AI อัปเกรดบ้าน อัปเกรดรถ กดเพื่อเริ่มเล่น" role="button" tabindex="0" aria-label="เริ่มสร้างเมืองของคุณ">
-  <button type="button" class="smcity-welcome-close" id="smcityWelcomeClose" aria-label="ปิดภาพต้อนรับและเริ่มเล่น" title="ปิดแล้วเริ่มเล่น">×</button>
- </div>
-</section>
-<script id="smcity-welcome-script">
-(function(){
- const layer=document.getElementById('smcityWelcome'),card=document.getElementById('smcityWelcomeCard'),image=document.getElementById('smcityWelcomeImage');
- if(!layer||!card||!image)return;
- function closeWelcome(){
-  if(layer.hidden)return;
-  layer.hidden=true;window.dispatchEvent(new Event("smcity-welcome-closed"));
- }
- function updateWelcome(){
-  if(layer.hidden)return;
-  const w=window.innerWidth,h=window.innerHeight;
-  const dock=document.querySelector('body > .bottom');
-  const rail=document.getElementById('cityLeftRail');
-  const topbar=document.querySelector('.citizens-top');
-  let left=12,right=12,top=12,bottom=12;
-  if(dock){const r=dock.getBoundingClientRect();if(r.width>w*.45&&r.height>10&&r.top<h&&r.top>h*.28)bottom=Math.max(bottom,Math.ceil(h-r.top)+12);}
-  if(rail){const r=rail.getBoundingClientRect();if(r.width>10&&r.height>h*.2&&r.left<w*.2&&r.right<w*.45)left=Math.max(left,Math.ceil(r.right)+12);}
-  if(topbar){const r=topbar.getBoundingClientRect();if(r.height>10&&r.top<h*.18&&r.width>w*.35&&r.right>w*.4)top=Math.max(top,Math.ceil(r.bottom)+8);}
-  if(h-top-bottom<120){top=8;bottom=Math.min(bottom,Math.round(h*.28));}
-  if(w-left-right<180)left=8;
-  layer.style.top=top+'px';layer.style.bottom=bottom+'px';layer.style.left=left+'px';layer.style.right=right+'px';
-  const freeW=Math.max(120,w-left-right-28),freeH=Math.max(80,h-top-bottom-24);
-  card.style.width=Math.floor(Math.min(900,freeW,freeH*1.5))+'px';
- }
- image.addEventListener('click',closeWelcome);
- image.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();closeWelcome();}});
- document.getElementById('smcityWelcomeClose').addEventListener('click',closeWelcome);
- document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!layer.hidden)closeWelcome();});
- image.addEventListener('error',function(){card.innerHTML='<button type="button" class="smcity-welcome-close" aria-label="เริ่มเล่น" style="position:static;transform:none;width:100%;border-radius:12px">เริ่มเล่น SMCITY</button>';card.querySelector('button').addEventListener('click',closeWelcome);});
- window.addEventListener('resize',updateWelcome,{passive:true});
- if('ResizeObserver' in window){const ro=new ResizeObserver(updateWelcome);for(const node of [document.querySelector('body > .bottom'),document.getElementById('cityLeftRail'),document.querySelector('.citizens-top')])if(node)ro.observe(node);}
- updateWelcome();
-})();
-</script>
-
-<script>window.SMGameAuthLocked = false;</script>
-<script>
-(function(){
- const key='smcity-theme-light-default-v1';
- const root=document.documentElement,button=document.getElementById('toggleEyeComfort');
- if(!button)return;
- function sync(){
-  const dark=root.classList.contains('smcity-gray-ui');
-  button.setAttribute('aria-pressed',String(dark));
-  button.querySelector('[aria-hidden]').textContent=dark?'🌙':'☀️';
-  button.querySelector('.command-theme-label').textContent=dark?'มืด':'สว่าง';
-  button.title=dark?'สลับเป็นโหมดสว่าง':'สลับเป็นโหมดมืด';
-  document.querySelector('meta[name="theme-color"]').content=dark?'#172736':'#edf5fa';
- }
- button.addEventListener('click',function(){
-  const dark=root.classList.toggle('smcity-gray-ui');
-  try{localStorage.setItem(key,dark?'dark':'light')}catch(_){}
-  sync();
- });
- window.addEventListener('storage',function(event){
-  if(event.key!==key)return;
-  root.classList.toggle('smcity-gray-ui',event.newValue==='dark');
-  sync();
- });
- sync();
-})();
-</script>
-
-
-<script id="smcity-demand-scroll">
-(function(){
- const pane=document.querySelector('.city-control-mini .panel-content');
- const list=document.getElementById('demand');
- const track=document.querySelector('.city-control-mini .demand-scroll-track');
- const thumb=track&&track.querySelector('.demand-scroll-thumb');
- if(!pane||!list||!track||!thumb)return;
- let queued=false,dragOffset=0,dragPointer=null;
- function refresh(){
-  queued=false;
-  const view=pane.clientHeight,total=pane.scrollHeight,rail=track.clientHeight;
-  if(!view||!rail)return;
-  const size=Math.min(rail,Math.max(24,rail*view/Math.max(total,view)));
-  const remaining=Math.max(0,rail-size),scrollRange=Math.max(0,total-view);
-  thumb.style.height=size+'px';
-  thumb.style.transform='translateY('+(scrollRange?remaining*pane.scrollTop/scrollRange:0)+'px)';
-  track.classList.toggle('is-scrollable',scrollRange>1);
- }
- function schedule(){
-  if(queued)return;
-  queued=true;
-  window.requestAnimationFrame(refresh);
- }
- pane.addEventListener('scroll',schedule,{passive:true});
- if(typeof ResizeObserver!=='undefined')new ResizeObserver(schedule).observe(pane);
- if(typeof MutationObserver!=='undefined')new MutationObserver(schedule).observe(list,{childList:true});
- window.addEventListener('resize',schedule,{passive:true});
- const scrollToPointer=y=>{
-  const rect=track.getBoundingClientRect(),limit=Math.max(0,rect.height-thumb.offsetHeight);
-  const top=Math.max(0,Math.min(limit,y-rect.top-dragOffset));
-  pane.scrollTop=limit?top/limit*Math.max(0,pane.scrollHeight-pane.clientHeight):0;
- };
- track.addEventListener('pointerdown',event=>{
-  if(event.button!==0)return;
-  dragPointer=event.pointerId;
-  dragOffset=event.target===thumb?event.clientY-thumb.getBoundingClientRect().top:thumb.offsetHeight/2;
-  track.setPointerCapture(event.pointerId);
-  scrollToPointer(event.clientY);
-  event.preventDefault();
- });
- track.addEventListener('pointermove',event=>{
-  if(event.pointerId===dragPointer)scrollToPointer(event.clientY);
- });
- const end=event=>{if(event.pointerId===dragPointer)dragPointer=null;};
- track.addEventListener('pointerup',end);
- track.addEventListener('pointercancel',end);
- schedule();
-})();
-</script>
 
 <style id="landscape-quick-actions-style">
 #landscapeQuickActions{position:fixed;z-index:90;display:flex;align-items:center;gap:6px;padding:6px;border:1px solid #76838d;border-radius:12px;background:#202830f2;color:#fff;box-shadow:0 6px 22px #0005;pointer-events:auto;touch-action:manipulation;max-width:calc(100vw - 16px)}
@@ -1573,12 +1441,12 @@ html body>.bottom>.control-deck:not(.tools-collapsed){height:116px!important;min
 #landscapeQuickActions button:focus-visible{outline:3px solid #77d5bd;outline-offset:2px}
 #landscapeQuickActions .decor-delete{background:#673b40}#landscapeQuickActions .decor-confirm{background:#8c343f;font-size:14px}#landscapeQuickActions .decor-cancel{font-size:14px}#landscapeQuickPrompt{font-size:12px;max-width:90px}
 </style>
-<div id="landscapeQuickActions" role="toolbar" aria-label="จัดการของตกแต่ง" hidden>
- <button id="landscapeQuickRotate" type="button" data-landscape-action="rotate" aria-label="หมุน 90 องศา" title="หมุน 90° (R)">↻</button>
- <button id="landscapeQuickMove" type="button" data-landscape-action="move" aria-label="ย้ายของตกแต่งชิ้นนี้" title="ย้ายชิ้นที่เลือก">✥</button>
- <button id="landscapeQuickDelete" type="button" data-landscape-action="delete" class="decor-delete" aria-label="ลบของตกแต่งชิ้นนี้" title="ลบชิ้นที่เลือก">⌫</button>
+<div aria-label="จัดการของตกแต่ง" hidden="" id="landscapeQuickActions" role="toolbar">
+<button aria-label="หมุน 90 องศา" data-landscape-action="rotate" id="landscapeQuickRotate" title="หมุน 90° (R)" type="button">↻</button>
+<button aria-label="ย้ายของตกแต่งชิ้นนี้" data-landscape-action="move" id="landscapeQuickMove" title="ย้ายชิ้นที่เลือก" type="button">✥</button>
+<button aria-label="ลบของตกแต่งชิ้นนี้" class="decor-delete" data-landscape-action="delete" id="landscapeQuickDelete" title="ลบชิ้นที่เลือก" type="button">⌫</button>
 </div>
-<style>.mini-need .demand-kind-icon{font-style:normal;font-size:1em;display:inline;line-height:1;vertical-align:baseline}</style><link rel="stylesheet" href="dist/mayor.css?v=optional-mayor-20261204"><style id="smcity-v74-contrast-hotfix">
+<style>.mini-need .demand-kind-icon{font-style:normal;font-size:1em;display:inline;line-height:1;vertical-align:baseline}</style><link href="sm1/mayor.css?v=optional-mayor-20261204" rel="stylesheet"/><style id="smcity-v74-contrast-hotfix">
 /* Preserve light accent cards in either theme; explicitly pair them with dark text. */
 html body #inspector #inspectContent .game-signal-network{background:#fff7db!important;border-color:#dfc582!important;color:#254139!important}
 html body #inspector #inspectContent .game-signal-network :is(small,strong,p){color:#254139!important;opacity:1!important}
@@ -1587,9 +1455,32 @@ html body #inspector #inspectContent .signal-times label span{color:#254139!impo
 html body #inspector #inspectContent .signal-times label input{background:#233747!important;color:#fff!important;border-color:#748c9c!important}
 html body #dialog #dialogContent .game-recap-wallet{background:#fff4d6!important;border-color:#e4d6a8!important;color:#59451d!important}
 html body #dialog #dialogContent .game-recap-wallet :is(span,strong,small){color:#59451d!important;opacity:1!important}
-</style><style>html.studio-sandbox #studioSandboxBar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2000;background:#172b38;color:white;border:1px solid #6b8794;padding:8px 10px;border-radius:10px;max-width:98vw;box-shadow:0 4px 18px #0005;font:12px system-ui}#studioSandboxBar[hidden]{display:none!important}#studioSandboxBar button{border:1px solid #547483;background:#28505d;color:white;padding:6px 9px;border-radius:6px;cursor:pointer;font:inherit}#studioSandboxBar .sandbox-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#studioSandboxStats{margin-top:5px;color:#d3e3e8}html.studio-sandbox #accountQuick,html.studio-sandbox #smcityWelcome{display:none!important}</style><div id="studioSandboxBar" hidden><div class="sandbox-row"><b>TRAFFIC SANDBOX</b><button id="studioSandboxBuild">วางโมเดล</button><button id="studioSandboxRoad">สร้างถนน</button><button id="studioSandboxToggle">หยุดสร้างรถ</button><button id="studioSandboxBurst">ปล่อยรถเต็มลาน</button><input type="range" min="5" max="120" step="5" value="60" id="studioSandboxRate" aria-label="จำนวนรถต่อนาทีเกม"><span id="studioSandboxRateLabel">60 / นาทีเกม</span><button id="studioSandboxReset">ล้างสนาม</button><button id="studioSandboxBack">กลับ Studio</button></div><div id="studioSandboxStats">กำลังเปิดเครื่องยนต์เกมจริง…</div></div><script type="module" src="dist/bootstrap.js?v=7.4.4-studio-sandbox-20261211"></script></body></html>
-
-
-
-
-
+</style><style id="r16-demand-single-line">
+/* Narrow labels, preserve full numeric values in one line on the original SM1 deck. */
+html body>.bottom>.control-deck .city-control-mini #demand .mini-need{
+ display:flex!important;flex-flow:row nowrap!important;align-items:center!important;
+ justify-content:flex-start!important;gap:3px!important;min-width:0!important;
+}
+html body>.bottom>.control-deck .city-control-mini #demand .mini-need>.demand-kind-icon{
+ flex:0 0 12px!important;width:12px!important;max-width:12px!important;min-width:12px!important;
+ text-align:center!important;font-size:10px!important;white-space:nowrap!important;
+}
+html body>.bottom>.control-deck .city-control-mini #demand .mini-need>.demand-short-name{
+ flex:1 1 0!important;min-width:0!important;width:auto!important;max-width:none!important;
+ font-size:9px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+}
+html body>.bottom>.control-deck .city-control-mini #demand .mini-need>.mini-need-values{
+ display:flex!important;flex:0 0 auto!important;width:max-content!important;min-width:max-content!important;max-width:none!important;
+ justify-content:flex-end!important;white-space:nowrap!important;margin-left:auto!important;gap:0!important;
+}
+html body>.bottom>.control-deck .city-control-mini #demand .mini-need-values>b{
+ flex:0 0 auto!important;width:auto!important;max-width:none!important;min-width:0!important;
+ white-space:nowrap!important;overflow:visible!important;overflow-wrap:normal!important;word-break:normal!important;
+ font-size:10px!important;line-height:1.15!important;font-variant-numeric:tabular-nums!important;text-align:right!important;
+}
+@media(max-width:520px){
+ html body>.bottom>.control-deck .city-control-mini #demand .mini-need{gap:2px!important}
+ html body>.bottom>.control-deck .city-control-mini #demand .mini-need-values>b{font-size:9px!important}
+ html body>.bottom>.control-deck .city-control-mini #demand .mini-need>.demand-short-name{font-size:9px!important}
+}
+</style><link rel="stylesheet" href="sm1/onboarding.css?v=r23"><script src="sm1/start.js?v=r23" type="module"></script></body></html>

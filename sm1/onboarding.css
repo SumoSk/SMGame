@@ -1,0 +1,73 @@
+/* R22: local presentation only. No layout changes to the normal game UI. */
+html body #smcityLanguageDialog,html body #lessonChoice{box-sizing:border-box!important;width:min(420px,calc(100vw - 28px))!important;max-height:calc(100dvh - 24px)!important;padding:clamp(16px,4vw,28px)!important;border:1px solid #d4e2dc!important;border-radius:20px!important;background:#fbfdfb!important;color:#233d39!important;box-shadow:0 20px 64px #142b4360!important;text-align:center!important;overflow:auto!important;font-family:system-ui,sans-serif!important;}
+#smcityLanguageDialog::backdrop,#lessonChoice::backdrop{background:#162e3ba8!important;backdrop-filter:blur(3px)}
+html body #smcityLanguageDialog>div:first-child{color:#326455!important;font-size:25px!important}
+html body #smcityLanguageDialog h2{color:#233d39!important;font-size:18px!important}
+html body #smcityLanguageDialog button{background:#edf5f0!important;color:#234d40!important;border:1px solid #b9d1c3!important;min-height:62px!important;font:700 16px/1.4 system-ui!important;}
+html body #smcityLanguageDialog button:hover{background:#d9ebe0!important}
+#lessonChoice .onboard-brand{font-size:13px;font-weight:850;letter-spacing:.16em;color:#396b59;text-align:left}
+#lessonChoice .onboard-brand span{color:#81968c;font-size:10px;font-weight:650}
+#lessonChoice .onboard-art{background:#e9f2ed;border-radius:14px;margin:18px 0;overflow:hidden}
+#lessonChoice .onboard-art svg{display:block;width:100%;height:auto}
+html body #lessonChoice h2{font-size:clamp(20px,5vw,25px)!important;line-height:1.35;color:#233d39!important;margin:0 0 8px!important}
+html body #lessonChoice p{color:#577069!important;font-size:14px!important;line-height:1.6!important;margin:0 0 18px!important}
+html body #lessonChoice #lessonStart{display:flex;align-items:center;justify-content:center;gap:12px;background:#2b6c55!important;color:#fff!important;border:1px solid #2b6c55!important;border-radius:10px!important;min-height:48px!important}
+html body #lessonChoice #lessonSkip{background:#eef4ef!important;color:#31584a!important;border:1px solid #d3e0d6!important;border-radius:10px!important;min-height:44px!important}
+#lessonChoice>small{display:block;font-size:11px;color:#647a70;margin:14px 0 0;line-height:1.45}
+html body #cityLesson{box-sizing:border-box!important;z-index:12000!important;left:50%!important;top:calc(env(safe-area-inset-top,0px) + clamp(55px,8vh,90px))!important;transform:translateX(-50%)!important;width:min(340px,calc(100vw - 112px))!important;padding:12px!important;border:1px solid #bed4c9!important;border-radius:14px!important;background:#f9fcf9f7!important;color:#263c35!important;box-shadow:0 5px 20px #173a3d35!important;font:13px/1.5 system-ui,sans-serif!important}
+html body #cityLesson .lesson-head{gap:8px!important;align-items:center;display:flex}
+html body #cityLesson .lesson-step{font-size:11px!important;font-weight:800;color:#386c59!important;background:#e5f1e8;border-radius:6px;padding:3px 6px;white-space:nowrap}
+#cityLesson .lesson-kicker{font-size:11px;color:#587369;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body #cityLesson .lesson-title{color:#1e473a!important;font-size:17px!important;line-height:1.3;font-weight:800}
+html body #cityLesson [role=status]{font-size:13px!important;color:#344b43!important;line-height:1.55!important;max-height:24dvh!important}
+html body #cityLesson .lesson-progress{height:4px!important;background:#e0e9e2!important;margin:9px 0!important}
+html body #cityLesson .lesson-progress i{background:#428667!important;border-radius:4px;transition:width .2s}
+html body #cityLesson .lesson-practice{color:#397459!important;font-size:11px;min-height:0}
+html body #cityLesson button{color:#315849!important;background:#edf4ef!important;border:1px solid #cedfd3!important;min-height:32px!important;border-radius:7px!important;font-size:11px!important;padding:5px 8px!important;white-space:nowrap}
+html body #cityLesson .lesson-next{background:#2d7258!important;color:white!important;border-color:#2d7258!important}
+html body #cityLesson .lesson-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}
+html body #cityLesson .lesson-exit{position:static!important;flex:none}
+html body #cityLesson .lesson-minimize{min-width:29px!important;padding:4px!important}
+html body #cityLesson .lesson-content{gap:7px!important}
+html body #cityLesson.lesson-collapsed .lesson-content,html body #cityLesson.lesson-collapsed .lesson-progress{display:none!important}
+#lessonMarkers{position:fixed;inset:0;z-index:11999;pointer-events:none;overflow:hidden;contain:strict}
+#lessonMarkers [hidden]{display:none!important}
+.lesson-focus{outline:2px solid #ffcd54!important;outline-offset:-2px!important;animation:lesson-pulse 1.5s ease-in-out infinite}
+@keyframes lesson-pulse{50%{outline-color:#fff1a3;box-shadow:inset 0 0 0 2px #ffd36690}}
+.lesson-ui-pointer,.lesson-world-point{position:absolute;top:0;left:0;will-change:transform;pointer-events:none}
+.lesson-ui-pointer i,.lesson-world-point i{position:absolute;left:-9px;top:-23px;display:block;width:18px;height:22px;background:#ffd460;clip-path:polygon(30% 0,70% 0,70% 45%,100% 45%,50% 100%,0 45%,30% 45%);filter:drop-shadow(0 2px 1px #24322c);animation:lesson-arrow 1.15s ease-in-out infinite}
+.lesson-ui-pointer.below i{top:0;rotate:180deg}
+.lesson-world-point span{position:absolute;top:-48px;left:-12px;border-radius:50%;width:24px;height:24px;display:grid;place-items:center;background:#ffd460;color:#26362b;font:bold 13px system-ui;border:1px solid #fff6d3}
+.lesson-world-point span[hidden]{display:none!important}
+.lesson-world-point::after{content:'';position:absolute;width:18px;height:18px;left:-9px;top:-9px;border:2px solid #ffe085;border-radius:50%;box-shadow:0 0 4px #24312b;animation:lesson-pulse 1.5s infinite}
+.lesson-world-shape{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.lesson-world-shape polygon{fill:#ffd46033;stroke:#ffdf77;stroke-width:2;stroke-dasharray:5 4;animation:lesson-dash 1.5s linear infinite}
+.lesson-world-shape polyline{fill:none;stroke:#ffdf77;stroke-width:3;stroke-dasharray:8 6;animation:lesson-dash 1.5s linear infinite}
+@keyframes lesson-arrow{50%{transform:translateY(-5px)}}@keyframes lesson-dash{to{stroke-dashoffset:-28}}
+@media(min-width:850px) and (min-height:600px){html body #cityLesson{left:calc(82px + env(safe-area-inset-left,0px))!important;transform:none!important;top:84px!important}}
+@media(max-width:480px){html body #cityLesson{width:calc(100vw - 90px)!important;padding:8px!important}html body #cityLesson .lesson-kicker{display:none}html body #cityLesson .lesson-head{gap:5px!important}html body #cityLesson .lesson-title{font-size:15px!important}}
+@media(max-height:480px){#lessonChoice .onboard-art{display:none}html body #cityLesson{top:48px!important;padding:7px!important;width:min(300px,calc(100vw - 116px))!important}html body #cityLesson [role=status]{max-height:17dvh!important}}
+@media(prefers-reduced-motion:reduce){.lesson-focus,.lesson-ui-pointer i,.lesson-world-point i,.lesson-world-point::after,.lesson-world-shape polygon,.lesson-world-shape polyline{animation:none!important}#cityLesson .lesson-progress i{transition:none!important}}
+
+/* R23 language selection — first screen, also used by the language menu. */
+html body #smcityLanguageDialog{padding:0!important;width:min(430px,calc(100vw - 24px))!important;border-radius:22px!important;text-align:left!important;background:#f8faf9!important;overflow:auto!important;color:#244139!important;max-height:calc(100dvh - 24px)!important}
+html body #smcityLanguageDialog .language-hero{position:relative;overflow:hidden;background:linear-gradient(140deg,#173d38,#387767);padding:27px 25px 0;color:#fff!important;font-size:inherit!important}
+#smcityLanguageDialog .language-wordmark{font:850 32px/1.2 system-ui,sans-serif;letter-spacing:.12em;color:#fff}
+#smcityLanguageDialog .language-island{font:650 10px/1.4 system-ui,sans-serif;letter-spacing:.17em;color:#c3e1d4}
+#smcityLanguageDialog .language-skyline{display:block;width:100%;height:auto;margin-top:10px}
+#smcityLanguageDialog .language-body{padding:22px 24px 20px}
+html body #smcityLanguageDialog h2{font:750 23px/1.35 system-ui,sans-serif!important;margin:0!important;color:#243f36!important}
+#smcityLanguageDialog .language-subtitle{margin:3px 0 18px;color:#657d72;font:14px/1.4 system-ui,sans-serif}
+#smcityLanguageDialog .language-options{display:grid;gap:9px}
+html body #smcityLanguageDialog .language-options button{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px!important;border-radius:12px!important;min-height:66px!important;background:#fff!important;color:#253f36!important;border:1px solid #c8dad0!important;box-shadow:none!important;width:100%;cursor:pointer;transition:background .15s,border-color .15s}
+html body #smcityLanguageDialog .language-options button:is(:hover,:focus-visible){background:#e9f3ed!important;border-color:#48836a!important;outline:2px solid #48836a;outline-offset:2px}
+#smcityLanguageDialog .language-code{flex:none;width:43px;height:43px;display:grid;place-items:center;border-radius:9px;background:#e5f0e9;color:#2e664e;font:800 14px system-ui,sans-serif}
+#smcityLanguageDialog .language-options strong,#smcityLanguageDialog .language-options small{display:block}
+#smcityLanguageDialog .language-options strong{font-size:16px;font-weight:750}
+#smcityLanguageDialog .language-options small{font:12px/1.4 system-ui,sans-serif;color:#667d71}
+#smcityLanguageDialog .language-arrow{margin-left:auto;font-size:24px;color:#56846c}
+#smcityLanguageDialog .language-note{margin:17px 0 0;color:#657a70;font:11px/1.5 system-ui,sans-serif}
+#smcityLanguageDialog .language-note span{display:block}
+@media(max-height:480px){html body #smcityLanguageDialog .language-hero{padding:12px 18px}#smcityLanguageDialog .language-skyline{display:none}#smcityLanguageDialog .language-wordmark{font-size:23px}#smcityLanguageDialog .language-body{padding:12px 18px}#smcityLanguageDialog .language-subtitle{margin-bottom:9px}html body #smcityLanguageDialog .language-options button{min-height:49px!important;padding:5px 9px!important}#smcityLanguageDialog .language-note{margin-top:8px}}
+#cityCommandBar #handTool{min-width:26px!important;padding:3px 5px!important;flex-shrink:0!important}
+#cityCommandBar #handTool svg{width:16px;height:16px;display:block;flex:none}

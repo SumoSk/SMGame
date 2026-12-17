@@ -1,0 +1,442 @@
+import {gridPoint,roadEnd,roadFootprints} from './grid.js?v=r17';
+import {halfRoad} from '../core/plots.js?v=gw4ghost';
+import {coast} from './phuket-coast.js?v=island4';
+
+import {rebindFrontages,roadEditLotError,lotRect} from './lot-access.js?v=r17';
+
+// The coast reaches the bridge at y=19.6. Keep a short dry landing
+// (including the widest road's curb), not the entire starter avenue.
+export const PROTECTED_LANDING_Y=23;
+export function starterCity() {
+  return {
+    nodes: [{id:1,x:195,y:-8}, {id:2,x:195,y:55}],
+    edges: [{id:1,startNodeId:1,endNodeId:2,roadType:'large'}],
+    lots: [], roadStyle:'smcity'
+  };
+}
+
+export function onIsland({x,y}) {
+  let inside = false;
+  for (let i=0,j=coast.length-1;i<coast.length;j=i++) {
+    const [ax,ay]=coast[i], [bx,by]=coast[j];
+    if ((ay>y)!==(by>y) && x<(bx-ax)*(y-ay)/(by-ay)+ax) inside=!inside;
+  }
+  return inside;
+}
+
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const cross=(ax,ay,bx,by)=>ax*by-ay*bx;
+const along=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+function project(a,b,p) {
+  const dx=b.x-a.x, dy=b.y-a.y;
+  return Math.min(1,Math.max(0,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy)));
+}
+
+// Pick the actual carriageway and curb, even at maximum zoom. A small
+// extra allowance never reaches the next free grid line of a narrow road.
+const pickPad=radius=>Math.min(.20,Math.max(0,radius));
+export function snap(map,p,radius=0){
+  const nodes=new Map(map.nodes.map(n=>[n.id,n]));
+  let best=null,score=Infinity;
+  for(const e of map.edges){
+    const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);
+    const t=project(a,b,p),q=along(a,b,t),d=distance(q,p);
+    if(d>halfRoad(e.roadType)+.14+pickPad(radius)||d>=score)continue;
+    score=d;
+    // Grab the actual node when touching a paved cap or junction.
+    const limit=halfRoad(e.roadType)+.14+pickPad(radius);
+    const da=distance(p,a),db=distance(p,b);
+    best=Math.min(da,db)<=limit?(da<=db?a:b):t<=1e-8?a:t>=1-1e-8?b:gridPoint(q);
+    // Keep real node IDs when rounding lands exactly on a junction.
+    if(distance(best,a)<1e-8)best=a;
+    if(distance(best,b)<1e-8)best=b;
+  }
+  // A junction is wider than its centerline: the paved corner of a
+  // crossing or bend should select its existing node, not a nearby seam.
+  if(best){
+    let joint=null,nearest=Infinity;
+    const arms=new Map();
+    for(const e of map.edges)for(const id of [e.startNodeId,e.endNodeId]){
+      const item=arms.get(id)||{count:0,width:0};
+      item.count++;item.width=Math.max(item.width,halfRoad(e.roadType));arms.set(id,item);
+    }
+    for(const [id,{count,width}] of arms){
+      if(count<2)continue;
+      const n=nodes.get(id),d=distance(n,p),limit=width+.18+pickPad(radius);
+      if(Math.max(Math.abs(n.x-p.x),Math.abs(n.y-p.y))<=limit&&d<nearest){joint=n;nearest=d;}
+    }
+    if(joint)return joint;
+  }
+  return best||gridPoint(p);
+}
+
+// Establish the axis from the drag FIRST, then snap along that axis only.
+// Snapping a raw point to a nearby parallel road must never move the road off-grid.
+export function snapRoadEnd(map,anchor,p,radius=0){
+  const q=roadEnd(anchor,p),horizontal=q.y===anchor.y;
+  const axis=horizontal?'x':'y',crossAxis=horizontal?'y':'x';
+  const nodes=new Map(map.nodes.map(n=>[n.id,n]));
+  let best=q,score=Infinity;
+  const degree=new Map();
+  for(const e of map.edges)for(const id of [e.startNodeId,e.endNodeId])degree.set(id,(degree.get(id)||0)+1);
+  for(const e of map.edges){
+    const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);
+    const limit=halfRoad(e.roadType)+.14+pickPad(radius);
+    if(Math.abs(a[crossAxis]-b[crossAxis])<1e-8){
+      if(Math.abs(a[crossAxis]-anchor[crossAxis])>1e-8)continue;
+      // Do not pull a short extension back onto the endpoint it extends.
+      if(q[axis]<Math.min(a[axis],b[axis])||q[axis]>Math.max(a[axis],b[axis]))continue;
+      for(const n of [a,b]){
+        const d=Math.abs(p[axis]-n[axis]);
+        if(d<=limit&&d<score){best={x:n.x,y:n.y};score=d;}
+      }
+    }else{
+      if(anchor[crossAxis]<Math.min(a[crossAxis],b[crossAxis])-1e-8||
+         anchor[crossAxis]>Math.max(a[crossAxis],b[crossAxis])+1e-8){
+        // Extend a terminal by at most two cells, only on a direct cap hit.
+        const n=Math.abs(a[crossAxis]-anchor[crossAxis])<Math.abs(b[crossAxis]-anchor[crossAxis])?a:b;
+        const gap=Math.abs(n[crossAxis]-anchor[crossAxis]),d=Math.abs(p[axis]-n[axis]);
+        if(n.id!==1&&degree.get(n.id)===1&&gap<=Math.min(2,limit)&&distance(p,n)<=limit&&
+           (n[axis]-anchor[axis])*Math.sign(q[axis]-anchor[axis])>0&&d<score){
+          best={...q,[axis]:n[axis],terminalJoin:{edgeId:e.id,nodeId:n.id}};score=d;
+        }
+        continue;
+      }
+      const t=(anchor[crossAxis]-a[crossAxis])/(b[crossAxis]-a[crossAxis]);
+      const n=gridPoint(along(a,b,t)),d=Math.abs(p[axis]-n[axis]);
+      // A 1–2 cell overshoot would leave an unusable stub beyond the
+      // crossing. Finish at its center unless another road is closer.
+      const over=(q[axis]-n[axis])*Math.sign(q[axis]-anchor[axis]);
+      if((d<=limit||(over>0&&over<3&&n[axis]!==anchor[axis]))&&d<score){
+        best=n;score=d;
+        // A junction inside a terminal by one or two cells creates a tiny
+        // dead-end stub. On a direct cap hit, extend the source cap instead.
+        const terminal=Math.abs(a[crossAxis]-anchor[crossAxis])<Math.abs(b[crossAxis]-anchor[crossAxis])?a:b;
+        const gap=Math.abs(terminal[crossAxis]-anchor[crossAxis]);
+        const origin=nodes.get(anchor.id)||map.nodes.find(n=>n.x===anchor.x&&n.y===anchor.y);
+        if(gap>=1&&gap<=2&&degree.get(terminal.id)===1&&distance(p,terminal)<=limit&&origin&&origin.id!==1&&degree.get(origin.id)===1){
+          const host=map.edges.find(e=>e.startNodeId===origin.id||e.endNodeId===origin.id);
+          const other=host&&nodes.get(host.startNodeId===origin.id?host.endNodeId:host.startNodeId);
+          if(other&&other[axis]===origin[axis]&&(terminal[crossAxis]-origin[crossAxis])*(other[crossAxis]-origin[crossAxis])<0&&
+             gap<=Math.min(2,halfRoad(host.roadType)+.14+pickPad(radius))){
+            best={x:terminal.x,y:terminal.y,sourceJoin:{edgeId:host.id,nodeId:origin.id,x:horizontal?origin.x:terminal.x,y:horizontal?terminal.y:origin.y}};
+          }
+        }
+      }
+    }
+  }
+  return best;
+}
+
+export function snapRoadTarget(map,anchor,p,radius=0){
+  const best=snapRoadEnd(map,anchor,p,radius),hit=snap(map,p,radius);
+  // Keep the original axis-snap API stable for the other callers.
+  return hit.id!==undefined?{...best,hitNode:hit.id}:best;
+}
+
+// Centerline distance is sufficient for capsule clearance (pavement + curb).
+// Connected segments are exempt only after the planner has split the real junction.
+export function roadConflict(nodes,one,two){
+  if([one.startNodeId,one.endNodeId].some(id=>id===two.startNodeId||id===two.endNodeId))return false;
+  const a=nodes.get(one.startNodeId),b=nodes.get(one.endNodeId),c=nodes.get(two.startNodeId),d=nodes.get(two.endNodeId);
+  const dx=b.x-a.x,dy=b.y-a.y,ex=d.x-c.x,ey=d.y-c.y,det=cross(dx,dy,ex,ey);
+  if(Math.abs(det)>1e-7){
+    const qx=c.x-a.x,qy=c.y-a.y,t=cross(qx,qy,ex,ey)/det,u=cross(qx,qy,dx,dy)/det;
+    if(t>=0&&t<=1&&u>=0&&u<=1)return true;
+  }
+  const gap=Math.min(distance(a,along(c,d,project(c,d,a))),distance(b,along(c,d,project(c,d,b))),
+    distance(c,along(a,b,project(a,b,c))),distance(d,along(a,b,project(a,b,d))));
+  return gap<halfRoad(one.roadType)+halfRoad(two.roadType)+.28-1e-7;
+}
+
+// The graph contains real junctions, bends and width transitions only.
+// Temporary drag endpoints are dissolved before testing junction clearance.
+function editGraph(map){
+  const nodes=new Map(),byPoint=new Map(),parts=[];
+  let nextNode=1,nextEdge=1;
+  const key=p=>p.x+','+p.y;
+  for(const n of map.nodes){
+    nodes.set(n.id,n);byPoint.set(key(n),n);nextNode=Math.max(nextNode,n.id+1);
+  }
+  for(const e of map.edges)nextEdge=Math.max(nextEdge,e.id+1);
+  function at(p){
+    let n=byPoint.get(key(p));
+    if(!n){n={id:nextNode++,x:p.x,y:p.y};nodes.set(n.id,n);byPoint.set(key(n),n);}
+    return n;
+  }
+  function part(a,b,type,original=null){
+    const edge=original&&a.id===original.startNodeId&&b.id===original.endNodeId?original:
+      {id:nextEdge++,startNodeId:a.id,endNodeId:b.id,roadType:type};
+    parts.push({edge,original});
+  }
+  const keep=e=>part(nodes.get(e.startNodeId),nodes.get(e.endNodeId),e.roadType,e);
+  function finish(){
+    const arms=new Map(),live=new Set(),edges=[],changed=[],retained=new Set(),hosts=new Map();
+    for(const part of parts){
+      for(const id of [part.edge.startNodeId,part.edge.endNodeId]){
+        if(!arms.has(id))arms.set(id,[]);
+        arms.get(id).push(part);
+      }
+    }
+    const other=(e,id)=>e.startNodeId===id?e.endNodeId:e.startNodeId;
+    const seams=new Set();
+    for(const [id,list] of arms){
+      if(list.length!==2||id===1)continue;
+      const a=list[0].edge,b=list[1].edge;
+      if(a.roadType!==b.roadType)continue;
+      const p=nodes.get(other(a,id)),q=nodes.get(other(b,id)),j=nodes.get(id);
+      if((p.x===j.x&&q.x===j.x&&(p.y-j.y)*(q.y-j.y)<0)||
+         (p.y===j.y&&q.y===j.y&&(p.x-j.x)*(q.x-j.x)<0))seams.add(id);
+    }
+    for(const first of parts){
+      if(first.seen)continue;
+      const chain=[first];first.seen=true;
+      function extend(id){
+        while(seams.has(id)){
+          const pair=arms.get(id),next=pair[0].seen?pair[1]:pair[0];
+          if(next.seen)break;
+          next.seen=true;chain.push(next);id=other(next.edge,id);
+        }
+        return id;
+      }
+      const e=first.edge,start=extend(e.startNodeId),end=extend(e.endNodeId);
+      const edge=chain.length===1?e:{id:nextEdge++,startNodeId:start,endNodeId:end,roadType:e.roadType};
+      live.add(start);live.add(end);edges.push(edge);
+      if(edge===first.original){retained.add(edge.id);continue;}
+      changed.push(edge);
+      for(const {original} of chain)if(original){
+        if(!hosts.has(original.id))hosts.set(original.id,[]);
+        hosts.get(original.id).push(edge);
+      }
+    }
+    const finalNodes=[],ops=[];
+    for(const n of nodes.values())if(live.has(n.id)){
+      finalNodes.push(n);
+      if(n.id>=firstNewNode)ops.push({...n,op:'addNode'});
+    }
+    // Add first: removeEdge also drops a node's signal if its last arm vanishes.
+    for(const e of changed)ops.push({...e,op:'addEdge'});
+    for(const e of map.edges)if(!retained.has(e.id))ops.push({op:'removeEdge',edgeId:e.id});
+    if(!ops.length)return {map,ops};
+    const touched=new Set(),radii=new Map();
+    const geometry=map.lots.length?roadFootprints({...map,nodes:finalNodes,edges}):[];
+    const footprintByEdge=new Map(geometry.filter(f=>f.edgeId!==null).map(f=>[f.edgeId,f]));
+    const access=rebindFrontages(map.lots,hosts,nodes,(id,e)=>{
+      const f=footprintByEdge.get(e.id);return f?(id===e.startNodeId?f.startTrim:f.endTrim):need(id);
+    });
+    if(access.error)return access;
+    for(const op of access.ops)ops.push(op);
+    const next={...map,nodes:finalNodes,edges,lots:access.lots};
+    for(const e of changed){touched.add(e.startNodeId);touched.add(e.endNodeId);}
+    function need(id){
+      if(radii.has(id))return radii.get(id);
+      const list=arms.get(id);
+      let radius=0;
+      if(list.length>1)for(const p of list)radius=Math.max(radius,halfRoad(p.edge.roadType)+.18);
+      radii.set(id,radius);return radius;
+    }
+    for(const e of edges){
+      if(!touched.has(e.startNodeId)&&!touched.has(e.endNodeId))continue;
+      const len=distance(nodes.get(e.startNodeId),nodes.get(e.endNodeId));
+      if(len<3)return {error:'ช่วงถนนระหว่างจุดเชื่อมจริงต้องยาวอย่างน้อย 3 ช่อง'};
+      if(len<need(e.startNodeId)+need(e.endNodeId)+.10-1e-7)
+        return {error:'ช่วงถนนสั้นเกินไปสำหรับมุมโค้งหรือทางแยก · เว้นระยะเพิ่ม'};
+    }
+    // The footprint of retained roads hasn't changed. Only compare new
+    // spans near one another, including a side road next to a new junction.
+    for(const e of changed){
+      const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId),pad=halfRoad(e.roadType)+2.08;
+      const left=Math.min(a.x,b.x)-pad,right=Math.max(a.x,b.x)+pad;
+      const top=Math.min(a.y,b.y)-pad,bottom=Math.max(a.y,b.y)+pad;
+      for(const other of edges){
+        if(e===other)continue;
+        const c=nodes.get(other.startNodeId),d=nodes.get(other.endNodeId);
+        if(Math.max(c.x,d.x)<left||Math.min(c.x,d.x)>right||Math.max(c.y,d.y)<top||Math.min(c.y,d.y)>bottom)continue;
+        if(roadConflict(nodes,e,other))return {error:'ถนนซ้อนพื้นที่ถนนเดิม · ลากให้เชื่อมตรงกลางหรือเว้นระยะ'};
+      }
+    }
+    const error=roadEditLotError(map,next,geometry);
+    return error?{error}:{map:next,ops};
+  }
+  const firstNewNode=nextNode;
+  return {nodes,at,part,keep,finish};
+}
+
+export function compactRoads(map){
+  const g=editGraph(map);
+  for(const e of map.edges)g.keep(e);
+  return g.finish();
+}
+
+// Walk the drag in integer grid coordinates. Reuse covered pavement, even
+// in the middle, and create a shared node at every perpendicular crossing.
+export function planRoad(map,a,b,roadType='small'){
+  if(!['small','medium','large'].includes(roadType))return {error:'เลือกขนาดถนนก่อนสร้าง'};
+  const sourceJoin=b.sourceJoin,terminalJoin=sourceJoin||b.terminalJoin;
+  a=gridPoint(sourceJoin||a);b=roadEnd(a,b);
+  const axis=a.x===b.x?'y':'x',side=axis==='x'?'y':'x';
+  const sign=Math.sign(b[axis]-a[axis]),length=Math.abs(b[axis]-a[axis]);
+  if(!Number.isSafeInteger(length)||length===0)return {error:'เลือกปลายถนนให้ห่างอีกนิด'};
+  const g=editGraph(map),cuts=new Map([[0,0],[length,0]]);
+  let extraRoad=null,trimmedEdge=null;
+  if(terminalJoin){
+    const edge=map.edges.find(e=>e.id===terminalJoin.edgeId),n=g.nodes.get(terminalJoin.nodeId);
+    const other=edge&&n&&g.nodes.get(edge.startNodeId===n.id?edge.endNodeId:edge.startNodeId);
+    const joint=sourceJoin?a:b,extension=n&&distance(n,joint),trim=!!sourceJoin?.trim;
+    const degree=n&&map.edges.filter(e=>e.startNodeId===n.id||e.endNodeId===n.id).length;
+    if(!edge||!n||!other||n.id===1||degree!==1||![edge.startNodeId,edge.endNodeId].includes(n.id)||
+       n[axis]!==joint[axis]||other[axis]!==n[axis]||
+       !Number.isInteger(extension)||extension<1||extension>(sourceJoin?.aligned?2:Math.min(2,halfRoad(edge.roadType)+.34)))return {error:'เลือกจุดเชื่อมตรงปลายถนนอีกครั้ง'};
+    const direction=(joint[side]-n[side])*(other[side]-n[side]);
+    if(trim?direction<=0||extension>=distance(n,other):direction>=0)return {error:'เลือกจุดเชื่อมตรงปลายถนนอีกครั้ง'};
+    if(trim){
+      const end=g.at(joint);
+      if(edge.startNodeId===n.id)g.part(end,other,edge.roadType,edge);
+      else g.part(other,end,edge.roadType,edge);
+      trimmedEdge=edge.id;
+    }else{
+    const clearance=halfRoad(edge.roadType)+.3;
+    for(let i=0;i<=extension;i++){
+      const p=along(n,joint,i/extension);
+      if(!onIsland({...p,[axis]:p[axis]+clearance})||!onIsland({...p,[axis]:p[axis]-clearance}))return {error:'สร้างถนนบนพื้นเกาะเท่านั้น'};
+    }
+    g.part(n,g.at(joint),edge.roadType);
+    extraRoad={a:{x:n.x,y:n.y},b:{...joint},type:edge.roadType,length:extension};
+    }
+  }
+  const position=n=>(n[axis]-a[axis])*sign;
+  const point=s=>({[axis]:a[axis]+s*sign,[side]:a[side]});
+  const cut=(s,delta=0)=>cuts.set(s,(cuts.get(s)||0)+delta);
+  for(const edge of map.edges){
+    if(edge.id===trimmedEdge)continue;
+    const u=g.nodes.get(edge.startNodeId),v=g.nodes.get(edge.endNodeId);
+    if(u[side]===v[side]){
+      if(u[side]===a[side]){
+        const x=position(u),y=position(v);
+        const lo=Math.max(0,Math.min(x,y)),hi=Math.min(length,Math.max(x,y));
+        if(hi>lo){cut(lo,1);cut(hi,-1);}
+      }
+      g.keep(edge);continue;
+    }
+    const s=position(u);
+    if(s<0||s>length||a[side]<Math.min(u[side],v[side])||a[side]>Math.max(u[side],v[side])){
+      g.keep(edge);continue;
+    }
+    cut(s);
+    const n=g.at(point(s));
+    if(n.id===u.id||n.id===v.id)g.keep(edge);
+    else{
+      g.part(u,n,edge.roadType,edge);
+      g.part(n,v,edge.roadType,edge);
+    }
+  }
+  const ordered=[...cuts.keys()].sort((x,y)=>x-y);
+  const clearance=halfRoad(roadType)+.3;
+  let covered=0,start=null,end=null,addedLength=0;
+  for(let i=1;i<ordered.length;i++){
+    const lo=ordered[i-1],hi=ordered[i];
+    covered+=cuts.get(lo);
+    if(covered)continue;
+    const from=point(lo),to=point(hi);
+    for(let s=lo;s<=hi;s++){
+      const p=point(s);
+      p[side]+=clearance;
+      if(!onIsland(p))return {error:'สร้างถนนบนพื้นเกาะเท่านั้น'};
+      p[side]-=2*clearance;
+      if(!onIsland(p))return {error:'สร้างถนนบนพื้นเกาะเท่านั้น'};
+    }
+    start??=from;end=to;addedLength+=hi-lo;
+    g.part(g.at(from),g.at(to),roadType);
+  }
+  if(!addedLength)return {error:'มีถนนอยู่บนแนวนี้แล้ว'};
+  const result=g.finish();
+  return result.error?result:{...result,start,end,addedLength,...(extraRoad?{extraRoad}:{})};
+}
+
+// Resolve a finger hit on a real junction before accepting an axis-locked
+// near miss. Only move the unbuilt alignment or a terminal cap, never a
+// through road/junction or an occupied building footprint.
+export function planSnappedRoad(map,a,b,type='small'){
+  const target=map.nodes.find(n=>n.id===b.hitNode);
+  if(!target)return planRoad(map,a,b,type);
+  const axis=Math.abs(b.x-a.x)>=Math.abs(b.y-a.y)?'x':'y',side=axis==='x'?'y':'x';
+  const nodeAt=p=>map.nodes.find(n=>n.x===p.x&&n.y===p.y);
+  const align=(from,to)=>{
+    const gap=Math.abs(from[side]-to[side]);
+    if(gap>2||Math.abs(from[axis]-to[axis])<3)return null;
+    if(!gap)return planRoad(map,from,to,type);
+    const start={...gridPoint(from),[side]:to[side]};
+    const source=nodeAt(from);
+    if(source){
+      const arms=map.edges.filter(e=>e.startNodeId===source.id||e.endNodeId===source.id);
+      if(source.id===1||arms.length!==1)return null;
+      const host=arms[0],other=map.nodes.find(n=>n.id===(host.startNodeId===source.id?host.endNodeId:host.startNodeId));
+      if(!other||other[axis]!==source[axis])return null;
+      const trim=(start[side]-source[side])*(other[side]-source[side])>0;
+      // Do not trim a road which carries building access; never remove a
+      // junction. All remaining geometry still passes normal graph checks.
+      if(trim&&map.lots.some(l=>l.edge===host.id||l.edgeId===host.id))return null;
+      return planRoad(map,from,{...to,sourceJoin:{...start,edgeId:host.id,nodeId:source.id,trim,aligned:true}},type);
+    }
+    const host=roadAt(map,from,0);
+    if(host){
+      const u=map.nodes.find(n=>n.id===host.startNodeId),v=map.nodes.find(n=>n.id===host.endNodeId);
+      if(!u||!v||u[axis]!==v[axis]||start[axis]!==u[axis]||start[side]<Math.min(u[side],v[side])||start[side]>Math.max(u[side],v[side]))return null;
+    }
+    return planRoad(map,start,to,type);
+  };
+  const direct=align(a,target);
+  if(direct?.map)return direct;
+  const source=nodeAt(a);
+  if(source){
+    const reversed=align(target,source);
+    if(reversed?.map)return {...reversed,start:reversed.end,end:reversed.start};
+  }
+  return planRoad(map,a,b,type);
+}
+
+// Pick the nearest actual carriageway, not an arbitrary grid point.
+export function roadAt(map,p,radius=.2) {
+  const nodes=new Map(map.nodes.map(n=>[n.id,n]));
+  let best=null,score=Infinity;
+  for(const edge of map.edges) {
+    const a=nodes.get(edge.startNodeId),b=nodes.get(edge.endNodeId);
+    const d=distance(p,along(a,b,project(a,b,p)));
+    if(d<=halfRoad(edge.roadType)+radius && d<score){best=edge;score=d;}
+  }
+  return best;
+}
+
+// Protect only the bridge geometry, even after a junction splits the
+// original edge or a reverse-direction extension merges it again.
+export function removalRange(map,e,p){
+  if(!e)return {error:'เลือกช่วงถนนที่ต้องการลบ'};
+  let a=map.nodes.find(n=>n.id===e.startNodeId),b=map.nodes.find(n=>n.id===e.endNodeId);
+  if(a.x===195&&b.x===195){
+    if(a.y>b.y)[a,b]=[b,a];
+    if(a.y<PROTECTED_LANDING_Y&&b.y>-8){
+      const stop=Math.max(PROTECTED_LANDING_Y,a.y+3);
+      if(!p||p.y<=stop||b.y<=stop)return {a,b,error:'ไม่สามารถลบสะพานและทางเข้าเกาะ'};
+      const cut={x:195,y:stop};
+      for(const lot of map.lots)if(lot.edge===e.id){
+        const r=lotRect(lot);
+        if(r.y+r.height+.34>stop)return {a:cut,b,error:'ถนนส่วนต่อขยายนี้เชื่อมกับอาคารอยู่'};
+      }
+      return {a:cut,b,bridge:true,keepFrom:a};
+    }
+  }
+  if(a.id===1||b.id===1)return {a,b,error:'ไม่สามารถลบถนนทางเข้าเกาะ'};
+  if(map.lots.some(l=>l.edge===e.id||l.edgeId===e.id))return {a,b,error:'ถนนนี้เชื่อมกับอาคารอยู่'};
+  return {a,b};
+}
+
+export function planRemoveRoad(map,edgeId,p){
+  const edge=map.edges.find(e=>e.id===edgeId),range=removalRange(map,edge,p);
+  if(range.error)return {error:range.error};
+  const g=editGraph(map);
+  for(const e of map.edges){
+    if(e!==edge)g.keep(e);
+    else if(range.bridge)g.part(g.nodes.get(range.keepFrom.id),g.at(range.a),e.roadType,e);
+  }
+  return g.finish();
+}

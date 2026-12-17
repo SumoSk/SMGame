@@ -1,0 +1,333 @@
+// Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
+import {renderDistrict,base,markDirty} from '../render/district.js?v=r18';
+import {perspectiveUnproject,focalLength} from '../render/camera.js?v=persp1';
+import {random,landscape,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r18';
+import {signalVisualGroups} from './signal-visuals.js?v=r18';
+import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=construction2';
+
+export function andaman(target){
+ const canvas=document.createElement('canvas');
+ const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true,stencil:false,preserveDrawingBuffer:true});
+ if(!gl)return null;
+ const G=gl;
+ function shader(kind,src){
+   const sh=G.createShader(kind);G.shaderSource(sh,src);G.compileShader(sh);
+   if(!G.getShaderParameter(sh,G.COMPILE_STATUS))throw Error(G.getShaderInfoLog(sh));
+   return sh;
+ }
+ function program(v,f){
+   const p=G.createProgram();
+   for(const [type,src] of [[G.VERTEX_SHADER,v],[G.FRAGMENT_SHADER,f]]){
+     const s=shader(type,src);G.attachShader(p,s);G.deleteShader(s);
+   }
+   G.linkProgram(p);if(!G.getProgramParameter(p,G.LINK_STATUS))throw Error(G.getProgramInfoLog(p));
+   const loc={};G.useProgram(p);
+   for(const name of ['camera','screen','area','angle','pass','grid'])loc[name]=G.getUniformLocation(p,name);
+   ['foliage','noiseMap','lightMap','shoreMap','groundMap','still','zMap'].forEach((n,i)=>G.uniform1i(G.getUniformLocation(p,n),i));
+   return {p,...loc};
+ }
+ const scene=program(vertex,fragment),sun=program(vertex,shadow);
+ const aiGlow=program(vertex,`#version 300 es
+ precision highp float;
+ in vec2 uv;
+ uniform float pulse;
+ out vec4 frag;
+ void main(){
+   float r=length(uv), aa=max(fwidth(r),.001);
+   float halo=(1.-smoothstep(1.05-aa,1.05+aa,r))*.24*pulse;
+   float ring=(1.-smoothstep(.77-aa,.77+aa,r))*smoothstep(.48-aa,.48+aa,r)*.83;
+   float spark=(1.-smoothstep(.085-aa,.085+aa,length(abs(uv)-vec2(.91))))*.87;
+   float a=halo+ring*(1.-halo); vec3 c=mix(vec3(.22,.74,1.),vec3(.34,.918,1.),ring/max(a,.0001));
+   c=mix(c,vec3(.624,.98,1.),spark); a=a+spark*(1.-a);
+   if(a<.005)discard; frag=vec4(c,a);
+ }`);
+ const aiPulse=G.getUniformLocation(aiGlow.p,'pulse');
+ // A screen-size sprite must pass the same world depth as its vehicle.
+ // Test its anchor as well as each sprite pixel, using the cached world depth.
+ const moodProgram=program(`#version 300 es
+ precision highp float;
+ layout(location=0) in vec3 point;
+ layout(location=1) in vec2 anchor;
+ layout(location=2) in vec2 spriteUV;
+ uniform vec2 viewport;
+ out vec2 uv;
+ flat out vec2 origin;
+ flat out float objectDepth;
+ void main(){
+   uv=spriteUV;origin=vec2(anchor.x/viewport.x,1.-anchor.y/viewport.y);
+   objectDepth=point.z;
+   gl_Position=vec4(point.x/viewport.x*2.-1.,1.-point.y/viewport.y*2.,point.z*2.-1.,1.);
+ }`,`#version 300 es
+ precision highp float;
+ uniform highp sampler2D zMap;
+ uniform sampler2D moodImage;
+ in vec2 uv;
+ flat in vec2 origin;
+ flat in float objectDepth;
+ out vec4 frag;
+ void main(){
+   if(any(lessThan(origin,vec2(0.)))||any(greaterThanEqual(origin,vec2(1.))))discard;
+   ivec2 dim=textureSize(zMap,0);
+   ivec2 anchorPixel=clamp(ivec2(origin*vec2(dim)),ivec2(0),dim-1);
+   if(texelFetch(zMap,anchorPixel,0).r+0.0000005<objectDepth)discard;
+   if(texelFetch(zMap,ivec2(gl_FragCoord.xy),0).r+0.0000005<objectDepth)discard;
+   vec4 rgba=texture(moodImage,uv);
+   if(rgba.a<.015)discard;
+   frag=rgba;
+ }`);
+ const moodViewport=G.getUniformLocation(moodProgram.p,'viewport');
+ G.uniform1i(G.getUniformLocation(moodProgram.p,'moodImage'),7);
+ const moodVao=G.createVertexArray(),moodBuffer=G.createBuffer();
+ G.bindVertexArray(moodVao);G.bindBuffer(G.ARRAY_BUFFER,moodBuffer);
+ for(const [i,n,offset] of [[0,3,0],[1,2,12],[2,2,20]]){
+   G.enableVertexAttribArray(i);G.vertexAttribPointer(i,n,G.FLOAT,false,28,offset);
+ }
+ G.bindVertexArray(null);
+ const moodTextures=new Map();
+ const tex=G.TEXTURE_2D,fb=G.FRAMEBUFFER,limit=G.getParameter(G.MAX_TEXTURE_SIZE);
+ const coarse=matchMedia('(pointer:coarse)').matches;
+ const size=Math.min(limit,coarse?1536:2048);
+ // Road paint has its own resolution budget; do not enlarge shadow/depth buffers.
+ const paintSize=Math.min(limit,coarse?2048:3072);
+ const anisotropy=G.getExtension('EXT_texture_filter_anisotropic');
+ const textures=Array.from({length:7},()=>G.createTexture());
+ function use(i){
+   G.activeTexture(G.TEXTURE0+i);G.bindTexture(tex,textures[i]);
+ }
+ function param(key,val){G.texParameteri(tex,key,val)}
+ function upload(i,source){
+   use(i);G.texImage2D(tex,0,G.RGBA,G.RGBA,G.UNSIGNED_BYTE,source);
+   param(G.TEXTURE_WRAP_S,G.CLAMP_TO_EDGE);param(G.TEXTURE_WRAP_T,G.CLAMP_TO_EDGE);
+   param(G.TEXTURE_MIN_FILTER,G.LINEAR_MIPMAP_LINEAR);param(G.TEXTURE_MAG_FILTER,G.LINEAR);G.generateMipmap(tex);
+   if(i===4&&anisotropy)G.texParameterf(tex,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,G.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+ }
+ upload(0,leaves());
+ const noise=new Uint8Array(256*256),r=random(81539);for(let i=0;i<noise.length;i++)noise[i]=r()*256;
+ use(1);G.texImage2D(tex,0,G.R8,256,256,0,G.RED,G.UNSIGNED_BYTE,noise);
+ param(G.TEXTURE_MIN_FILTER,G.LINEAR_MIPMAP_LINEAR);G.generateMipmap(tex);
+ const shadowBuffer=G.createFramebuffer(),stillBuffer=G.createFramebuffer(),finalBuffer=G.createFramebuffer();
+ const finalColor=G.createRenderbuffer(),finalDepth=G.createRenderbuffer();
+ let moodDirty=false;
+ function attach(i,w,h,depth){
+   use(i);G.texImage2D(tex,0,depth?G.DEPTH_COMPONENT24:G.RGBA8,w,h,0,depth?G.DEPTH_COMPONENT:G.RGBA,depth?G.UNSIGNED_INT:G.UNSIGNED_BYTE,null);
+   param(G.TEXTURE_MIN_FILTER,i===2?G.LINEAR:G.NEAREST);param(G.TEXTURE_MAG_FILTER,i===2?G.LINEAR:G.NEAREST);
+   param(G.TEXTURE_WRAP_S,G.CLAMP_TO_EDGE);param(G.TEXTURE_WRAP_T,G.CLAMP_TO_EDGE);
+   if(i===2){param(G.TEXTURE_COMPARE_MODE,G.COMPARE_REF_TO_TEXTURE);param(G.TEXTURE_COMPARE_FUNC,G.LEQUAL)}
+   G.framebufferTexture2D(fb,depth?G.DEPTH_ATTACHMENT:G.COLOR_ATTACHMENT0,tex,textures[i],0);
+ }
+ function check(){
+   if(G.checkFramebufferStatus(fb)!==G.FRAMEBUFFER_COMPLETE)throw Error('Framebuffer incomplete');
+ }
+ G.bindFramebuffer(fb,shadowBuffer);attach(2,size,size,true);G.drawBuffers([G.NONE]);G.readBuffer(G.NONE);check();
+ function geometry(){
+   const vao=G.createVertexArray();G.bindVertexArray(vao);
+   const vertex=G.createBuffer(),index=G.createBuffer();
+   G.bindBuffer(G.ARRAY_BUFFER,vertex);G.bindBuffer(G.ELEMENT_ARRAY_BUFFER,index);
+   for(let i=0;i<4;i++){G.enableVertexAttribArray(i);G.vertexAttribPointer(i,3,G.FLOAT,false,48,i*12)}
+   return {vao,load(data){
+     G.bindVertexArray(vao);G.bindBuffer(G.ARRAY_BUFFER,vertex);
+     G.bufferData(G.ARRAY_BUFFER,data.vertices,G.STATIC_DRAW);
+     G.bufferData(G.ELEMENT_ARRAY_BUFFER,data.indices,G.STATIC_DRAW);
+     this.count=data.indices.length;
+   }};
+ }
+ const world=geometry(),car=geometry();car.load(vehicle());
+ const aiMesh=geometry(),aiInstances=G.createBuffer();
+ aiMesh.load({vertices:new Float32Array([[-1.15,-1.15],[1.15,-1.15],[1.15,1.15],[-1.15,1.15]].flatMap(([x,y])=>[x,y,.035,0,0,1,0,0,0,0,x,y])),indices:new Uint32Array([0,1,2,0,2,3])});
+ G.bindBuffer(G.ARRAY_BUFFER,aiInstances);
+ for(const i of [4,5]){G.enableVertexAttribArray(i);G.vertexAttribPointer(i,4,G.FLOAT,false,32,(i-4)*16);G.vertexAttribDivisor(i,1)}
+ let aiDetails=null,aiCount=0;
+ function drawAI(details,v,center,W,H,ratio){
+   if(aiDetails!==details){aiDetails=details;const data=(details||[]).filter(j=>(j.smart||j.mode==='smart')&&Number.isFinite(j.x)&&Number.isFinite(j.y)).flatMap(j=>[j.x,j.y,1,0,0,0,0,0]);aiCount=data.length/8;G.bindBuffer(G.ARRAY_BUFFER,aiInstances);G.bufferData(G.ARRAY_BUFFER,new Float32Array(data),G.DYNAMIC_DRAW);}
+   if(!aiCount)return;
+   G.useProgram(aiGlow.p);G.uniform1i(aiGlow.pass,3);G.uniform4f(aiGlow.camera,center.x,center.y,v.tilt,Math.sqrt(1-v.tilt*v.tilt));G.uniform4f(aiGlow.screen,W,H,v.scale*ratio,v.perspective===false?-1:focalLength(v.h)*ratio);G.uniform2f(aiGlow.angle,Math.cos(v.yaw),Math.sin(v.yaw));G.uniform1f(aiPulse,.78+.18*Math.sin(performance.now()*.0024));
+   G.enable(G.DEPTH_TEST);G.depthFunc(G.LEQUAL);G.depthMask(false);G.enable(G.BLEND);G.blendFunc(G.SRC_ALPHA,G.ONE_MINUS_SRC_ALPHA);
+   G.bindVertexArray(aiMesh.vao);G.drawElementsInstanced(G.TRIANGLES,aiMesh.count,G.UNSIGNED_INT,0,aiCount);
+   G.disable(G.BLEND);G.depthMask(true);G.depthFunc(G.LESS);G.bindVertexArray(null);
+ }
+ G.bindVertexArray(car.vao);
+ const instances=G.createBuffer();G.bindBuffer(G.ARRAY_BUFFER,instances);
+ for(const i of [4,5]){G.enableVertexAttribArray(i);G.vertexAttribPointer(i,4,G.FLOAT,false,32,(i-4)*16);G.vertexAttribDivisor(i,1)}
+ // Reuse phase instance buffers until signal state or atlas changes.
+ const signalBatches=Array.from({length:6},(_,i)=>{
+   const mesh=geometry();mesh.load(trafficSignal(i%3,i>=3));
+   const buffer=G.createBuffer();G.bindBuffer(G.ARRAY_BUFFER,buffer);
+   for(const i of [4,5]){G.enableVertexAttribArray(i);G.vertexAttribPointer(i,4,G.FLOAT,false,32,(i-4)*16);G.vertexAttribDivisor(i,1)}
+   return {mesh,buffer,count:0};
+ });
+ G.bindVertexArray(null);
+ let signalAtlas=null,signalSitesRef=null,signalKey='',signalDetailsRef=null,modeKey='';
+ function updateSignals(signals,sites,details){
+   if(signalDetailsRef!==details){signalDetailsRef=details;modeKey=(details||[]).map(j=>j.id+':'+!!j.smart).join('/');}
+   const key=modeKey+'|'+(signals?Array.from(signals.nodeIds,(id,i)=>id+':'+signals.activeEdgeIds[i]+':'+signals.lightCode[i]).join('/'):'');
+   if(signalAtlas===atlas&&signalSitesRef===sites&&signalKey===key)return false;
+   signalAtlas=atlas;signalSitesRef=sites;signalKey=key;
+   const groups=signalVisualGroups(signals,sites,details,atlas);
+   for(let i=0;i<signalBatches.length;i++){
+     const b=signalBatches[i],group=groups[i];
+     if(!b.count&&!group.length)continue;
+     b.count=group.length/8;
+     G.bindBuffer(G.ARRAY_BUFFER,b.buffer);G.bufferData(G.ARRAY_BUFFER,new Float32Array(group),G.DYNAMIC_DRAW);
+   }
+   return true;
+ }
+ const paint=document.createElement('canvas'),p=paint.getContext('2d');
+ let quality='medium';
+ let first=true,atlas=null,cached='',data=new Float32Array(8192),moving=false;
+ function update(map,curves,v,edit){
+   const {w,h,scale,tilt,yaw,ox,oy}=v;
+   const corners=[[0,0],[w,0],[w,h],[0,h]].map(([x,y])=>perspectiveUnproject(x,y,w,h,ox,oy,scale,tilt,yaw));
+   const X=corners.map(c=>c.x),Y=corners.map(c=>c.y);
+   const x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);
+   const span=Math.max(x1-x0,y1-y0);
+   // Rotation alone must not flip the geometry detail level at each threshold.
+   const threshold=quality==='veryHigh'?225:148;
+   const detail=quality==='low'?0:span<threshold*(atlas?(atlas.detail?1.12:.88):1)?1:0;
+   const covered=atlas&&atlas.detail===detail&&atlas.d<Math.max(20,span*2.65)&&
+     Math.max(Math.abs(x0-atlas.x),Math.abs(x1-atlas.x),Math.abs(y0-atlas.y),Math.abs(y1-atlas.y))<atlas.d*.494;
+   const sameWorld=covered&&atlas.map===map&&atlas.edit===edit;
+   if(sameWorld)return;
+   if(!sameWorld){
+   if(!covered){
+     const d=Math.max(19,span*1.55),x=(x0+x1)/2,y=(y0+y1)/2;
+     atlas={x,y,d,detail};
+     upload(3,coastline(x,y,d));
+   }
+   atlas.map=map;atlas.edit=edit;cached='';
+   const {x,y,d}=atlas,k=paintSize/d;
+   // A blank world has no roads, lots or gameplay paint to rasterize.
+   if(!map.edges.length&&!map.lots.length&&!map.nodes.length){
+     if(paint.width!==1||paint.height!==1)paint.width=paint.height=1;
+     else p.clearRect(0,0,1,1);
+   }else{
+     if(paint.width!==paintSize||paint.height!==paintSize)paint.width=paint.height=paintSize;
+     else p.clearRect(0,0,paintSize,paintSize);
+     markDirty();renderDistrict(p,map,curves,paintSize,paintSize,1,paintSize/2-x*k,paintSize/2-y*k,k,1,true,0,false,true);base(p);
+   }
+   upload(4,paint);
+   world.load(landscape(map,x,y,d*.5,detail,edit,quality!=='low'));
+   }
+   const {x,y,d}=atlas;cached='';
+   G.bindFramebuffer(fb,shadowBuffer);G.viewport(0,0,size,size);G.enable(G.DEPTH_TEST);
+   G.depthFunc(G.LESS);G.clear(G.DEPTH_BUFFER_BIT);G.useProgram(sun.p);
+   G.uniform4f(sun.area,x,y,d,size);G.uniform1i(sun.pass,1);G.bindVertexArray(world.vao);
+   G.drawElements(G.TRIANGLES,world.count,G.UNSIGNED_INT,0);
+
+ }
+ function frame(map,curves,v,center,pixelRatio,cars,edit,showGrid,signals,sites,details,showAI=true){
+   if(G.isContextLost())throw Error('WebGL context lost');
+   const {w,h,scale,tilt,yaw}=v;
+   const ratio=Math.min(pixelRatio,Math.sqrt(3550000/(w*h)),limit/w,limit/h);
+   const W=Math.round(w*ratio),H=Math.round(h*ratio);
+   if(canvas.width!==W||canvas.height!==H||!cached&&!atlas){
+     canvas.width=W;canvas.height=H;G.bindFramebuffer(fb,stillBuffer);attach(5,W,H,false);attach(6,W,H,true);check();
+     G.bindFramebuffer(fb,finalBuffer);
+     G.bindRenderbuffer(G.RENDERBUFFER,finalColor);G.renderbufferStorage(G.RENDERBUFFER,G.RGBA8,W,H);
+     G.framebufferRenderbuffer(fb,G.COLOR_ATTACHMENT0,G.RENDERBUFFER,finalColor);
+     G.bindRenderbuffer(G.RENDERBUFFER,finalDepth);G.renderbufferStorage(G.RENDERBUFFER,G.DEPTH_COMPONENT24,W,H);
+     G.framebufferRenderbuffer(fb,G.DEPTH_ATTACHMENT,G.RENDERBUFFER,finalDepth);check();
+     G.bindRenderbuffer(G.RENDERBUFFER,null);cached='';
+   }
+   update(map,curves,v,edit);
+   const key=[center.x,center.y,yaw,tilt,scale,w,h,showGrid,v.perspective].join('/');
+   const signalsChanged=updateSignals(signals,sites,details);
+   if(cached===key&&!cars.length&&!moving&&!signalsChanged&&!moodDirty)return;
+   const dirty=key!==cached;
+   G.viewport(0,0,W,H);G.enable(G.DEPTH_TEST);
+   if(dirty){
+     cached=key;G.bindFramebuffer(fb,stillBuffer);G.useProgram(scene.p);
+     G.uniform4f(scene.camera,center.x,center.y,tilt,Math.sqrt(1-tilt*tilt));
+     G.uniform4f(scene.screen,W,H,scale*ratio,v.perspective===false?-1:focalLength(h)*ratio);
+     G.uniform4f(scene.area,atlas.x,atlas.y,atlas.d,size);
+     G.uniform2f(scene.angle,Math.cos(yaw),Math.sin(yaw));
+     let grid=1;while(grid*scale<3.5)grid*=5;
+     G.uniform1f(scene.grid,showGrid<0?-grid:showGrid?grid:0);
+     G.clear(G.DEPTH_BUFFER_BIT);G.disable(G.DEPTH_TEST);
+     G.bindVertexArray(null);G.uniform1i(scene.pass,2);G.drawArrays(G.TRIANGLES,0,3);
+     G.enable(G.DEPTH_TEST);G.depthFunc(G.LESS);
+     G.uniform1i(scene.pass,0);G.bindVertexArray(world.vao);
+     G.drawElements(G.TRIANGLES,world.count,G.UNSIGNED_INT,0);
+
+   }
+   // Copy the actual 24-bit depth attachment, not a shader approximation into
+   // the implementation-dependent default framebuffer. All dynamic geometry
+   // and sprites share finalBuffer until the color-only present at frame end.
+   G.bindFramebuffer(G.READ_FRAMEBUFFER,stillBuffer);
+   G.bindFramebuffer(G.DRAW_FRAMEBUFFER,finalBuffer);
+   G.blitFramebuffer(0,0,W,H,0,0,W,H,G.COLOR_BUFFER_BIT|G.DEPTH_BUFFER_BIT,G.NEAREST);
+   G.bindFramebuffer(fb,finalBuffer);
+   G.enable(G.DEPTH_TEST);G.depthMask(true);G.depthFunc(G.LESS);moodDirty=false;
+   moving=!!cars.length;
+   if(moving){
+     if(data.length<cars.length*8)data=new Float32Array(cars.length*12);
+     let i=0;
+     for(const c of cars){
+       const n=(c.color>>>0)||0xf5f0dbff;
+       data[i++]=c.x;data[i++]=c.y;data[i++]=Math.cos(c.angle);data[i++]=Math.sin(c.angle);
+       data[i++]=(n>>>24)/255;data[i++]=(n>>>16&255)/255;data[i++]=(n>>>8&255)/255;data[i++]=(c.air?.altitude||0)*.9;
+     }
+     G.useProgram(scene.p);G.uniform1i(scene.pass,3);G.depthFunc(G.LESS);
+     G.bindVertexArray(car.vao);G.bindBuffer(G.ARRAY_BUFFER,instances);
+     G.bufferData(G.ARRAY_BUFFER,data.subarray(0,i),G.DYNAMIC_DRAW);
+     G.drawElementsInstanced(G.TRIANGLES,car.count,G.UNSIGNED_INT,0,cars.length);
+   }
+   // The cached world depth is now present in the same 24-bit attachment.
+   if(signalBatches.some(b=>b.count)){
+     G.useProgram(scene.p);G.uniform1i(scene.pass,3);G.depthFunc(G.LESS);
+     for(const b of signalBatches)if(b.count){
+       G.bindVertexArray(b.mesh.vao);
+       G.drawElementsInstanced(G.TRIANGLES,b.mesh.count,G.UNSIGNED_INT,0,b.count);
+     }
+   }
+   if(showAI)drawAI(details,v,center,W,H,ratio);
+   if(first&&G.getError()!==G.NO_ERROR)throw Error('Scene render failed');
+   first=false;
+ }
+ function drawMood(entries,v){
+   if(!entries.length)return;
+   moodDirty=true;
+   const groups=new Map(),R=focalLength(v.h)/v.scale;
+   for(const {sprite,q,anchor,size} of entries){
+     const depth=v.perspective===false?.85-(R-anchor.depth)/140:1-DEPTH_NEAR_RATIO*R/anchor.depth;
+     if(!(depth>=0&&depth<=1))continue;
+     let a=groups.get(sprite);if(!a)groups.set(sprite,a=[]);
+     const x=q.x-size/2,y=q.y-size/2;
+     for(const [u,t] of [[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]])
+       a.push(x+u*size,y+t*size,depth,anchor.x,anchor.y,u,t);
+   }
+   G.bindFramebuffer(fb,finalBuffer);G.useProgram(moodProgram.p);
+   G.uniform2f(moodViewport,v.w,v.h);
+   G.bindVertexArray(moodVao);G.bindBuffer(G.ARRAY_BUFFER,moodBuffer);
+   G.enable(G.DEPTH_TEST);G.depthFunc(G.LEQUAL);G.depthMask(false);
+   G.enable(G.BLEND);G.blendFunc(G.SRC_ALPHA,G.ONE_MINUS_SRC_ALPHA);
+   try{
+     for(const [sprite,vertices] of groups){
+       G.activeTexture(G.TEXTURE7);
+       let texture=moodTextures.get(sprite);
+       if(!texture){
+         if(moodTextures.size>=8){const old=moodTextures.keys().next().value;G.deleteTexture(moodTextures.get(old));moodTextures.delete(old);}
+         texture=G.createTexture();moodTextures.set(sprite,texture);G.bindTexture(tex,texture);
+         G.texImage2D(tex,0,G.RGBA,G.RGBA,G.UNSIGNED_BYTE,sprite);
+         G.texParameteri(tex,G.TEXTURE_MIN_FILTER,G.LINEAR);G.texParameteri(tex,G.TEXTURE_MAG_FILTER,G.LINEAR);
+         G.texParameteri(tex,G.TEXTURE_WRAP_S,G.CLAMP_TO_EDGE);G.texParameteri(tex,G.TEXTURE_WRAP_T,G.CLAMP_TO_EDGE);
+       }else G.bindTexture(tex,texture);
+       G.bufferData(G.ARRAY_BUFFER,new Float32Array(vertices),G.DYNAMIC_DRAW);
+       G.drawArrays(G.TRIANGLES,0,vertices.length/7);
+     }
+   }finally{
+     G.disable(G.BLEND);G.depthMask(true);G.depthFunc(G.LESS);G.bindVertexArray(null);
+     G.activeTexture(G.TEXTURE0);
+   }
+ }
+ function present(){
+   const W=canvas.width,H=canvas.height;
+   G.bindFramebuffer(G.READ_FRAMEBUFFER,finalBuffer);G.bindFramebuffer(G.DRAW_FRAMEBUFFER,null);
+   G.blitFramebuffer(0,0,W,H,0,0,W,H,G.COLOR_BUFFER_BIT,G.NEAREST);
+   G.bindFramebuffer(fb,null);
+ }
+ canvas.dataset.renderer='webgl-depth24-v2';
+ canvas.setAttribute('aria-hidden','true');
+ canvas.style.cssText='position:absolute;inset:0;width:100%;height:100dvh;pointer-events:none';
+ target.before(canvas);target.style.position='relative';
+ return {canvas,frame,drawMood,present,setQuality(value){if(quality!==value){quality=value;atlas=null;cached='';}}};
+}
