@@ -5,7 +5,8 @@ import {icon,labeled} from './legacy-icons.js?v=1';
 import {floatPlacement} from './ui-layout.js?v=1';
 import {createMoodOverlay} from './mood-overlay.js?v=andaman-only1';
 import {createEffects} from '../sm1/effects.js?v=r20';
-import {setupCloud} from '../sm1/account.js?v=r19';
+import {setupCloud} from '../sm1/account.js?v=r23-creator1';
+import {creatorActivity} from '../sm1/creator.js?v=r23-creator1';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r15';
 import {cityPanel} from '../sm1/ui.js?v=r23';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r19';
@@ -331,6 +332,7 @@ function refreshState(state,receipt=null){
  if(!state)return;
  const previous=office.data;
  office.update(state);effects.update(state,receipt);
+ creatorActivity(state);
  if(lotMode&&!movingLot&&state.opened&&previous)refreshCatalog();
 }
 function fail(message) {
@@ -419,7 +421,7 @@ const engine = createCoreBridge(new URL('./city-worker.js?v=r23', import.meta.ur
     }
     if(message.type==='playSaved'||message.type==='playSaveError'){
       saveBtn.disabled=false;
-      if(message.type==='playSaved'){hasSave=true;notifySave('บันทึกเมืองในเครื่องแล้ว');}
+      if(message.type==='playSaved'){hasSave=true;notifySave('บันทึกเมืองในเครื่องแล้ว');creatorActivity(office.data,'save');}
       else notifySave('บันทึกไม่ได้ · '+message.message);
       loadBtn.disabled=!hasSave;
     }
