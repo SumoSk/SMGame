@@ -4,7 +4,7 @@ import {nextDrawTime,overlayDpr,panAnchor} from './frame-pacing.js';
 import {hasDecoration,decorationPoint,strokePoints,cellKey,MAX_DECORATIONS,MAX_HIDDEN_CELLS} from '../sm1/decoration.js';
 import {icon,labeled} from './legacy-icons.js?v=1';
 import {floatPlacement} from './ui-layout.js?v=1';
-import {createMoodOverlay} from './mood-overlay.js?v=andaman-only1';
+import {createMoodOverlay} from './mood-overlay.js?v=r33.2';
 import {createEffects} from '../sm1/effects.js?v=r33.1';
 import {setupCloud} from '../sm1/account.js?v=r33';
 import {creatorActivity} from '../sm1/creator.js?v=r24-saves1';
@@ -286,7 +286,7 @@ const moodBtn=get('toggleCarDiamonds'),themeBtn=get('toggleEyeComfort');
 let moodVisible=true;
 try{moodVisible=localStorage.getItem('smcity2-mood-visible')!=='off';}catch(_){}
 function syncMood(){
- moodBtn.setAttribute('aria-pressed',String(moodVisible));moodBtn.title=moodVisible?'ซ่อนสถานะรถ อาคาร และข้อมูลการเดินทาง':'แสดงสถานะรถ อาคาร และข้อมูลการเดินทาง';
+ moodBtn.setAttribute('aria-pressed',String(moodVisible));moodBtn.title=moodVisible?'ซ่อนสถานะรถและอาคาร · 😡 เมื่อเลยเวลาที่ควรถึง':'แสดงสถานะรถและอาคาร · 😡 เมื่อเลยเวลาที่ควรถึง';
  moodBtn.setAttribute('aria-label',moodBtn.title);get('toggleCarDiamondsText').textContent=moodVisible?'ซ่อนสถานะ':'สถานะอีโมจิ';
  if(!moodVisible){mood.clear();effects.clearMood();}
 }
@@ -353,7 +353,7 @@ const engine = createCoreBridge(new URL('./city-worker.js?v=r33.1', import.meta.
     if(skipping)resetMotion();
     receivePoses(f,u,count,frame.roadIds,frame.lab);roadIds=frame.roadIds;
     pending = false;
-    if(frame.payouts&&!skipping)effects.fly(frame.payouts,view(),moodVisible,mood.flash);
+    if(frame.payouts&&!skipping)effects.fly(frame.payouts,view(),moodVisible);
   },
   onError: fail,
   async onMessage(message) {

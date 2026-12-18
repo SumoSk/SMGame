@@ -346,9 +346,22 @@ test('HUD demand uses only the six active categories and refreshes after city sy
  t.city.sync();assert.equal(t.city.snapshot().demand.pub.deficit,3);
 });
 
-test('visual status is read-only and uses the original thirty-minute warning',async()=>{
+test('R33.2 resident emoji appears strictly after the scheduled arrival, without changing city data',async()=>{
  const {tripMood}=await import('../play/mood-overlay.js');
- assert.equal(tripMood(100,69),null);assert.equal(tripMood(100,70),'😥');assert.equal(tripMood(100,100),'😥');assert.equal(tripMood(100,101),'😡');assert.equal(tripMood(Infinity,101),null);
+ for(const now of [69,70,99.999,100,NaN,Infinity])assert.equal(tripMood(100,now),null);
+ for(const deadline of [null,undefined,NaN,Infinity,-Infinity])assert.equal(tripMood(deadline,101),null);
+ assert.equal(tripMood(100,100+1/30),'😡');
+ for(const id of [0,4,8]){
+  const plan=planForDay({id,profile:profile(id)},3);
+  const {at,deadline}=plan.steps[0];
+  assert.equal(deadline-at,[180,120,90][id/4]);
+  for(const step of plan.steps){
+   const due=plan.day*1440+step.deadline;
+   assert.equal(tripMood(due,due-30),null);
+   assert.equal(tripMood(due,due),null);
+   assert.equal(tripMood(due,due+1),'😡');
+  }
+ }
  const t=sim();const before=structuredClone(t.city.data);const visual=t.city.visualStatus();assert.ok(Array.isArray(visual.deadlines));assert.ok(Array.isArray(visual.shortages));assert.deepEqual(t.city.data,before);
 });
 
@@ -524,4 +537,24 @@ test('R33 worker closes on the 06:00 tick inside a speed batch without duplicate
   await send({type:'step',steps:8,simDt:1/30});
   assert.equal((await send({type:'summary'})).state.history.length,1);
  }finally{delete globalThis.self;}
+});
+
+test('R33.2 overlay draws only the overdue car and clears its icon after arrival',async()=>{
+ const {createMoodOverlay}=await import('../play/mood-overlay.js');
+ const old=globalThis.document;
+ try{
+  globalThis.document={createElement:()=>({getContext(){return {fillText:text=>this.text=text}}})};
+  const mood=createMoodOverlay(),map={lots:[]},ctx={save(){},restore(){},setTransform(){}};
+  const v={perspective:false,scale:12,w:480,h:320,ox:100,oy:100,tilt:1,yaw:0};
+  const cars=[{id:3,x:1,y:1},{id:5,x:6,y:1},{id:7,x:10,y:1}];
+  const render=now=>{const calls=[];mood.draw(ctx,v,1,cars,now,map,{drawCar:(sprite,q)=>calls.push([sprite.text,q.x])});return calls};
+  mood.update({deadlines:[[3,540],[5,560]]});
+  assert.deepEqual(render(510),[]);
+  assert.deepEqual(render(540),[]);
+  assert.deepEqual(render(541),[['😡',112]]);
+  mood.update({deadlines:[[5,560]]});
+  assert.deepEqual(render(542),[]);
+  assert.deepEqual(render(561),[['😡',172]]);
+  mood.clear();assert.deepEqual(render(562),[]);
+ }finally{if(old===undefined)delete globalThis.document;else globalThis.document=old}
 });

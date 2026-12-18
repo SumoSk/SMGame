@@ -1,4 +1,6 @@
 export const R22_EN={
+ "ซ่อนสถานะรถและอาคาร · 😡 เมื่อเลยเวลาที่ควรถึง": "Hide vehicle and building status · 😡 after the scheduled arrival time",
+ "แสดงสถานะรถและอาคาร · 😡 เมื่อเลยเวลาที่ควรถึง": "Show vehicle and building status · 😡 after the scheduled arrival time",
  "การเดินทางวันนี้": "Today's trips",
  "เที่ยวรวม": "Trips",
  "ระหว่างทาง": "In transit",

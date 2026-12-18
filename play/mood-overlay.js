@@ -1,11 +1,11 @@
-// Visual-only status indicators: original 30-minute threshold; no engine hooks.
+// Use each active trip’s absolute arrival deadline, including trips crossing midnight.
 // Reuse car poses already collected by the renderer, and cache raster emojis.
 import {perspectiveProject,projectGround,focalLength} from '../render/camera.js?v=persp1';
 import {CATALOG} from '../core/catalog.js';
 const icons={work:'💼',restaurant:'🍴',mall:'🛍️',park:'🌳',pub:'🎵'};
-export const tripMood=(deadline,now)=>!Number.isFinite(deadline)?null:deadline<now?'😡':deadline-now<=30?'😥':null;
+export const tripMood=(deadline,now)=>Number.isFinite(deadline)&&Number.isFinite(now)&&now>deadline?'😡':null;
 export function createMoodOverlay(){
- let deadlines=new Map(),shortages=[],mapRef=null,lots=new Map(),visibleCars=new Set(),flashes=[];
+ let deadlines=new Map(),shortages=[],mapRef=null,lots=new Map(),visibleCars=new Set();
  const sprites=new Map();
  function sprite(key,build){
   if(sprites.has(key))return sprites.get(key);
@@ -25,11 +25,9 @@ export function createMoodOverlay(){
   });
  }
  function update(data){deadlines=new Map(data.deadlines||[]);shortages=data.shortages||[];}
- function clear(){deadlines.clear();shortages=[];visibleCars.clear();flashes=[];}
- function flash(x,y){if(!Number.isFinite(x)||!Number.isFinite(y))return;if(flashes.length>=12)flashes.shift();flashes.push({x,y,at:performance.now()});}
+ function clear(){deadlines.clear();shortages=[];visibleCars.clear();}
  function draw(ctx,v,dpr,cars,now,map,options={}){
-  const realNow=performance.now();flashes=flashes.filter(f=>realNow-f.at<1330);
-  if(v.scale<2||(!deadlines.size&&!shortages.length&&!flashes.length)){visibleCars.clear();return;}
+  if(v.scale<2||(!deadlines.size&&!shortages.length)){visibleCars.clear();return;}
   const proj=(x,y,z)=>v.perspective===false?{...projectGround(x,y,v.ox,v.oy,v.scale,v.tilt,v.yaw),depth:focalLength(v.h)/v.scale-z}:perspectiveProject(x,y,z,v.w,v.h,v.ox,v.oy,v.scale,v.tilt,v.yaw);
   const seen=new Set();
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -74,14 +72,7 @@ export function createMoodOverlay(){
   for(const e of kept){if(next.size>=240)break;place(e,size*.58);}
   for(const e of fresh){if(next.size>=240)break;place(e,size*.95);}
   visibleCars=next;
-  for(const f of flashes){
-   const t=Math.max(0,Math.min(1,(realNow-f.at)/1330)),anchor=proj(f.x,f.y,.25);
-   if(anchor.depth<=0||!Number.isFinite(anchor.x)||!Number.isFinite(anchor.y))continue;
-   const side=21*(.75+.25*Math.sin(t*Math.PI)),q={...anchor,y:anchor.y-12-19*t},sprite=face('😡');
-   if(options.drawCar)options.drawCar(sprite,q,anchor,side);
-   else{ctx.globalAlpha=Math.min(1,(1-t)*3);ctx.drawImage(sprite,q.x-side/2,q.y-side/2,side,side);ctx.globalAlpha=1;}
-  }
   ctx.restore();
  }
- return {update,clear,draw,flash};
+ return {update,clear,draw};
 }
