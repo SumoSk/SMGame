@@ -80,7 +80,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
  d.mayor=d.mayor?mayor.restore(d.mayor,d.now):mayor.fresh(d.now);
  const vehicles=fleet(d);
  const agenda=new Agenda(),lots=parking.lots,people=d.people;
- const gateMode=lots.has(GATE_IN)&&lots.has(GATE_OUT),PERFORMANCE_PENALTIES=gateMode;
+ const gateMode=lots.has(GATE_IN)&&lots.has(GATE_OUT),PERFORMANCE_PENALTIES=false;
  if(gateMode){d.gateVersion=1;d.gatePending??=new Map();}else{delete d.gateVersion;delete d.gatePending;}
  const pendingGate=d.gatePending||new Map();
  const pendingAt=(id,tourist)=>[...pendingGate.values()].filter(x=>x.home===id&&x.tourist===tourist).length;
@@ -116,7 +116,6 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
  }
  function level(){
   d.peak=Math.max(d.peak,pop);
-  if((score(d.current)??0)<80)return;
   while(d.level<=Math.floor(d.peak/20)){
    d.level++;d.gifts.push(['money','cars','ai'][Math.floor(Math.random()*3)]);
    log('เมืองถึงเลเวล '+d.level+' · เปิดกล่องรางวัลได้แล้ว');
@@ -291,14 +290,13 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   return '';
  }
  function moveIn(){
-  if(immigrationBlock()||(gateMode&&(pendingGate.size>=32||!lots.get(GATE_IN)?.freeCount)))return;
+  if(immigrationBlock())return;
   let budget=16;
   for(const b of byKind.get('home')||[]){
    if(PERFORMANCE_PENALTIES&&d.lockedHomes.get(b.id)>d.now)continue;
    const f=lots.get(b.id);
    while(b.occupants+(gateMode?pendingAt(b.id,false):0)<CATALOG[b.key].residents&&f.freeCount>0){
-    if(gateMode){if(!admitFromGate(b))break;}
-    else{const bay=seedOccupiedBay(f);if(bay<0)break;addCitizen(b);}
+    const bay=seedOccupiedBay(f);if(bay<0)break;addCitizen(b);
     if(!--budget){level();return;}
    }
   }
@@ -348,7 +346,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   return {day,steps:touristPlan(c,at,c.homeId).map(s=>({...s,at:s.at-offset,deadline:s.deadline-offset,expires:s.deadline-offset,duration:s.stay}))};
  }
  function tourist(){
-  if(visitors+(gateMode?[...pendingGate.values()].filter(x=>x.tourist).length:0)>=touristLimit()||isEffect('touristBlock')||effectiveness()<TOURISM.happiness)return;
+  if(visitors+(gateMode?[...pendingGate.values()].filter(x=>x.tourist).length:0)>=touristLimit()||isEffect('touristBlock'))return;
   const kinds=Object.keys(SERVICE_STAY).filter(k=>byKind.has(k)&&serviceWindow(k,d.now));
   if(!kinds.length)return;
   // SM2 parking currently needs a real lot as the vehicle base. Do not pretend this is a gate arrival.
@@ -761,7 +759,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
    demandCache=Object.fromEntries(['home','work','mall','park','restaurant','pub'].map(k=>[k,capacityNeed(k,complaints)]));nextDemand=d.now+15;
   }
   const view={demand:demandCache,now:d.now,start:d.start,money:d.money,pop,housing,jobs,employed,unemployed,beds,visitors,tax,maintenance,business,
-   net:(tax+business)*d.factor-maintenance,current,waiting,roadVehicles:parking.trips.size,factor:d.factor,rating:effectiveness(),performancePenalties:PERFORMANCE_PENALTIES,gateEmigrationEnabled:gateMode,gatePending:pendingGate.size,performance:performanceBreakdown(current),todayRating:score(current),officialRating:d.official,immigrationBlock:immigrationBlock(),level:d.level,peak:d.peak,
+   net:(tax+business)*d.factor-maintenance,current,waiting,roadVehicles:parking.trips.size,factor:d.factor,rating:effectiveness(),performancePenalties:PERFORMANCE_PENALTIES,gateEmigrationEnabled:false,gatePending:pendingGate.size,performance:performanceBreakdown(current),todayRating:score(current),officialRating:d.official,immigrationBlock:immigrationBlock(),level:d.level,peak:d.peak,
    issueCount:d.issues.size,gifts:d.gifts.length,earned:Math.min(d.gifts.length,d.level-d.celebratedThrough),tasks:d.mayor.issues.filter(i=>i.status==='pending').length,
    quota:d.quota,freeTower:d.freeTower,purchased:d.purchased,ai:d.ai,cars:d.cars,tutorialRewards:{...d.tutorialRewards},tutorialSpeedCredit:d.tutorialSpeedCredit===1?1:0,tutorialFleetCredits:{smart:d.tutorialFleetCredits?.smart===1?1:0,fly:d.tutorialFleetCredits?.fly===1?1:0,warp:d.tutorialFleetCredits?.warp===1?1:0}};
   if(!detail)return view;
