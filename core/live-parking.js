@@ -97,7 +97,7 @@ export function createLiveParking(intel,journeyResult=null){
   }
   add(b);
   src.bayState[t.fromBay]=BAY_STATE.FREE;src.occupiedCount--;src.freeCount++;src.bayColors[t.fromBay]=0;
-  t.state='air';t.air={points,start:elapsed,segment:1,duration:t.resident.tech==='warp'?20:6+points.at(-1).s/2.6};
+  t.travelStartedAt=elapsed;t.state='air';t.air={points,start:elapsed,segment:1,duration:t.resident.tech==='warp'?20:6+points.at(-1).s/2.6};
   airborne.add(t);
  }
  function airPose(t){
@@ -118,7 +118,7 @@ export function createLiveParking(intel,journeyResult=null){
   airborne.delete(t);trips.delete(t.agent);destBySlot.delete(s);arrived++;
   if(t.to===t.resident.home)returned++;
   else rests.set(key(t.to,b),{...t.resident,at:t.to,bay:b});
-  detachParked(s);event('PARKED',t);journeyResult?.(t,b);
+  detachParked(s);event('PARKED',t);t.travelEndedAt=elapsed;journeyResult?.(t,b);
  }
  function dispatch(count,fromId,toId,resident=null){
   let done=0;const all=resident&&fromId&&toId?null:[...lots.values()].filter(f=>bound(f.id));
@@ -332,7 +332,7 @@ export function createLiveParking(intel,journeyResult=null){
    if(!from||!to||!intel.route(from,to,t.agent,!!t.resident?.tourist)){failure(t,'no_route');continue;}
    const s=alloc();if(s<0)continue;
    if(!claimOccupiedBay(mgr,id,t.fromBay,s,gen[s])||!requestParkingExit(mgr,id,s)){cancelParkingVehicle(mgr,s,gen[s]);recycle(s);failure(t,'source_bay_invalid');continue;}
-   q.splice(index,1);t.sourceSlot=s;t.state='departing';sourceBySlot.set(s,t);event('LEAVING BAY',t);
+   q.splice(index,1);t.sourceSlot=s;t.state='departing';t.travelStartedAt=elapsed;sourceBySlot.set(s,t);event('LEAVING BAY',t);
   }
  }
  const failed=[];
@@ -369,7 +369,7 @@ export function createLiveParking(intel,journeyResult=null){
        if(t.to===t.resident.home)returned++;
        else {const r=t.resident,step=r.step;const until=r.plan&&step?Math.max(elapsed+(step.stay||1),step.until!=null?r.plan.day*1440+step.until-DAY_START:0):elapsed+(r.stage===1?7:4);rests.set(key(id,b),{...r,at:id,bay:b,until});}
       }
-      event('PARKED',t,{reason:'bay '+(b+1)});journeyResult?.(t,b);}detachParked(s);},
+      event('PARKED',t,{reason:'bay '+(b+1)});t.travelEndedAt=elapsed;journeyResult?.(t,b);}detachParked(s);},
     onQueueTimeoutReroute:s=>{const t=destBySlot.get(s);if(t)failed.push(t);}
    });
    for(const t of failed.splice(0))failure(t,'parking_exit_or_queue_failed');
