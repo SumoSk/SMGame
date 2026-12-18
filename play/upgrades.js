@@ -5,7 +5,8 @@ export const techs=[
  {key:'fly',name:'รถบิน',cost:1000000,description:'บินตามแนวถนน ข้ามคิวบนพื้น'},
  {key:'warp',name:'รถวาร์ป',cost:5000000,description:'ชาร์จ 20 นาทีเกมแล้วไปยังที่จอดปลายทาง'}
 ];
-export const traits=['ขยัน','สายชิล','สายปาร์ตี้','บ้านรวย'];
+import {styles as traits} from './lifestyle.js?v=r33';
+export {traits};
 export const AI_PRICE=1000000;
 const empty=()=>({speed:0,smart:0,fly:0,warp:0});
 export function fleet(d){

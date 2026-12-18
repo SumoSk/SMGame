@@ -1,15 +1,15 @@
 import {ensureCityGates} from './city-gate.js?v=r30-vehicles';
 import {sampleTrafficHeat} from './traffic-heat.js';
-import {smartSignal,signalList,syncSignals,changeSignal,controlSM1Signal,signalTimingTick} from './upgrades.js?v=r25-guide';
+import {smartSignal,signalList,syncSignals,changeSignal,controlSM1Signal,signalTimingTick} from './upgrades.js?v=r33';
 import {packCity} from './cloud-codec.js?v=r15';
 // Play uses the same simulation as LAB. Only this entry point runs city management.
 import {createCoreRuntime} from '../core/worker-runtime.js?v=r21';
 import {createLiveIntelligence} from '../core/live-intelligence.js?v=r30-vehicles';
-import {createLiveParking} from '../core/live-parking.js?v=r30-vehicles';
+import {createLiveParking} from '../core/live-parking.js?v=r33';
 import {PHASE,PATH_STATE} from '../core/traffic-kernel.js?v=r21';
 import {removeBuildingPortal} from '../core/road-network.js?v=gw4ghost';
-import {writePlaySave} from './local-save.js?v=r15';
-import {createManagement} from './management.js?v=r30-vehicles';
+import {writePlaySave} from './local-save.js?v=r33';
+import {createManagement} from './management.js?v=r33';
 import {quote,purchase} from './city-rules.js?v=r25-guide';
 
 let city,seconds=0,lastView=-Infinity,lastLevel=0;
@@ -18,8 +18,13 @@ function publishHeat(force=false){if(!heatEnabled||!city)return;const now=perfor
 const intel=createLiveIntelligence(),parking=createLiveParking(intel,(...args)=>city?.finish(...args));
 // Sample only real road congestion, not parking, route requests or elapsed trip time.
 let congestionSample=-Infinity;
-const gameplayObserver={onPreStep(dt,frame,now,r){if(frame%4===0&&(city?.data.signalSettings?.size||city?.data.signalDefaults))signalTimingTick(r.getNet());if(now-congestionSample<1&&now>=congestionSample)return;congestionSample=now;if(!city?.hasTourists()||!parking.trips.size)return;const s=r.soa;for(let i=0;i<s.highWater;i++){if(!s.active[i]||s.phase[i]!==PHASE.DRIVING||s.pathState[i]!==PATH_STATE.READY||s.waitSeconds[i]<=1)continue;const t=parking.trips.get(s.agentId[i]);if(!t||t.state!=='road')continue;const c=city.data.people.get(t.resident?.cityId);if(!c?.tourist||!c.flight||!c.flight.service)continue;t.congestionMinutes=(t.congestionMinutes||0)+Math.min(1,s.waitSeconds[i]-1);}}};
-const core=createCoreRuntime([intel,gameplayObserver,parking.plugin],{motionFactor:2}),cache=new Map();
+const gameplayObserver={onPreStep(dt,frame,now,r){if(city)city.data.now=city.data.start+now;if(frame%4===0&&(city?.data.signalSettings?.size||city?.data.signalDefaults))signalTimingTick(r.getNet());if(now-congestionSample<1&&now>=congestionSample)return;congestionSample=now;if(!city?.hasTourists()||!parking.trips.size)return;const s=r.soa;for(let i=0;i<s.highWater;i++){if(!s.active[i]||s.phase[i]!==PHASE.DRIVING||s.pathState[i]!==PATH_STATE.READY||s.waitSeconds[i]<=1)continue;const t=parking.trips.get(s.agentId[i]);if(!t||t.state!=='road')continue;const c=city.data.people.get(t.resident?.cityId);if(!c?.tourist||!c.flight||!c.flight.service)continue;t.congestionMinutes=(t.congestionMinutes||0)+Math.min(1,s.waitSeconds[i]-1);}}};
+// Close a day on the precise simulation tick even if an accelerated batch crosses 06:00.
+let settledAt=-1;
+const settlement={onPostStep(dt,frame,now){
+ if(city&&now+city.data.start+1e-7>=(city.data.current.day+1)*1440+360){city.advance(now);settledAt=now;}
+}};
+const core=createCoreRuntime([intel,gameplayObserver,parking.plugin,settlement],{motionFactor:2}),cache=new Map();
 core.hooks.signalPolicy=smartSignal;
 function detail(){return {...city.snapshot(true),signals:signalList(core.getNet()),signalDefaults:city.data.signalDefaults||{eastWest:8,northSouth:8}};}
 const post=(msg,transfer)=>self.postMessage(msg,transfer||[]);
@@ -140,7 +145,14 @@ self.onmessage=async({data:m})=>{
    }
    case 'inspect':if(city)post({type:'building',info:city.inspect(m.id)});return;
    case 'summary':if(city){if(m.life==='people'||m.life==='travel')post({type:'lifeView',life:m.life,records:city.lifeSnapshot(m.life==='travel')});else view(true);}return;
-   case 'step':city.advance(seconds+m.steps*m.simDt);break;
+   case 'step':{
+    // Settle the 06:00 ledger after the last movement, including arrivals on the boundary.
+    core.handleMessage(m,(frame,transfer)=>{
+     if(frame.type==='frame'&&city&&frame.nowSeconds!==settledAt)city.advance(frame.nowSeconds);
+     emit(frame,transfer);
+    });
+    return;
+   }
   }
   core.handleMessage(m,emit);
  }catch(e){post({type:'labNotice',message:'ERROR: '+e.message});}

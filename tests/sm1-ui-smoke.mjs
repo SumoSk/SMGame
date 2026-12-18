@@ -64,3 +64,16 @@ p.update({money:0,now:360,pop:0,visitors:0,level:1,peak:0,gifts:0,ai:1,unemploye
 click('cityQuickModes',{cityShortcut:'vehicleUpgrade'});assert.match(els.dialogContent.innerHTML,/data-tech-key="speed"\s*>อัปเกรดฟรี 1 คัน/);assert.match(els.dialogContent.innerHTML,/data-tech-key="fly" disabled>ซื้อ 1 คัน/);
 els.handTool.onclick();assert.equal(selected.at(-1),'hand');assert.equal(els.handTool.attrs['aria-pressed'],'true');assert.equal(els.dialog.open,false);
 console.log('R23 tutorial free car button and empty-hand action verified');
+
+els.travelTax=new E('travelTax');
+for(const width of [390,844,1366]){
+ globalThis.innerWidth=width;
+ const travel={average:180,count:2,completed:1,active:1,cancelled:0,minutes:360,byKind:{resident:{count:2,average:180}}};
+ p.update({money:500000,now:900,pop:6,visitors:0,level:1,peak:6,gifts:0,ai:1,unemployed:0,jobs:4,quota:{},freeTower:0,current:{day:1,ontime:0,total:0},travel,taxMultiplier:1.5,history:[{day:0,travel,taxMultiplier:1.5}],demand:{},performance:{}});
+ assert.equal(els.missionMoodValue.textContent,'180 นาที');assert.equal(els.travelTax.textContent,'ภาษี 150%');
+ els.missionMoodCollector.onclick();
+ assert.match(els.dialogContent.innerHTML,/180.0 นาที/);assert.match(els.dialogContent.innerHTML,/จบแล้ว 1 · ค้าง 1/);
+ click('dialogContent',{report:'history'});assert.match(els.dialogContent.innerHTML,/วันที่ 1 · 2 เที่ยว/);
+ p.show('level');assert.doesNotMatch(els.dialogContent.innerHTML,/80%/);
+}
+console.log('R33 time, tax, history and level UI state passed at three simulated widths');

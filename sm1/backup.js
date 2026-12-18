@@ -1,6 +1,6 @@
 // Backups use the existing SM2 lossless codec, not a second save format.
 import {unpackCity} from '../play/cloud-codec.js?v=r15';
-import {decodePlaySave,stageCloudSave} from '../play/local-save.js?v=r15';
+import {decodePlaySave,stageCloudSave} from '../play/local-save.js?v=r33';
 export async function readBackup(file){
  if(!file||!file.size||file.size>15000000)throw Error('ไฟล์สำรองต้องมีขนาดไม่เกิน 15 MB');
  const data=decodePlaySave(await unpackCity(file));

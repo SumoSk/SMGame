@@ -51,7 +51,7 @@ test('original prices, tier rights, land and main bridge maintenance',()=>{
  assert.ok(quote(tower,d).error);
  const a={lot:town().lots[0]};purchase(d,a);assert.equal(d.money,476000);assert.equal(quota('home_large',d).remaining,1);
  assert.equal(roadInfo(town()).upkeep,29);
- assert.ok(landAvailable('9:2',d.opened));
+ assert.ok(d.opened.has('9:2'));assert.ok(!landAvailable('9:2',d.opened));assert.ok(landAvailable('10:4',d.opened));
  const cost={road:{type:'large',a:xy(195,55),b:xy(205,55),length:10}};
  assert.equal(quote(cost,d).cost,6000);
  d.money=500;assert.ok(purchase(d,cost).error);assert.equal(d.money,500);
@@ -198,7 +198,7 @@ test('arrival effects match the exact amount paid, including tourism, without re
 test('multiple level awards survive dismissal and cannot be claimed twice',()=>{
  const t=sim(),d=t.city.data;
  d.peak=44;d.current.total=5;d.current.ontime=3;t.city.sync();
- assert.equal(d.level,1);
+ assert.equal(d.level,3);assert.equal(d.gifts.length,2);
  d.current.ontime=4;t.city.sync();t.city.sync();
  assert.equal(d.level,3);assert.equal(t.city.snapshot().earned,2);
  d.gifts=['money','ai'];t.city.command({op:'later'});
@@ -223,7 +223,7 @@ test('distant plots, fixed prices, funds, rejection and saved boundaries',()=>{
  assert.ok(t.city.command({op:'land',id:'9:2',price:600000}));
  const s=t.capture(),next=sim(s.map,s).city;
  assert.equal(next.data.purchased,2);assert.equal(next.data.money,400000);
- assert.ok(next.data.opened.has('10:4')&&!next.data.opened.has('9:2'));
+ assert.ok(next.data.opened.has('10:4')&&next.data.opened.has('9:2')&&!next.data.opened.has('12:4'));
 });
 
 test('retired lots cannot be built or assigned and old saves still open',()=>{
@@ -254,7 +254,7 @@ test('skip day closes at 06:00 without income, restores all residents and clears
  assert.ok([...d.people.values()].every(c=>c.at===c.homeId&&!c.flight&&!c.plan));
  assert.equal(t.p.trips.size,0);assert.equal(t.p.rests.size,0);assert.equal(t.soa.activeCount,0);
  const park=t.p.snapshot({});assert.equal(park.accounting.invalidLots,0);assert.equal(park.accounting.reserved,0);assert.equal(park.parked,ids.length);
- assert.equal(t.city.snapshot().todayRating,null);
+ assert.equal(t.city.snapshot().travel.average,null);
  t.city.advance(seconds);assert.equal(d.history.length,1);
 });
 
@@ -279,7 +279,7 @@ test('admission ignores low performance but honors explicit mayor policy and pre
  assert.ok([...next.data.people.values()].every(c=>!c.retiring&&c.day.tax===250));
  next.data.current.overdue=true;
  next.advance(next.data.now-next.data.start+1440);
- assert.equal(next.data.factor,.5);
+ assert.equal(next.data.factor,1);assert.equal(next.data.history[0].factor,.5);
  assert.equal(next.snapshot().pop,6);
  assert.ok([...next.data.people.values()].every(c=>!c.retiring));
  assert.equal(next.snapshot().performancePenalties,false);
@@ -379,12 +379,17 @@ test('R5 removes hotel stays even when an old save requests one',()=>{
  assert.equal(t.p.snapshot({}).accounting.invalidLots,0);
 });
 
-test('SM1 closes work attendance taxes at 06:00 and overdue complaints affect next-day income',()=>{
+test('R33 daily tax uses measured time even when legacy work penalties exist',()=>{
  const t=sim();t.advance(5);const d=t.city.data,people=[...d.people.values()].filter(c=>!c.tourist);assert.equal(people.length,6);
  // Seed recorded work outcomes to isolate the accounting boundary from traffic timing.
  people[0].workDays={0:{success:0,late:1,missed:0}};people[1].workDays={0:{success:0,late:0,missed:1}};
- d.current.overdue=true;t.city.advance(1440);
- assert.equal(d.history[0].tax,2650);assert.equal(people[0].lastTax,400);assert.equal(people[1].lastTax,250);assert.equal(d.factor,.5);
+ d.current.overdue=true;
+ const preview=t.city.snapshot(),oldMoney=d.money;
+ t.city.advance(1440);
+ assert.equal(d.history[0].tax,preview.tax);assert.equal(d.history[0].tax,6*500*(2-preview.travel.average/360));
+ assert.equal(people[0].lastTax,people[1].lastTax);assert.equal(d.factor,1);
+ assert.ok(Math.abs(d.money-oldMoney-preview.net)<1e-6);
+ const paid=d.money;t.city.advance(1440);assert.equal(d.money,paid);assert.equal(d.history.length,1);
 });
 
 test('SM1 service reservations stay within capacity and survive save/load',()=>{
@@ -408,7 +413,7 @@ test('SM1 resident service result is deferred until activity completion',()=>{
  const t=sim();let c;for(let i=0;i<5000&&!c;i++){t.advance(1);c=[...t.city.data.people.values()].find(c=>!c.tourist&&c.serviceMission);}
  assert.ok(c,'expected actual resident service trip');const activity=c.serviceMission,prior=c.day.total;assert.ok(activity.until>t.city.data.now);
  const loaded=sim(town(),t.capture()),lc=loaded.city.data.people.get(c.id);assert.deepEqual(lc.serviceMission,activity);
- let n=0;while(lc.serviceMission&&n++<1000)loaded.advance(1);assert.equal(lc.serviceMission,null);assert.ok(lc.day.total>prior||lc.previousDay?.total>prior);
+ while(loaded.city.data.now+1/3<activity.until-1e-6)loaded.advance(1);assert.ok(lc.serviceMission);loaded.advance(2);assert.equal(lc.serviceMission,null);assert.ok(lc.day.total>prior||lc.previousDay?.total>prior);
 });
 
 test('R9 backup validates a live city with a flying or warp trip and rejects damaged files before staging',async()=>{
@@ -434,4 +439,89 @@ test('R23 tutorial rewards are one-time per city, persist across saves, and free
  c.command({op:'vehicle',trait:0,key:'speed',payment:'tutorial'});assert.equal(d.cars,cars+1);assert.equal(d.money,budget);assert.equal(d.current.spent,spent);
  const s=t.capture(),next=sim(s.map,s).city;next.command({op:'tutorial-reward',reward:'ai'});next.command({op:'tutorial-reward',reward:'speed'});
  assert.equal(next.data.ai,ai+1);assert.equal(next.snapshot().tutorialSpeedCredit,0);assert.equal(next.data.cars,cars+1);
+});
+
+test('R33 late arrivals retain 10 or 1 minutes, with no extension beyond noon',()=>{
+ for(const arrival of [450,710,719,720,740]){
+  const t=sim(),c=t.city.data.people.get(1),to=4;
+  c.plan=planForDay(c,0);c.index=0;c.serviceId=to;
+  c.flight={kind:'park',to,deadline:540,until:720,fixedSlot:true,service:true};
+  t.city.data.now=arrival;
+  t.city.finish({resident:{cityId:c.id},to,agent:7,fullTripDuration:arrival-360},0);
+  assert.equal(c.at,to);assert.equal(c.index,1);assert.equal(c.flight,null);
+  assert.equal(c.ready,Math.max(arrival,720));
+  if(arrival<720)assert.equal(c.serviceMission.until,720);
+  else{assert.ok(!c.serviceMission);assert.equal(c.last,'missed');}
+ }
+});
+test('R33 demolition keeps measured minutes and releases the F1 reservation',()=>{
+ const t=sim();assert.equal(t.p.dispatch(1,1,2,{tech:'warp',home:1,at:1}),1);
+ t.advance(12);const before=t.p.travelReport().byKind.f1;
+ t.p.removeMany([2]);t.city.sync();
+ const after=t.p.travelReport().byKind.f1;
+ assert.equal(after.cancelled,1);assert.equal(after.minutes,before.minutes);
+ assert.ok(after.minutes>0);assert.equal(t.p.snapshot({}).accounting.invalidLots,0);
+});
+test('R33 active mayor time challenge needs a new arrival and preserves an old accepted contract',()=>{
+ const t=sim(),d=t.city.data;
+ const issue={eventId:'admin-traffic',id:9000,day:0,status:'pending',source:'daily',category:'admin'};
+ d.mayor.issues.push(issue);
+ const opt=t.city.snapshot(true).duties.find(x=>x.id===issue.id).choices.find(o=>o.task?.kind==='travel');
+ assert.equal(opt.task.target,180);assert.equal(t.city.command({op:'choose',id:issue.id,index:opt.index}),'');
+ t.city.advance(1);assert.equal(issue.status,'working');
+ const save=t.capture(),old=save.management.mayor.issues.find(x=>x.id===issue.id);
+ old.task={kind:'performance',target:80};save.management.current.ontime=save.management.current.total=1;
+ const loaded=sim(save.map,save);loaded.city.advance(2);
+ assert.equal(loaded.city.data.mayor.issues.find(x=>x.id===issue.id).status,'success');
+ const report=t.p.travelReport;
+ t.p.travelReport=()=>({average:181,completed:1});t.city.advance(3);assert.equal(issue.status,'working');
+ t.p.travelReport=()=>({average:180,completed:2});t.city.advance(4);assert.equal(issue.status,'success');
+ t.p.travelReport=report;
+});
+
+test('R33 rejects corrupt travel data without rejecting earlier saves',()=>{
+ const t=sim();t.advance(60);
+ const s=t.capture();
+ assert.ok(s.parking.trips.size);
+ const broken=structuredClone(s);
+ broken.parking.trips.values().next().value.travelStartedAt=broken.seconds+1;
+ assert.throws(()=>decodePlaySave(broken),/ข้อมูล/);
+ const bad=structuredClone(s);bad.parking.travelDays.set(0,{minutes:NaN,count:1});
+ assert.throws(()=>decodePlaySave(bad),/ข้อมูล/);
+ delete s.parking.travelDays;delete s.parking.travelOffset;
+ for(const v of s.parking.trips.values())delete v.travelStartedAt;
+ const n=sim(s.map,decodePlaySave(s));assert.equal(n.p.travelReport().average,null);
+ n.advance(12);assert.equal(n.p.travelReport().partial,true);assert.ok(n.p.travelReport().average<=4.01);
+});
+
+test('R33 cloud snapshot preserves finished aggregate and in-flight timers together',async()=>{
+ const {packCity,unpackCity}=await import('../play/cloud-codec.js');
+ const t=sim();t.advance(600);
+ const before=t.p.travelReport();assert.ok(before.completed>0);
+ const snap=decodePlaySave(await unpackCity(await packCity(t.capture())));
+ const n=sim(snap.map,snap);assert.deepEqual(n.p.travelReport(),before);
+ assert.equal(n.city.snapshot().travel.count,before.count);
+ assert.ok(Math.abs(n.city.snapshot().travel.minutes-before.minutes)<1e-6);
+});
+
+test('R33 worker closes on the 06:00 tick inside a speed batch without duplicate payout',async()=>{
+ let last;globalThis.self={postMessage:m=>{last=m;}};
+ try{
+  await import('../play/city-worker.js?time-boundary');
+  const send=async data=>{await self.onmessage({data});assert.notEqual(last.type,'labNotice',last.message);return last;};
+  const map=town(),s=sim(map);s.advance(270);
+  const saved=s.capture(),offset=1439.9-saved.seconds;
+  saved.seconds=saved.traffic.nowSeconds=saved.parking.elapsed=1439.9;
+  for(const t of saved.parking.trips.values())if(Number.isFinite(t.travelStartedAt))t.travelStartedAt+=offset;
+  const details=await send({type:'restorePlay',save:saved});
+  assert.equal(details.state.current.day,0);
+  await send({type:'step',steps:12,simDt:1/30});
+  const view=(await send({type:'summary'})).state;
+  assert.equal(view.history.length,1);assert.equal(view.current.day,1);
+  assert.ok(view.history[0].travel.count>0);
+  const frozen=(await send({type:'summary'})).state;
+  assert.deepEqual(frozen.travel,view.travel);assert.equal(frozen.money,view.money);
+  await send({type:'step',steps:8,simDt:1/30});
+  assert.equal((await send({type:'summary'})).state.history.length,1);
+ }finally{delete globalThis.self;}
 });

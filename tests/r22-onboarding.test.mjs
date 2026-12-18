@@ -36,5 +36,5 @@ test('R23 language first screen, free tutorial actions and empty hand are wired 
  const html=read('index.html');assert.match(html,/id="handTool"[^>]*>[\s\S]*?<\/button><span id="day">/);
  assert.match(read('sm1/ui.js'),/\$\('handTool'\)\.onclick=deselect/);assert.match(read('sm1/ui.js'),/payment:free\?'tutorial':'cash'/);
  assert.match(read('sm1/i18n.js'),/class="language-options"/);assert.match(read('sm1/i18n.js'),/data-lang="th"/);assert.match(read('sm1/i18n.js'),/data-lang="en"/);
- assert.equal(LESSON_STEPS.find(s=>s.kind==='junction').reward,'ai');assert.ok(LESSON_STEPS.some(s=>s.reward==='speed'));
+ assert.equal(LESSON_STEPS.find(s=>s.kind==='junction').reward,'ai');assert.ok(LESSON_STEPS.some(s=>s.reward==='fleet'));
 });

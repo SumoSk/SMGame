@@ -1,4 +1,4 @@
-import {R22_EN} from './locales/r22.js?v=r26-mayor';
+import {R22_EN} from './locales/r22.js?v=r33';
 import {R21_EN} from './locales/r21.js?v=r21';
 // 7.4 preview: presentation-only localization. Never translate save data or game identifiers.
 import {R19_EN} from './locales/r19.js?v=r19';
@@ -278,6 +278,10 @@ export function englishText(value){
  if(typeof value!=='string'||!/[\u0e00-\u0e7f]/.test(value))return value;
  const trimmed=value.trim();let out=R22_EN[trimmed]??R21_EN[trimmed]??R19_EN[trimmed]??BUILD_EN[trimmed]??RUNTIME_EN[trimmed]??CLEANUP_EN[trimmed]??HOTFIX_EN[trimmed]??EN[trimmed]??EN_SUPPORT[trimmed]??composedEnglish(trimmed)??lifeEnglish(trimmed)??runtimeEnglish(trimmed)??constructionEnglish(trimmed);
  if(out===undefined){
+  const tax=trimmed.match(/^(ภาษี|อัตราภาษี|ภาษีประมาณการ) ([0-9.,]+%)$/);
+  if(tax)return value.replace(trimmed,(tax[1]==='ภาษีประมาณการ'?'Est. tax ':'Tax ')+tax[2]);
+  const trips=trimmed.match(/^([0-9,]+) เที่ยว · จบแล้ว ([0-9,]+) · ค้าง ([0-9,]+) · ยกเลิก ([0-9,]+)$/);
+  if(trips)return value.replace(trimmed,trips[1]+' trips · '+trips[2]+' completed · '+trips[3]+' active · '+trips[4]+' cancelled');
   const reasons={'ไม่ทราบสาเหตุย้อนหลัง':'Unknown historical reason','ข้อมูลก่อนเริ่มบันทึกสาเหตุ':'Recorded before failure logging','หุบสาเหตุไม่สำเร็จ':'Collapse failure reasons','แสดงสาเหตุไม่สำเร็จ':'Show failure reasons','ยกเลิกกิจกรรม':'Activity cancelled','ไม่สามารถใช้บริการได้':'Service unavailable','เวลาใช้บริการไม่เพียงพอก่อนปิด':'Not enough time before closing','สถานบริการปิดแล้ว':'Venue closed','ถึงหลังเวลาที่กำหนด':'Arrived after the deadline','เลยเวลาทำกิจกรรม':'Activity deadline passed','เดินทางไม่ทันก่อนสิ้นวัน':'Did not arrive before day end','การเดินทางไม่สำเร็จ':'Trip failed','ไม่มีอาคาร':'No building available','ปิดบริการ':'Service closed','ระบบควบคุมสัญญาณจราจรอัจฉริยะ':'Intelligent traffic signal control','จุด':'credits','ครั้ง':'times'};
   if(Object.hasOwn(reasons,trimmed))return value.replace(trimmed,()=>reasons[trimmed]);
   const categories={'ที่ทำงาน':'Work','บ้าน':'Home','โรงงาน':'Factory','ร้านอาหาร':'Restaurant','ห้าง':'Mall','สวน':'Park','ผับ':'Pub'};

@@ -1,5 +1,5 @@
 import {unpackCity} from '../play/cloud-codec.js?v=r15';
-import {stageCloudSave} from '../play/local-save.js?v=r15';
+import {stageCloudSave} from '../play/local-save.js?v=r33';
 import {creatorAllowed,openCreator,creatorActivity} from './creator.js?v=r24-saves1';
 
 const base='https://jeqbyhzbpivscsduwkcj.supabase.co/functions/v1/';

@@ -95,7 +95,19 @@ function validParking(p){
      f.freeCount+f.occupiedCount+f.reservedCount!==f.capacity)return false;
   if(queue.some(t=>!t||t.from!==id||t.state!=='queued'||p.trips.get(t.agent)!==t))return false;
  }
+ // Travel fields are optional in R32. Reject invalid measurements before staging a save.
+ if(p.travelOffset!=null&&!Number.isFinite(p.travelOffset))return false;
+ if(p.travelDays!=null){
+  if(!(p.travelDays instanceof Map)||p.travelDays.size>31)return false;
+  for(const [day,a] of p.travelDays){
+   if(!Number.isSafeInteger(day)||!a||!Number.isFinite(a.minutes)||a.minutes<0||
+      !Number.isSafeInteger(a.count)||a.count<0||a.minutes>1440*a.count+1e-6)return false;
+   for(const key of ['completed','active','cancelled'])if(a[key]!=null&&(!Number.isSafeInteger(a[key])||a[key]<0))return false;
+   if((a.completed||0)+(a.active||0)+(a.cancelled||0)>a.count)return false;
+  }
+ }
  for(const [agent,t] of p.trips){
+  if(t?.travelRecorded||t?.travelStartedAt!=null&&(!Number.isFinite(t.travelStartedAt)||t.travelStartedAt<0||t.travelStartedAt>p.elapsed+1e-6))return false;
   if(!t||t.agent!==agent||!p.lots.has(t.from)||!p.lots.has(t.to)||p.destBySlot.get(t.destSlot)!==t||
      p.mgr.resFacility[t.destSlot]!==t.to||t.state==='departing'&&p.sourceBySlot.get(t.sourceSlot)!==t)return false;
  }

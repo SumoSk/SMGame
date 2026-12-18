@@ -22,10 +22,10 @@ test('invalid road price inputs cannot generate cash or damage ledger',()=>{
  assert.equal(quote({road},d).cost,250);
  purchase(d,{road});assert.equal(d.money,499750);assert.equal(d.current.spent,250);
 });
-test('Thai and English tutorial describe unrestricted resident arrival, not the obsolete 70% threshold',()=>{
+test('R33 Thai and English tutorial start residents at home with three lead times',()=>{
  const step=LESSON_STEPS.find(s=>s.title==='กฎประชาชน');assert.ok(step);
- assert.match(step.message,/ขับรถจากนอกเมือง/);assert.match(step.message,/ไม่จำกัดคะแนนความพึงพอใจขั้นต่ำ/);assert.doesNotMatch(step.message,/70%/);
- assert.match(EN[step.message],/no minimum satisfaction score/i);assert.doesNotMatch(EN[step.message],/70%/);
+ assert.match(step.message,/เริ่มที่บ้าน/);assert.match(step.message,/180, 120 หรือ 90/);assert.doesNotMatch(step.message,/70%/);
+ assert.match(EN[step.message],/start at home.*180, 120 or 90/i);assert.doesNotMatch(EN[step.message],/70%/);
 });
 
 test('original SM1 demand scrollbar reacts to content, scroll and pointer only; no continuous animation',async()=>{

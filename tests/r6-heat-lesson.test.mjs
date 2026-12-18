@@ -10,9 +10,9 @@ test('heat reads live edge traffic, ignores inactive cars and connectors; SM1 co
  assert.equal(trafficColor(0,.8),'#edaa51');assert.equal(trafficColor(0,.5),'#dbce68');assert.equal(trafficColor(2,0),'#e36351');assert.equal(trafficColor(0,0),'#67ab76');
 });
 test('updated lesson uses available buildings and verifies road/home/factory practice without blocking progression',()=>{
- assert.equal(LESSON_STEPS.length,10);assert.doesNotMatch(JSON.stringify(LESSON_STEPS),/โรงแรม|สำนักงาน|คาสิโน|ร้านค้า/);
- const road=LESSON_STEPS.find(s=>s.title==='สร้างถนน'),home=LESSON_STEPS.find(s=>s.title==='สร้างบ้าน'),work=LESSON_STEPS.find(s=>s.title==='สร้างงานและบริการ');
- const s={map:{edges:[],lots:[]},tool:'medium'};assert.equal(road.done(s),false);s.map.edges.push({roadType:'medium'});assert.equal(road.done(s),true);assert.equal(home.done(s),false);s.map.lots.push({key:'home_starter'},{key:'factory_starter'});assert.equal(home.done(s),true);assert.equal(work.done(s),true);assert.match(LESSON_STEPS[0].message,/Esc/);
+ assert.deepEqual(LESSON_STEPS.map(s=>s.building).filter(Boolean),['home_starter','factory_starter','restaurant_starter','mall_starter','park_starter','pub_starter','home_large']);assert.doesNotMatch(JSON.stringify(LESSON_STEPS),/โรงแรม|สำนักงาน|คาสิโน|ร้านค้า/);
+ const road=LESSON_STEPS.find(s=>s.kind==='road'),home=LESSON_STEPS.find(s=>s.kind==='home'),work=LESSON_STEPS.find(s=>s.kind==='work');
+ const s={map:{edges:[],lots:[]},tool:'medium'};assert.equal(road.done(s),false);s.map.edges.push({roadType:'medium'});assert.equal(road.done(s),true);assert.equal(home.done(s),false);s.map.lots.push({key:'home_starter'},{key:'factory_starter'});assert.equal(home.done(s),true);assert.equal(work.done(s),true);assert.match(LESSON_STEPS[0].message,/ซูม/);assert.ok(LESSON_STEPS.some(s=>s.selector==='#missionMoodCollector'));
 });
 test('worker sends live road colors on toggle even while paused, stops on disable',async()=>{
  const {starterCity}=await import('../play/roads.js');const {mapOps}=await import('../render/scenarios.js');

@@ -6,10 +6,10 @@ import {icon,labeled} from './legacy-icons.js?v=1';
 import {floatPlacement} from './ui-layout.js?v=1';
 import {createMoodOverlay} from './mood-overlay.js?v=andaman-only1';
 import {createEffects} from '../sm1/effects.js?v=r20';
-import {setupCloud} from '../sm1/account.js?v=r24-saves1';
+import {setupCloud} from '../sm1/account.js?v=r33';
 import {creatorActivity} from '../sm1/creator.js?v=r24-saves1';
-import {downloadBackup,openBackup} from '../sm1/backup.js?v=r15';
-import {cityPanel} from '../sm1/ui.js?v=r26-mayor';
+import {downloadBackup,openBackup} from '../sm1/backup.js?v=r33';
+import {cityPanel} from '../sm1/ui.js?v=r33';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r26-mayor';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=r27-graphics';
@@ -30,7 +30,7 @@ import {CATALOG,lotSlots} from '../core/catalog.js';
 import {point} from '../core/plots.js?v=gw4ghost';
 import {roadFootprints} from './grid.js?v=r17';
 import {planBuilding,lotPortal} from './buildings.js?v=r17';
-import {takeCloudSave} from './local-save.js?v=r15';
+import {takeCloudSave} from './local-save.js?v=r33';
 const gameBootKey=Symbol.for('smcity2.active-game');
 if(globalThis[gameBootKey])throw Error('SM City is already running in this page');
 globalThis[gameBootKey]=true;
@@ -322,7 +322,7 @@ function fail(message) {
 }
 
 
-const engine = createCoreBridge(new URL('./city-worker.js?v=r30-vehicles', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r33', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
