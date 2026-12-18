@@ -73,13 +73,44 @@ export function createLiveParking(intel,journeyResult=null){
    if(restore&&fac){t.restoredBay=restoreBay(fac,t.colorRGBA);if(t.restoredBay<0)lost++;}else if(restore)lost++;
   }else if(restore&&(t.state==='road'||t.state==='air'||t.state==='parking')){t.restoredBay=restoreBay(lots.get(t.from),t.colorRGBA);if(t.restoredBay<0)lost++;}
   else if(restore&&t.state==='queued'){const f=lots.get(t.from);if(f?.bayState[t.fromBay]===BAY_STATE.OCCUPIED&&f.bayOwnerSlot[t.fromBay]<0)t.restoredBay=t.fromBay;}
-  evicted++;evictionReasons[reason]=(evictionReasons[reason]||0)+1;event('EVICTED',t,{reason});if(notify)journeyResult?.(t,-1,reason);
+  recordTravel(t,true);evicted++;evictionReasons[reason]=(evictionReasons[reason]||0)+1;event('EVICTED',t,{reason});if(notify)journeyResult?.(t,-1,reason);
  }
  function availableBay(f){for(let b=0;b<f.capacity;b++)if(f.bayState[b]===BAY_STATE.OCCUPIED&&!claimed.has(key(f.id,b)))return b;return -1;}
  // Keep the same resident and bay across work, shopping and the trip home.
  const rests=new Map();
  let running=false,daily=false,elapsed=0,returned=0,nextStart=0,homeCursor=0;
  const dailyIssued=new Map();
+ // R33: aggregate finished segments by day; active trips are evaluated only
+ // when a report is requested. No per-vehicle timer or per-frame scan.
+ let travelOffset=360;
+ const travelDays=new Map();
+ const travelDay=t=>Math.floor((t+travelOffset-360)/1440);
+ const travelBoundary=day=>day*1440+360-travelOffset;
+ function recordTravel(t,cancelled=false){
+  if(!Number.isFinite(t.travelStartedAt)||t.travelRecorded)return;
+  t.travelRecorded=true;
+  const end=elapsed,start=t.travelStartedAt;
+  for(let day=Math.max(travelDay(start),travelDay(end)-30);day<=travelDay(end);day++){
+   const duration=Math.max(0,Math.min(end,travelBoundary(day+1))-Math.max(start,travelBoundary(day)));
+   if(!duration)continue;
+   const a=travelDays.get(day)||{minutes:0,count:0,completed:0,cancelled:0};
+   a.minutes+=duration;a.count++;
+   if(day===travelDay(end)){if(cancelled)a.cancelled++;else a.completed++;}
+   travelDays.set(day,a);
+  }
+  for(const day of travelDays.keys())if(day<travelDay(end)-30)travelDays.delete(day);
+ }
+ function travelReport(day=travelDay(elapsed)){
+  const a={minutes:0,count:0,completed:0,cancelled:0,...travelDays.get(day)},start=travelBoundary(day),end=Math.min(elapsed,travelBoundary(day+1));
+  let active=0;
+  for(const t of trips.values()){
+   if(!Number.isFinite(t.travelStartedAt))continue;
+   const duration=Math.max(0,end-Math.max(start,t.travelStartedAt));
+   if(duration>0){a.minutes+=duration;a.count++;active++;}
+  }
+  return {...a,active,average:a.count?a.minutes/a.count:null};
+ }
+
  // Trips above the road still require a real route and an exclusive destination bay.
  // No lane or road slot is allocated for them.
  const airborne=new Set();
@@ -118,7 +149,7 @@ export function createLiveParking(intel,journeyResult=null){
   airborne.delete(t);trips.delete(t.agent);destBySlot.delete(s);arrived++;
   if(t.to===t.resident.home)returned++;
   else rests.set(key(t.to,b),{...t.resident,at:t.to,bay:b});
-  detachParked(s);event('PARKED',t);t.travelEndedAt=elapsed;journeyResult?.(t,b);
+  detachParked(s);event('PARKED',t);t.travelEndedAt=elapsed;recordTravel(t);journeyResult?.(t,b);
  }
  function dispatch(count,fromId,toId,resident=null){
   let done=0;const all=resident&&fromId&&toId?null:[...lots.values()].filter(f=>bound(f.id));
@@ -369,7 +400,7 @@ export function createLiveParking(intel,journeyResult=null){
        if(t.to===t.resident.home)returned++;
        else {const r=t.resident,step=r.step;const until=r.plan&&step?Math.max(elapsed+(step.stay||1),step.until!=null?r.plan.day*1440+step.until-DAY_START:0):elapsed+(r.stage===1?7:4);rests.set(key(id,b),{...r,at:id,bay:b,until});}
       }
-      event('PARKED',t,{reason:'bay '+(b+1)});t.travelEndedAt=elapsed;journeyResult?.(t,b);}detachParked(s);},
+      event('PARKED',t,{reason:'bay '+(b+1)});t.travelEndedAt=elapsed;recordTravel(t);journeyResult?.(t,b);}detachParked(s);},
     onQueueTimeoutReroute:s=>{const t=destBySlot.get(s);if(t)failed.push(t);}
    });
    for(const t of failed.splice(0))failure(t,'parking_exit_or_queue_failed');
@@ -423,10 +454,11 @@ export function createLiveParking(intel,journeyResult=null){
  function capture(){
   return {mgr,lots,trips,departures,claimed,sourceBySlot,destBySlot,free,gen,pendingRecycle,
    serial,issued,arrived,evicted,lost,arrivalWrong,arrivalChanging,arrivalOffset,arrivalFast,peak,
-   events,evictionReasons,barriers,exitGrants,exitWait,rests,running,daily,elapsed,returned,nextStart,homeCursor,dailyIssued};
+   events,evictionReasons,barriers,exitGrants,exitWait,rests,running,daily,elapsed,returned,nextStart,homeCursor,dailyIssued,travelOffset,travelDays};
  }
  function restore(s){
   Object.assign(mgr,s.mgr);
+  travelOffset=s.travelOffset??360;travelDays.clear();for(const [k,v] of s.travelDays??[])travelDays.set(k,v);
   for(const [target,source] of [[lots,s.lots],[trips,s.trips],[departures,s.departures],
     [sourceBySlot,s.sourceBySlot],[destBySlot,s.destBySlot],[rests,s.rests],
     [dailyIssued,s.dailyIssued],[barriers,s.barriers],[exitGrants,s.exitGrants],[exitWait,s.exitWait]]){
@@ -442,5 +474,5 @@ export function createLiveParking(intel,journeyResult=null){
   ({serial,issued,arrived,evicted,lost,arrivalWrong,arrivalChanging,arrivalOffset,arrivalFast,peak,
    running,daily,elapsed,returned,nextStart,homeCursor}=s);
  }
- return {capture,restore,setElapsed:v=>{elapsed=Math.max(0,Number(v)||0);nextStart=elapsed;},setCommute:(v,mode=false)=>{running=!!v;daily=!!mode;for(const f of lots.values())f.parallelExit=daily&&!!f.plot;},rests,mgr,lots,trips,plugin,add,remove,removeMany,dispatch,snapshot,moving};
+ return {capture,restore,travelReport,setTravelOffset:v=>{travelOffset=v;},setElapsed:v=>{elapsed=Math.max(0,Number(v)||0);nextStart=elapsed;},setCommute:(v,mode=false)=>{running=!!v;daily=!!mode;for(const f of lots.values())f.parallelExit=daily&&!!f.plot;},rests,mgr,lots,trips,plugin,add,remove,removeMany,dispatch,snapshot,moving};
 }
