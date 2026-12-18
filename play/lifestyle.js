@@ -22,7 +22,7 @@ const LIFESTYLES=[
  ['relax','สายพักผ่อน',7],['shopping','สายช็อปและใช้เงิน',6],
  ['nightlife','สายเที่ยวกลางคืน',6],['irregular','สายไม่มีตารางแน่นอน',5]
 ].map(([id,name,weight])=>({id,name,weight}));
-export const SERVICE_HOURS={civic:[0,1440],restaurant:[360,1560],mall:[600,1440],park:[300,1380],pub:[1080,1620]};
+export const SERVICE_HOURS={civic:[0,1440],restaurant:[360,1560],mall:[600,1440],park:[300,1380],pub:[1080,1800]};
 export const SERVICE_STAY={restaurant:[40,75],mall:[60,120],park:[30,90],pub:[90,180]};
 export function serviceWindow(kind,at){
  const hours=SERVICE_HOURS[kind];if(!hours)return null;
@@ -143,7 +143,7 @@ function spacedDailyActivities(c,day,steps,works,style){
 }
 // R33: stable independent departure habit, four fixed six-hour slots.
 export function planForDay(c,day){
- const style=c.profile.trait,habit=Math.floor(habitRandom(c.id,0,91)*3);
+ const style=c.profile.trait,habit=Math.floor(c.id/4)%3;
  const offset=[0,60,90][habit],steps=[],used=new Set();
  const slots=[['work','leisure','leisure','home'],['leisure','work','leisure','home'],['home','work','leisure','leisure'],['home','leisure','leisure','leisure']][style];
  for(let i=0;i<4;i++){
