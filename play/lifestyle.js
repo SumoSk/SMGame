@@ -141,87 +141,21 @@ function spacedDailyActivities(c,day,steps,works,style){
  const first=pick(0,start),second=pick(1,start+gap,first),third=pick(2,start+gap*2,second);
  return[first,second,third,{...lastHome,at:start+gap*3,sleep:true}];
 }
+// R33: stable independent departure habit, four fixed six-hour slots.
 export function planForDay(c,day){
- const r=ensureRoutine(c),w=workRoutine(c),weekday=((day%7)+7)%7,weekend=weekday>=5,works=worksOnDay(c,day,w);
- const random=s=>habitRandom(c.id,day,s),pick=(lo,hi,s)=>Math.round(lo+random(s)*(hi-lo));
- const style=works?(w.shift===3?3:weightedLifestyle(c,day,[0,1,2,4,5,6],55)):weightedLifestyle(c,day,[7,8,9,10,11],55);
- const steps=[],add=(kind,at,extra={})=>steps.push({kind,at,...extra});
- const prefer=(salt,allow=Object.keys(SERVICE_STAY))=>{
-  let n=random(salt)*allow.reduce((sum,k)=>sum+citizenServicePreference(c,k),0);
-  for(const k of allow){n-=citizenServicePreference(c,k);if(n<0)return k;}return allow[0];
- };
- const commuteMinutes=RESIDENT_TRAVEL_MINUTES;
- const workArrival=works?w.leave+65:null,end=works?w.end:null;
- const leave=works?Math.round(workArrival-commuteMinutes-r.advance-random(17)*(8+(1-r.punctuality)*16)):null;
- const nextW=workRoutine(c),nextWorks=worksOnDay(c,day+1,nextW);
- const finishBy=nextWorks?Math.min(1620,1440+nextW.leave+65-commuteMinutes-360):1620;
- const service=(kind,at,salt,limit=finishBy)=>{
-  const hours=SERVICE_HOURS[kind],range=SERVICE_STAY[kind];if(!hours||!range)return;
-  // Services are constrained by real operating hours.
-  if(at>=limit-25)return;
-  const duration=pick(range[0],range[1],salt);
-  add(kind,at,{duration,expires:Math.min(limit,at+Math.max(180,duration+100))});
- };
- const home=(at,rest,sleep=false)=>add('home',at,{...(rest?{rest}:{}),sleep});
- if(works){
-  if(leave>480&&random(61)<.55)service('restaurant',Math.max(360,leave-85),62,leave-5);
-  add('work',leave,{until:end,deadline:workArrival,workId:c.workId});
-  if(style===4&&workArrival<660&&end>900){
-   const lunch=pick(690,780,63);steps[steps.length-1].until=lunch;
-   add('restaurant',lunch,{duration:pick(40,50,64),expires:lunch+120,lunch:true});
-   add('work',lunch+75,{until:end,deadline:lunch+150,workId:c.workId,resume:true});
+ const style=c.profile.trait,habit=Math.floor(habitRandom(c.id,0,91)*3);
+ const offset=[0,60,90][habit],steps=[],used=new Set();
+ const slots=[['work','leisure','leisure','home'],['leisure','work','leisure','home'],['home','work','leisure','leisure'],['home','leisure','leisure','leisure']][style];
+ for(let i=0;i<4;i++){
+  const start=360+i*360,at=start+offset,deadline=start+180,until=start+360;
+  let kind=slots[i];
+  if(kind==='leisure'){
+   const allowed=(i===3?['pub','restaurant','park','mall']:['restaurant','park','mall']).filter(k=>serviceWindow(k,day*1440+deadline));
+   const fresh=allowed.filter(k=>!used.has(k)),choices=fresh.length?fresh:allowed;
+   kind=choices.length?choices[Math.floor(habitRandom(c.id,day,100+i)*choices.length)]:'home';
+   used.add(kind);
   }
-  const after=end+pick(3,40,65),dayWorker=end<=1260;
-  // Most day workers have more than one destination after their shift.
-  if(after<finishBy-60){
-   service('restaurant',after,66);
-   service(prefer(68,after>=1440?['restaurant','pub']:['mall','park']),after+90,69);
-   if(dayWorker&&random(70)<.8&&finishBy>1320){
-    home(after+150,pick(35,70,71));
-    service(prefer(72,['restaurant','pub']),Math.max(1200,after+210),73);
-    if((weekday===4||weekday===5)&&random(74)<.45)service(prefer(75,['pub','restaurant']),Math.max(1320,after+290),76);
-   }
-  }
-  home(after,undefined,true);
- }else{
-  const start=Math.max(540,Math.round((r.lastHomeAt||day*1440)+360-day*1440),pick(540,590,80));
-  {
-   service(prefer(85,['restaurant','mall','park']),start,86);
-   service(prefer(87,['mall','restaurant','park']),Math.max(610,start+75),88);
-   service('restaurant',Math.max(720,start+170),89);
-   home(start+240,pick(45,85,90));
-   service(prefer(91,['mall','park','restaurant']),start+pick(270,330,92),93);
-   service('restaurant',pick(1080,1170,94),95);
-   if(style===10||random(96)<(weekend?.9:.7)){
-    home(1170,pick(35,65,97));service(prefer(98,['pub','restaurant']),pick(1230,1350,99),100);
-   }
-   home(1260,undefined,true);
-  }
+  steps.push({kind,at,deadline,until,expires:until,fixedSlot:true,workId:kind==='work'?c.workId:undefined});
  }
- // Every itinerary has at least four real destinations, including home.
-// Keep the final home trip last; no same-building synthetic work score.
-while(steps.length<4){
- const final=steps.pop(),last=steps.at(-1),at=Math.max(last?.at||600,last?.until||0)+(last?.duration||0)+90;
- const kinds=Object.keys(SERVICE_STAY).filter(k=>serviceWindow(k,day*1440+at));
- const kind=prefer(150+steps.length,kinds.length?kinds:['restaurant']);
- steps.push({kind,at,duration:pick(...SERVICE_STAY[kind],155+steps.length),expires:at+240});
- steps.push({...final,at:at+150});
-}
- // Readiness is based on actual arrival, not a teleport to the next timetable slot.
- let cursor=0;for(const step of steps){step.estimatedAt=Math.max(step.at,cursor);cursor=step.kind==='work'?Math.max(step.estimatedAt,step.until):step.estimatedAt+(step.duration||step.rest||0)+15;}
- return estimatePlanTravel(c,{version:500,token:'500:'+day,day,works,weekend,lifestyle:LIFESTYLES[style].id,style,leave,end,postDelay:10,
-  desiredArrival:workArrival,workId:c.workId,kind:steps.find(s=>SERVICE_STAY[s.kind])?.kind,
-  leisureStart:steps.find(s=>SERVICE_STAY[s.kind])?.at??600,leisureEnd:finishBy,steps:spacedDailyActivities(c,day,steps,works,style)});
-}
-
-
-function estimatePlanTravel(c,plan){
- let cursor=-Infinity,prev=-Infinity;
- for(const step of plan.steps){
-   step.at=Math.max(step.at,cursor,prev+MIN_DAILY_ACTIVITY_GAP);
-   prev=step.at;
-   if(step.kind!=='work')step.deadline=step.at+RESIDENT_TRAVEL_MINUTES;
-   cursor=Math.max(step.until||0,step.at+RESIDENT_TRAVEL_MINUTES+(step.duration||step.rest||0));
- }
- return plan;
+ return {version:533,token:'533:'+day,day,style,lifestyle:['work','social','relax','wealthy'][style],habit,works:style!==3,workId:c.workId,steps};
 }
