@@ -307,7 +307,16 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
  // SM1 touristPlan: deterministic choice of distinct facilities, two passes, service hours and stay range.
  function touristPlan(c,at=d.now,baseId=null){
   const choices=[...buildings.values()].filter(b=>b.id!==baseId&&Object.hasOwn(SERVICE_STAY,CATALOG[b.key].kind));
-  const seed=c.id+(c.nights||0)*137;choices.sort((a,b)=>habitRandom(seed,a.id,6)-habitRandom(seed,b.id,6));
+  const seed=c.id+(c.nights||0)*137;
+   // Stable tourist personality: no saved fields, timers or per-frame work.
+   const roll=habitRandom(c.id,0,71);
+   const preference=roll<.30?['restaurant','park']:roll<.55?['mall','restaurant']:roll<.80?['park','restaurant']:['pub','restaurant'];
+   const ranked=choices.map(b=>{
+    const kind=CATALOG[b.key].kind,rank=preference.indexOf(kind);
+    return {b,score:habitRandom(seed,b.id,6)-(rank===0?.65:rank===1?.30:0)};
+   });
+   ranked.sort((a,b)=>a.score-b.score);
+   for(let i=0;i<choices.length;i++)choices[i]=ranked[i].b;
   const selected=[],used=new Set();let cursor=at;
   for(let pass=0;pass<2&&selected.length<4;pass++)for(const b of choices){
    const kind=CATALOG[b.key].kind;if(selected.some(s=>s.buildingId===b.id)||pass===0&&used.has(kind))continue;
