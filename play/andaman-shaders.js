@@ -109,10 +109,23 @@ vec3 rural(vec2 p,vec3 grass,float n,float grain){
 }
 vec3 ground(vec2 p,float vis){
  vec2 q=(p-area.xy)/area.z+.5;
- float h=texture(shoreMap,q).r;
  vec4 a=texture(groundMap,q);
- float lo=noise2d(p*.052),med=noise2d(p*.63),hi=noise2d(p*6.6);
+ float hi=noise2d(p*6.6);
  float grain=hash(floor(p*83.))-.5;
+ // Opaque R27 asphalt covers the terrain. Skip the grass, parcel, water and
+ // paint work here. Filtered markings and curbs use the normal R28 path.
+ const vec3 asphalt=vec3(48.,54.,62.)/255.;
+ vec2 detailUV=p*(33./256.);
+ vec2 detailDx=dFdx(detailUV),detailDy=dFdy(detailUV);
+ if(a.a>.999&&all(lessThan(abs(a.rgb-asphalt),vec3(.015)))){
+   float fine=textureGrad(noiseMap,detailUV,detailDx,detailDy).r;
+   float grey=dot(asphalt,vec3(.2126,.7152,.0722));
+   vec3 surface=mix(asphalt,vec3(grey),.76)*.92+vec3(.054,.054,.057);
+   surface+=(hi-.5)*.025+(fine-.5)*.042+grain*.022;
+   return surface*sqrt(vec3(.46,.49,.52)+vec3(.78,.76,.73)*.68*vis);
+ }
+ float h=texture(shoreMap,q).r;
+ float lo=noise2d(p*.052),med=noise2d(p*.63);
  float n=lo*.52+med*.29+hi*.19;
  float edge=h+.052*(med-.5)+.041*(hi-.5)+.028*grain;
  vec3 color;

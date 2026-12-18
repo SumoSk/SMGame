@@ -1,14 +1,12 @@
 import {CATALOG,parkingVisuals,lotSlots} from '../core/catalog.js';
 import {point,halfRoad,inside} from '../core/plots.js?v=gw4ghost';
 import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=gw4ghost';
-import {DEFAULT_ROAD_SPECS} from '../core/road-network.js?v=gw4ghost';
 import {architecture} from './architecture.js?v=lab-render1';
 import {FIXED_LIGHT} from './light-clock.js?v=light1';
 import {junctionArt,bendGuide,laneMarkOffsets,terminalArc,junctionBorders,bendLaneMarks} from './road-art.js?v=r18';
 
 // The perspective texture is filtered twice (atlas and screen). Use brighter
 // paint here while keeping the flat map's existing, softer colours.
-const asphaltCache=new WeakMap();
 const atlasInk={
  '#85837e':'#d1d9db', // broken lane lines
  '#a29e91':'#f5f3df', // continuous edge
@@ -68,35 +66,10 @@ export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,y
 
  const c=paint;
  const sm=map.roadStyle==='smcity',laneDash='#85837e';
- const ink=color=>roadClarity&&typeof color==='string'?(atlasInk[color]||color):color;
+ const ink=color=>roadClarity?(atlasInk[color]||color):color;
  const curb=roadClarity?'#b5b4a8':'#777971';
- const pavement=roadClarity?'#404955':'#30363e';
+ const pavement='#30363e';
  const stripe=type=>roadClarity?(type==='large'?.085:type==='medium'?.052:.035):.035;
- // Shade shoulders and wheel paths within the existing asphalt stroke. Only
- // build gradients when the atlas can resolve them, never on a cached frame.
- const asphalt=(line,r,type)=>{
-  if(!roadClarity||!sm||line.kind!=='straight'||dpr*scale<9)return pavement;
-  const cached=asphaltCache.get(line);
-  if(cached?.type===type)return cached.gradient;
-  const {ax,ay,dx,dy}=line;
-  const g=c.createLinearGradient(ax+dy*r,ay-dx*r,ax-dy*r,ay+dx*r);
-  const stop=(offset,color)=>g.addColorStop(.5+.5*offset/r,color);
-  const {oneWay,lanesPerSide,laneWidth}=DEFAULT_ROAD_SPECS[type]||DEFAULT_ROAD_SPECS.small;
-  const lanes=oneWay?lanesPerSide/2:lanesPerSide;
-  for(const sign of [-1,1]){
-   stop(sign*r,'#252e39');
-   stop(sign*(r-.075),pavement);
-   for(let i=0;i<lanes;i++){
-    const center=r-(i+.5)*laneWidth;
-    stop(sign*(center+.09),'#39424d');
-    stop(sign*center,'#434d59');
-    stop(sign*(center-.09),'#39424d');
-   }
-  }
-  stop(0,type==='large'?'#29313b':pavement);
-  asphaltCache.set(line,{type,gradient:g});
-  return g;
- };
  const cs=Math.cos(yaw),sn=Math.sin(yaw);
  c.setTransform(dpr*scale*cs,dpr*scale*tilt*sn,-dpr*scale*sn,dpr*scale*tilt*cs,dpr*ox,dpr*oy);
  c.lineCap='butt';c.lineJoin='round';
@@ -145,7 +118,7 @@ export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,y
   }
  }else for(const [line,r] of rows)road(line,0,r*2+.49,'#859885');
  for(const [line,r] of rows)road(line,0,r*2+(sm?.28:.38),curb);
- for(const [line,r,type] of rows)road(line,0,r*2,asphalt(line,r,type));
+ for(const [line,r] of rows)road(line,0,r*2,pavement);
  // Reserve paint space only after drawing the full pavement. Short links keep
  // their compact crossing, so opposite stop bars cannot reach each other.
  const crossings=new Set();
