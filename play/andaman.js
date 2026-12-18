@@ -1,10 +1,11 @@
-import {vehicleVisualKind} from '../core/vehicle-visuals.js';
+import {vehicleVisualKind,vehicleDisplayColor} from '../core/vehicle-visuals.js';
+import {fleetBatch} from '../render/fleet-selection.js?v=r31';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
 import {renderDistrict,base,markDirty} from '../render/district.js?v=r29-asphalt';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r27-graphics';
 import {random,landscape,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r30-vehicles';
 import {signalVisualGroups} from './signal-visuals.js?v=r18';
-import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r29-asphalt';
+import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r31-fleet';
 
 export function andaman(target){
  const canvas=document.createElement('canvas');
@@ -146,12 +147,34 @@ export function andaman(target){
    G.bindVertexArray(aiMesh.vao);G.drawElementsInstanced(G.TRIANGLES,aiMesh.count,G.UNSIGNED_INT,0,aiCount);
    G.disable(G.BLEND);G.depthMask(true);G.depthFunc(G.LESS);G.bindVertexArray(null);
  }
- const carBatches=Array.from({length:3},(_,kind)=>{
-   const mesh=geometry();mesh.load(vehicle(kind));
+ function carBatch(source){
+   const mesh=geometry();mesh.load(source);
    const buffer=G.createBuffer();G.bindBuffer(G.ARRAY_BUFFER,buffer);
    for(const i of [4,5]){G.enableVertexAttribArray(i);G.vertexAttribPointer(i,4,G.FLOAT,false,32,(i-4)*16);G.vertexAttribDivisor(i,1)}
    return {mesh,buffer,data:new Float32Array(256),used:0};
+ }
+ function reserveCar(b){
+   if(b.used+8>b.data.length){const a=new Float32Array(b.data.length*2);a.set(b.data);b.data=a;}
+   const offset=b.used;b.used+=8;
+   return offset;
+ }
+ function drawBatch(b){
+   G.bindVertexArray(b.mesh.vao);G.bindBuffer(G.ARRAY_BUFFER,b.buffer);
+   G.bufferData(G.ARRAY_BUFFER,b.data.subarray(0,b.used),G.DYNAMIC_DRAW);
+   G.drawElementsInstanced(G.TRIANGLES,b.mesh.count,G.UNSIGNED_INT,0,b.used/8);
+ }
+ // A single soft contact-shadow pass for all detailed cars touching the ground.
+ const contact=carBatch({
+   vertices:new Float32Array([[-1,-1],[1,-1],[1,1],[-1,1]].flatMap(([x,y])=>
+     [x*.34,y*.187,.003,0,0,1,0,0,0,13,x,y])),
+   indices:new Uint32Array([0,1,2,0,2,3])
  });
+ const carBatches=[0,1,2].map(kind=>carBatch(vehicle(kind)));
+ // Load in parallel with the scene. A missing asset must not stop gameplay.
+ let originalVehicle=null;
+ import('../render/original-fleet.js?v=r31').then(fleet=>{
+   originalVehicle=fleet.originalVehicle;
+ }).catch(error=>console.warn('Using simplified SM City vehicles',error));
  // Reuse phase instance buffers until signal state or atlas changes.
  const signalBatches=Array.from({length:6},(_,i)=>{
    const mesh=geometry();mesh.load(trafficSignal(i%3,i>=3));
@@ -263,22 +286,35 @@ export function andaman(target){
    G.enable(G.DEPTH_TEST);G.depthMask(true);G.depthFunc(G.LESS);moodDirty=false;
    moving=!!cars.length;
    if(moving){
-     for(const b of carBatches)b.used=0;
+     contact.used=0;
+     for(const b of carBatches)if(b)b.used=0;
+     const focal=focalLength(h),radius=focal/scale;
+     const lift=v.perspective===false?0:Math.sqrt(1-tilt*tilt);
+     const alongX=Math.sin(yaw)*lift,alongY=Math.cos(yaw)*lift;
      for(const c of cars){
-       const n=(c.color>>>0)||0xf5f0dbff,b=carBatches[vehicleVisualKind(n)];
-       if(b.used+8>b.data.length){const a=new Float32Array(b.data.length*2);a.set(b.data);b.data=a;}
-       const data=b.data;let i=b.used;
-       data[i++]=c.x;data[i++]=c.y;data[i++]=Math.cos(c.angle);data[i++]=Math.sin(c.angle);
+       const n=(vehicleDisplayColor(c.color)>>>0)||0xf5f0dbff;
+       const depth=radius-(c.x-center.x)*alongX-(c.y-center.y)*alongY;
+       const pixels=.56*focal*ratio/Math.max(.01,depth);
+       const slot=originalVehicle?fleetBatch(n,pixels,quality,cars.length):vehicleVisualKind(n);
+       const b=carBatches[slot]??=carBatch(originalVehicle(slot-3));
+       let i=reserveCar(b);
+       const data=b.data,dx=Math.cos(c.angle),dy=Math.sin(c.angle);
+       data[i++]=c.x;data[i++]=c.y;data[i++]=dx;data[i++]=dy;
+       if(slot>=3&&quality!=='low'&&!c.air?.altitude&&pixels>=8){
+         const j=reserveCar(contact),d=contact.data;
+         d[j]=c.x;d[j+1]=c.y;d[j+2]=dx;d[j+3]=dy;
+       }
        const charge=c.air?.air==='warp'?.18+.52*(c.air.fraction||0):0;
        data[i++]=(n>>>24)/255*(1-charge)+charge;data[i++]=(n>>>16&255)/255*(1-charge)+charge;data[i++]=(n>>>8&255)/255*(1-charge)+charge;
        data[i++]=(c.air?.altitude||0)*5;
-       b.used=i;
      }
      G.useProgram(scene.p);G.uniform1i(scene.pass,3);G.depthFunc(G.LESS);
-     for(const b of carBatches)if(b.used){G.bindVertexArray(b.mesh.vao);G.bindBuffer(G.ARRAY_BUFFER,b.buffer);
-       G.bufferData(G.ARRAY_BUFFER,b.data.subarray(0,b.used),G.DYNAMIC_DRAW);
-       G.drawElementsInstanced(G.TRIANGLES,b.mesh.count,G.UNSIGNED_INT,0,b.used/8);
+     if(contact.used){
+       G.depthMask(false);G.enable(G.BLEND);G.blendFunc(G.SRC_ALPHA,G.ONE_MINUS_SRC_ALPHA);
+       drawBatch(contact);
+       G.disable(G.BLEND);G.depthMask(true);
      }
+     for(const b of carBatches)if(b?.used)drawBatch(b);
    }
    // The cached world depth is now present in the same 24-bit attachment.
    if(signalBatches.some(b=>b.count)){

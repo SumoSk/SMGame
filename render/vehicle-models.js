@@ -1,14 +1,5 @@
-import car0 from './vehicles/car-0.js';
-import car1 from './vehicles/car-1.js';
-import car2 from './vehicles/car-2.js';
-import car3 from './vehicles/car-3.js';
-import car4 from './vehicles/car-4.js';
-import car5 from './vehicles/car-5.js';
-import car6 from './vehicles/car-6.js';
-import car7 from './vehicles/car-7.js';
-import car8 from './vehicles/car-8.js';
-import car9 from './vehicles/car-9.js';
+import {fleet} from './original-fleet.js';
 import car10 from './vehicles/car-10.js';
 import car11 from './vehicles/car-11.js';
 import car12 from './vehicles/car-12.js';
-export const VEHICLE_MODELS=[car0,car1,car2,car3,car4,car5,car6,car7,car8,car9,car10,car11,car12];
+export const VEHICLE_MODELS=[...fleet,car10,car11,car12];

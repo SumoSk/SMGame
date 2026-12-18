@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {TOURIST_TAXI_COLOR,vehicleMotionKind} from '../core/vehicle-visuals.js';
 import {createCoreRuntime} from '../core/worker-runtime.js?v=gw4ghost';
 import {PHASE,PATH_STATE,allocateVehicleSlot,insertOccSorted,tryCommitLaneChange,stepTrafficKernelTwoPhase,sampleVehicleWorldPose,CAR_LENGTH,CAR_MIN_GAP} from '../core/traffic-kernel.js?v=gw4ghost';
 import {makeAudit} from '../render/diagnostics.js?v=gw4ghost';
 for(const [file,end] of [['play/city.js','function readParking']])test(file+' early worker frame preserves displayed position and angle',()=>{
  const source=readFileSync(new URL('../'+file,import.meta.url),'utf8');
  const section=source.slice(source.indexOf('let prevPos='),source.indexOf(end));
- let now=0;const c=vm.createContext({performance:{now:()=>now},paused:false,busy:false});
+ let now=0;const c=vm.createContext({TOURIST_TAXI_COLOR,vehicleMotionKind,performance:{now:()=>now},paused:false,busy:false});
  vm.runInContext(section,c);
  function frame(t,x,a){now=t;const f=new Float32Array(6),u=new Uint32Array(f.buffer);f[0]=x;f[1]=4;f[2]=a;u[5]=123;c.receivePoses(f,u,1,[12],{simSeconds:t/1000});}
  frame(100,0,0);frame(133,.3,Math.PI/6);

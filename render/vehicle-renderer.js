@@ -1,6 +1,7 @@
 import {VEHICLE_MODELS} from './vehicle-models.js?v=drive1';
-const COLORS=[0xf5f0dbff,0xe56447ff,0x408cc7ff,0xe4ab47ff,0xced7dbff,0x426173ff,0x9a5449ff,0xedeee6ff];
-export function modelForColor(color){const n=color>>>0,i=COLORS.indexOf(n);return i>=0?i:((n>>>8)^(n>>>16))&7;}
+import {modelForColor} from './fleet-selection.js';
+import {vehicleDisplayColor} from '../core/vehicle-visuals.js';
+export {modelForColor};
 export function createVehicleRenderer(canvas){
  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:true});if(!gl)return null;
  const program=gl.createProgram();
@@ -43,7 +44,7 @@ export function createVehicleRenderer(canvas){
  gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.useProgram(program);
  gl.uniform4f(cam,v.scale,v.tilt,Math.cos(v.yaw),Math.sin(v.yaw));gl.uniform4f(proj,pc.f,pc.R,pc.u,pc.v);gl.uniform2f(screen,v.w,v.h);
  gl.uniform4f(day,light.ambient,light.roof,light.direct,light.bottom);gl.uniform2f(sun,light.dx,light.dy);
- const groups=new Map();for(const c of cars){const id=c.model??modelForColor(c.color),n=c.color>>>0;if(!groups.has(id))groups.set(id,[]);groups.get(id).push(c.x,c.y,Math.cos(c.angle),Math.sin(c.angle),linear(n>>>24),linear((n>>>16)&255),linear((n>>>8)&255));}
+ const groups=new Map();for(const c of cars){const id=c.model??modelForColor(c.color),n=vehicleDisplayColor(c.color)>>>0;if(!groups.has(id))groups.set(id,[]);groups.get(id).push(c.x,c.y,Math.cos(c.angle),Math.sin(c.angle),linear(n>>>24),linear((n>>>16)&255),linear((n>>>8)&255));}
  for(const [id,data] of groups){const m=mesh(id);gl.bindBuffer(gl.ARRAY_BUFFER,m.buffer);attr(0,3,gl.SHORT,false,16,0,0);attr(1,3,gl.SHORT,true,16,6,0);attr(2,4,gl.UNSIGNED_BYTE,true,16,12,0);
  gl.bindBuffer(gl.ARRAY_BUFFER,instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);attr(3,4,gl.FLOAT,false,28,0,1);attr(4,3,gl.FLOAT,false,28,16,1);gl.drawArraysInstanced(gl.TRIANGLES,0,m.count,data.length/7);}
  };

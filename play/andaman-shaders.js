@@ -183,6 +183,10 @@ void main(){
    float alpha=mix(.13,.43,rim);
    frag=vec4(mix(C,vec3(.94,.95,.86),rim*.55),alpha);return;
  }
+ if(mat==13){
+   frag=vec4(.09,.13,.17,.32*(1.-smoothstep(.4,1.,dot(uv,uv))));
+   return;
+ }
  if(mat==10){
    vec2 v=(gl_FragCoord.xy/screen.xy)*2.-1.;
    float d=screen.w>0.?1.-v.y*screen.y*.5*camera.w/(camera.z*screen.w):1.;
