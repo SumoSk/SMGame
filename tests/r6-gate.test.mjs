@@ -1,3 +1,4 @@
+import {TOURIST_TAXI_COLOR} from '../core/vehicle-visuals.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {starterCity,planRoad} from '../play/roads.js';import {planBuilding,lotPortal} from '../play/buildings.js';import {mapOps} from '../render/scenarios.js';
 import {createCoreRuntime} from '../core/worker-runtime.js';import {createLiveIntelligence} from '../core/live-intelligence.js';import {createLiveParking} from '../core/live-parking.js';import {createManagement} from '../play/management.js';import {ensureCityGates,GATE_IN,GATE_OUT} from '../play/city-gate.js';import {decodePlaySave} from '../play/local-save.js';
@@ -13,7 +14,7 @@ test('skip day releases boundary reservations without losing the map or gate fac
 test('tourist enters through the actual bridge, pays once and leaves via gate',()=>{
  const a=sim();let visitor=null;
  for(let i=0;i<40&&!visitor;i++){a.advance(120);visitor=[...a.city.data.people.values()].find(c=>c.tourist);}
- assert.ok(visitor,'tourist arrives');assert.ok(visitor.history.some(h=>h.includes('ประตูเมือง')));assert.equal(visitor.feePeriods.length,1);assert.ok(a.city.data.current.visits>=1);const id=visitor.id;
+ assert.ok(visitor,'tourist arrives');const active=[...a.p.trips.values()].find(t=>t.resident?.cityId===visitor.id);assert.equal(active?active.colorRGBA:a.p.lots.get(visitor.at).bayColors[visitor.bay],TOURIST_TAXI_COLOR);assert.ok(visitor.history.some(h=>h.includes('ประตูเมือง')));assert.equal(visitor.feePeriods.length,1);assert.ok(a.city.data.current.visits>=1);const id=visitor.id;
  // Finish this visit and observe a genuine outgoing trip, not an immediate deletion.
  visitor.tourEnd=a.city.data.now;let sawExit=false;
  for(let i=0;i<120&&a.city.data.people.has(id);i++){a.advance(20);if([...a.p.trips.values()].some(t=>t.to===GATE_OUT&&t.resident.cityId===id))sawExit=true;}

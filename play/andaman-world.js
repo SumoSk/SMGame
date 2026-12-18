@@ -678,7 +678,9 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true){
  for(const d of visibleDecorations(map.decorations||[],cx,cy,radius,detail))appendDecoration(m,d.item,d.detail);
  return m.end();
 }
-export function vehicle(){
+export function vehicle(kind=0){
+ if(kind===1)return legacyTaxi();
+ if(kind===2)return legacyF1();
  const m=new Mesh(),paint=0xffffff;
  m.flat(.022,-.014,.004,.64,.309,0x323338,11);
  m.box(0,0,.024,.57,.255,.105,paint,7);
@@ -692,6 +694,67 @@ export function vehicle(){
    m.box(-.28,j*.085,.094,.018,.071,.041,0xe2472b);
  }
  m.box(0,0,.22,.24,.214,.015,paint,7);
+ return m.end();
+}
+
+// Legacy SM City v7.4.4 low-detail taxi and F1 silhouettes, adapted from
+// dist/renderer3d.js to R29's XY-ground coordinate system and lane envelope.
+function legacyVehicleBuilder(sx,sy,sz,base){
+ const m=new Mesh();
+ const box=(paint,x,y,z,l,h,w)=>{
+   const col=parseInt(paint.slice(1),16),mat=col===0xffffff?7:0;
+   m.box(x*sx,z*sy,Math.max(0,(y-h/2-base)*sz),l*sx,w*sy,h*sz,col,mat);
+ };
+ const wedge=(x0,x1,y0,y1,w0,w1)=>{
+   const point=(x,y,z)=>[x*sx,z*sy,(y-base)*sz],a=point(x0,y0,-w0/2),b=point(x0,y0,w0/2),c=point(x1,y0,w1/2),d=point(x1,y0,-w1/2),e=point(x0,y1,-w0/2),f=point(x0,y1,w0/2),g=point(x1,y1,w1/2),h=point(x1,y1,-w1/2);
+   for(const [A,B,C,D,N] of [[e,h,g,f,[0,0,1]],[a,d,h,e,[0,-1,0]],[b,f,g,c,[0,1,0]],[a,e,f,b,[-1,0,0]],[d,c,g,h,[1,0,0]]])m.quad(A,B,C,D,N,0xffffff,7);
+ };
+ return {m,box,wedge};
+}
+function legacyTaxi(){
+ const {m,box}=legacyVehicleBuilder(.96,.96,.96,.063);
+ box('#ffffff',0,.169,0,.600,.106,.263);
+ box('#ffffff',-.026,.274,0,.330,.125,.224);
+ box('#ffffff',-.237,.224,0,.132,.052,.239);
+ box('#ffffff',.234,.219,0,.126,.044,.237);
+ box('#274353',-.026,.292,0,.322,.073,.227);
+ box('#ffffff',-.026,.361,0,.282,.014,.220);
+ box('#f8faf5',-.026,.402,0,.117,.051,.090);
+ box('#162735',.298,.178,0,.014,.054,.156);
+ box('#d54546',-.307,.202,0,.011,.031,.219);
+ for(const sign of [-1,1]){
+   box('#192b35',-.026,.203,sign*.133,.018,.067,.007);
+   box('#182a36',-.026,.412,sign*.048,.091,.023,.006);
+   for(const xx of [-.186,.184])box('#17232c',xx,.112,sign*.144,.093,.098,.053);
+   box('#fff2cb',.309,.212,sign*.085,.010,.033,.050);
+ }
+ return m.end();
+}
+function legacyF1(){
+ const {m,box,wedge}=legacyVehicleBuilder(.72,.61,.96,.076);
+ wedge(-.29,.055,.135,.202,.175,.158);
+ wedge(.048,.373,.142,.194,.139,.032);
+ box('#ffffff',-.185,.180,0,.245,.075,.158);
+ box('#17212c',-.23,.124,0,.27,.024,.186);
+ box('#0a1722',-.095,.249,0,.190,.012,.116);
+ box('#f4f8ff',-.115,.274,0,.065,.065,.065);
+ box('#121c27',-.070,.308,0,.138,.015,.016);
+ box('#ffffff',-.244,.268,0,.076,.081,.112);
+ box('#ffffff',.386,.114,0,.090,.025,.375);
+ box('#19232e',.423,.104,0,.028,.013,.404);
+ box('#ffffff',.326,.134,0,.041,.013,.321);
+ box('#18212d',-.392,.319,0,.102,.022,.355);
+ box('#ffffff',-.375,.337,0,.080,.014,.321);
+ for(const sign of [-1,1]){
+   box('#ffffff',-.085,.184,sign*.110,.288,.056,.085);
+   box('#1b2734',-.044,.207,sign*.158,.068,.029,.024);
+   box('#222b38',-.115,.127,sign*.154,.256,.016,.053);
+   box('#141d27',.382,.135,sign*.196,.106,.056,.013);
+   box('#17212a',-.393,.307,sign*.175,.110,.084,.015);
+   box('#253544',-.342,.244,sign*.086,.022,.137,.016);
+   box('#171e27',.292,.119,sign*.213,.17,.077,.069);
+   box('#171e27',-.277,.119,sign*.213,.19,.085,.071);
+ }
  return m.end();
 }
 
