@@ -66,6 +66,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
  const d=saved||newLedger(map,seconds?480:360);
  if(d.version!==1||!(d.people instanceof Map)||!(d.opened instanceof Set)||!Number.isFinite(d.money))throw Error('ข้อมูลเมืองรุ่นนี้ไม่สมบูรณ์');
  d.now=d.start+seconds;
+ parking.setTravelOffset?.(d.start);
  d.current.diagnostics??=newDiagnostics();
  d.current.openingMoney??=d.current.total||d.current.spent||d.current.tourism?null:d.money;
  d.current.byKind??={};
@@ -605,8 +606,11 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   const closedDay=dayIndex(d.now)-1;let closingTax=0;
   for(const c of people.values())if(!c.tourist){const r=c.workDays?.[closedDay];closingTax+=r?.missed?250:r?.late?400:500;}
 
-  const net=forfeitIncome?-maintenance:(closingTax+business)*d.factor-maintenance;
-  d.history.unshift({...day,pop,tax:forfeitIncome?0:closingTax*d.factor,maintenance,business:forfeitIncome?0:business*d.factor,net,factor:d.factor,skippedDay:forfeitIncome});
+  const travel=parking.travelReport?.(day.day)??{average:null,count:0,minutes:0};
+  const taxMultiplier=travel.average==null?1:Math.max(0,2-travel.average/360);
+  closingTax=pop*500*taxMultiplier;
+  const net=forfeitIncome?-maintenance:closingTax+business*d.factor-maintenance;
+  d.history.unshift({...day,travel,taxMultiplier,pop,tax:forfeitIncome?0:closingTax,maintenance,business:forfeitIncome?0:business*d.factor,net,factor:d.factor,skippedDay:forfeitIncome});
   if(d.history.length>30)d.history.pop();
   d.money=Math.max(-10000,d.money+net);d.official=effectiveness();d.factor=day.overdue?.5:1;
   log((forfeitIncome?'ข้ามวัน · งดรายได้ภาษีและธุรกิจ · ':'ปิดบัญชีวันที่ '+(day.day+1)+' · ')+money(net));
@@ -758,7 +762,9 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
    for(const i of d.issues.values())complaints[i.kind]=(complaints[i.kind]||0)+i.reports;
    demandCache=Object.fromEntries(['home','work','mall','park','restaurant','pub'].map(k=>[k,capacityNeed(k,complaints)]));nextDemand=d.now+15;
   }
-  const view={demand:demandCache,now:d.now,start:d.start,money:d.money,pop,housing,jobs,employed,unemployed,beds,visitors,tax,maintenance,business,
+  const travel=parking.travelReport?.(current.day)??{average:null,count:0,minutes:0};
+  const taxMultiplier=travel.average==null?1:Math.max(0,2-travel.average/360);
+  const view={travel,taxMultiplier,demand:demandCache,now:d.now,start:d.start,money:d.money,pop,housing,jobs,employed,unemployed,beds,visitors,tax,maintenance,business,
    net:(tax+business)*d.factor-maintenance,current,waiting,roadVehicles:parking.trips.size,factor:d.factor,rating:effectiveness(),performancePenalties:PERFORMANCE_PENALTIES,gateEmigrationEnabled:false,gatePending:pendingGate.size,performance:performanceBreakdown(current),todayRating:score(current),officialRating:d.official,immigrationBlock:immigrationBlock(),level:d.level,peak:d.peak,
    issueCount:d.issues.size,gifts:d.gifts.length,earned:Math.min(d.gifts.length,d.level-d.celebratedThrough),tasks:d.mayor.issues.filter(i=>i.status==='pending').length,
    quota:d.quota,freeTower:d.freeTower,purchased:d.purchased,ai:d.ai,cars:d.cars,tutorialRewards:{...d.tutorialRewards},tutorialSpeedCredit:d.tutorialSpeedCredit===1?1:0,tutorialFleetCredits:{smart:d.tutorialFleetCredits?.smart===1?1:0,fly:d.tutorialFleetCredits?.fly===1?1:0,warp:d.tutorialFleetCredits?.warp===1?1:0}};
