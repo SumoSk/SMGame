@@ -13,10 +13,10 @@ export function ensureCityGates(runtime,parking){
  return true;
 }
 function releaseBay(f,i){if(f?.bayState[i]!==BAY_STATE.OCCUPIED||f.bayOwnerSlot[i]>=0)return false;f.bayState[i]=BAY_STATE.FREE;f.bayColors[i]=0;f.occupiedCount--;f.freeCount++;return true;}
-export function requestGateEntry(parking,id,home){
+export function requestGateEntry(parking,id,home,tourist=false){
  const f=parking.lots.get(GATE_IN);if(!f?.freeCount)return false;
  const bay=seedOccupiedBay(f);if(bay<0)return false;
- if(parking.dispatch(1,GATE_IN,home,{cityId:id,home,at:GATE_IN,bay,gateEntry:true}))return true;
+ if(parking.dispatch(1,GATE_IN,home,{cityId:id,home,at:GATE_IN,bay,gateEntry:true,tourist:!!tourist}))return true;
  releaseBay(f,bay);return false;
 }
 export function clearGateBays(parking){

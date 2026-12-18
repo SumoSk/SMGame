@@ -1,5 +1,6 @@
+import {TOURIST_TAXI_COLOR} from '../core/vehicle-visuals.js';
 import {recordMissionFailure,failureReason} from '../sm1/mission-failures.js?v=r20';
-import {GATE_IN,GATE_OUT,GATES,isGate,requestGateEntry,clearGateBays} from './city-gate.js?v=r14';
+import {GATE_IN,GATE_OUT,GATES,isGate,requestGateEntry,clearGateBays} from './city-gate.js?v=r30-vehicles';
 // City decisions only. LAB owns movement, route selection, queues and parking.
 import {CATALOG} from '../core/catalog.js';
 import {BAY_STATE,seedOccupiedBay} from '../core/parking-sim.js?v=flow2';
@@ -86,7 +87,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
  function admitFromGate(b,tourist=false){
   if(pendingGate.size>=32)return false;
   const id=d.nextId;
-  if(!requestGateEntry(parking,id,b.id))return false;
+  if(!requestGateEntry(parking,id,b.id,tourist))return false;
   d.nextId++;pendingGate.set(id,{id,home:b.id,tourist});return true;
  }
  d.lockedHomes??=new Map();
@@ -158,6 +159,12 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   for(const other of people.values())if(other!==c&&other.tourist&&!other.flight&&other.at===c.at&&other.homeId===c.at&&!other.relocate)held.add(other.bay);
   const valid=i=>staticBay(f,i,claimed)&&!held.has(i);
   return valid(preferred)?preferred:f.bayState.findIndex((v,i)=>valid(i));
+ }
+ function recoverTouristBay(c,t){
+  const f=lots.get(t.from),i=t.restoredBay;
+  if(c.at!==t.from||!staticBay(f,i,parking.capture().claimed))return -1;
+  if(c.at!==c.homeId)parking.rests.set(c.at+':'+i,{...t.resident,at:c.at,bay:i});
+  return i;
  }
  function forgetLostVisitor(c){
   const b=buildings.get(c.homeId);if(b)b.occupants--;
@@ -348,7 +355,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
  }
  function startVisitor(c,bay){
   const duration=Math.round(300+habitRandom(c.id,Math.floor(d.now),3)*300);
-  c.bay=bay;c.tourDuration=duration;c.tourEnd=d.now+duration;c.nights=0;c.enteredAt=d.now;
+  c.bay=bay;const f=lots.get(c.at);if(f&&bay>=0)f.bayColors[bay]=TOURIST_TAXI_COLOR;c.tourDuration=duration;c.tourEnd=d.now+duration;c.nights=0;c.enteredAt=d.now;
   c.feePeriods=[];c.maxNights=0;c.wantsHotel=false;touristCharge(c);d.current.visits++;c.plan=tourSteps(c);c.index=0;
  }
  function removePerson(c){
@@ -361,12 +368,14 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   }
  }
  function retire(c){
-  const f=lots.get(c.homeId);if(!f)return false;
+  const from=c.tourist&&gateMode?c.at:c.homeId,f=lots.get(from);if(!f)return false;
   const claimed=parking.capture().claimed;
   const i=c.tourist?c.bay:f.bayState.findIndex((v,k)=>v===BAY_STATE.OCCUPIED&&f.bayOwnerSlot[k]<0&&!claimed.has(f.id+':'+k));
-  if(!staticBay(f,i,claimed))return false;
+  const rest=parking.rests.get(from+':'+i);
+  const ownedAway=rest?.cityId===c.id&&f.bayState[i]===BAY_STATE.OCCUPIED&&f.bayOwnerSlot[i]<0&&!claimed.has(from+':'+i);
+  if(c.tourist&&from!==c.homeId?!ownedAway:!staticBay(f,i,claimed))return false;
   if(gateMode){
-   if(!parking.dispatch(1,c.homeId,GATE_OUT,{cityId:c.id,home:c.homeId,at:c.homeId,bay:i,agent:c.agent,gateOut:true}))return false;
+   if(!parking.dispatch(1,from,GATE_OUT,{cityId:c.id,home:c.homeId,at:from,bay:i,agent:c.agent,gateOut:true,tourist:!!c.tourist}))return false;
    c.flight={kind:'gateOut',to:GATE_OUT,deadline:Infinity};releaseService(c);releaseHotel(c);return true;
   }
   f.bayState[i]=BAY_STATE.FREE;f.bayColors[i]=0;f.freeCount++;f.occupiedCount--;removePerson(c);return true;
@@ -432,7 +441,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   if(t.resident?.gateOut){
    if(!c)return;c.flight=null;
    if(bay>=0){parking.rests.delete(GATE_OUT+':'+bay);removePerson(c);}
-   else{c.retiring=true;c.problem='ยังออกจากเมืองไม่ได้';if(c.tourist){c.bay=findStaticBay(c,t.state==='queued'?t.fromBay:undefined);if(c.bay<0&&reason!=='parking_demolished'){forgetLostVisitor(c);return;}}schedule(c,d.now+5);}
+   else{c.retiring=true;c.problem='ยังออกจากเมืองไม่ได้';if(c.tourist){c.bay=recoverTouristBay(c,t);if(c.bay<0&&reason!=='parking_demolished'){forgetLostVisitor(c);return;}}schedule(c,d.now+5);}
    return;
   }
   if(!c||!c.flight)return;
@@ -453,7 +462,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
    releaseService(c);releaseHotel(c);c.sleepUntil=null;
    if(!a.recorded){diagnostic(c,'failed',a.kind);result(c,a.kind,'missed',c.problem==='รถติดจนใช้บริการไม่ทัน'?c.problem:'การเดินทางไม่สำเร็จ');}
    if(c.tourist||c.at!==c.homeId){
-    c.bay=findStaticBay(c,t.state==='queued'?t.fromBay:undefined);
+    c.bay=c.tourist?recoverTouristBay(c,t):findStaticBay(c,t.state==='queued'?t.fromBay:undefined);
     if(c.tourist&&c.bay<0){forgetLostVisitor(c);return;}
     if(c.bay>=0&&c.at!==c.homeId)parking.rests.set(c.at+':'+c.bay,{...t.resident,at:c.at,bay:c.bay});
    }
@@ -489,7 +498,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
     c.retiring=true;releaseService(c);releaseHotel(c);c.plan=null;
    }
   }
-  if(c.at===c.homeId&&c.retiring&&(c.tourist||PERFORMANCE_PENALTIES)){
+  if(c.retiring&&((c.tourist&&gateMode)||c.at===c.homeId&&(c.tourist||PERFORMANCE_PENALTIES))){
    if(!retire(c))schedule(c,d.now+5);
    return;
   }
@@ -539,7 +548,11 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
    from.near??={};
    options=from.near[kind]??=(byKind.get(kind)||[]).filter(b=>b.id!==c.at)
     .sort((a,b)=>distance(from,a)-distance(from,b));
-   if(c.tourist&&step.buildingId!=null)options=options.filter(b=>b.id===step.buildingId);
+   if(c.tourist&&step.buildingId!=null){
+    const visited=new Set(c.plan.steps.slice(0,c.index).map(s=>s.buildingId));
+    options=options.filter(b=>b.id===step.buildingId||b.id!==c.homeId&&!visited.has(b.id));
+    options=[...options].sort((a,b)=>(b.id===step.buildingId)-(a.id===step.buildingId));
+   }
    if(!serviceWindow(kind,d.now)){options=[];reason='ปิดบริการ';}
   }
   let routeChecks=0,capacityFound=false;
@@ -548,8 +561,9 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
    if(!f.freeCount||(!work&&!home&&(serviceFree(b)<=0||f.freeCount<=Math.max(0,CATALOG[b.key].jobs-b.workers)))){reason='ที่จอดเต็ม';continue;}
    capacityFound=true;
    if(++routeChecks>3)break;
-   const resident={home:c.homeId,at:c.at,agent:c.agent,cityId:c.id,tech:c.tech,bay:c.at===c.homeId&&!c.tourist?undefined:c.bay};
+   const resident={home:c.homeId,at:c.at,agent:c.agent,cityId:c.id,tech:c.tech,tourist:!!c.tourist,bay:c.at===c.homeId&&!c.tourist?undefined:c.bay};
    if(!parking.dispatch(1,c.at,b.id,resident)){reason='ไม่มีเส้นทาง';continue;}
+   if(c.tourist&&!home&&!work)step.buildingId=b.id;
    releaseService(c);releaseHotel(c);if(!work&&!home){claim(serviceClaims,b.id,c);c.serviceId=b.id;}
    readiness(c,step,'ready',kind);
    countDay('tripsStarted');c.flight={kind,deadline,to:b.id,service:!work&&!home,tourFeePeriod:c.tourist?c.feePeriods?.length-1:undefined,until:step.until?base+step.until:0,duration:step.duration||step.rest||0};

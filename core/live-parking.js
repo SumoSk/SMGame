@@ -1,3 +1,4 @@
+import {TOURIST_TAXI_COLOR} from './vehicle-visuals.js';
 import {buildBays} from './plots.js?v=gw4ghost';
 import {CATALOG} from './catalog.js';
 import {dailyPlan,activityTargets,DAY_START} from './daily-routine.js?v=drive1';
@@ -59,18 +60,19 @@ export function createLiveParking(intel,journeyResult=null){
   if(f&&b>=0&&f.bayState[b]===BAY_STATE.OCCUPIED){f.bayOwnerSlot[b]=-1;f.bayOwnerToken[b]=0;}
   mgr.resFacility[s]=-1;mgr.resBayIdx[s]=-1;mgr.resToken[s]=0;mgr.resTripGen[s]=0;mgr.lotPhase[s]=LOT_CAR_PHASE.NONE;mgr.lotFacility[s]=-1;mgr.lotTripGen[s]=0;recycle(s);
  }
- function restoreColor(f,color){if(!f)return false;const b=seedOccupiedBay(f);if(b<0)return false;f.bayColors[b]=color;return true;}
+ function restoreBay(f,color){if(!f)return -1;const b=seedOccupiedBay(f);if(b>=0)f.bayColors[b]=color;return b;}
+ function restoreColor(f,color){return restoreBay(f,color)>=0;}
  function failure(t,reason,restore=true,notify=true){
-  if(!trips.has(t.agent))return;trips.delete(t.agent);releaseDest(t);
+  if(!trips.has(t.agent))return;trips.delete(t.agent);releaseDest(t);t.restoredBay=-1;
   const q=departures.get(t.from);if(q){const i=q.indexOf(t);if(i>=0)q.splice(i,1);}
   if(t.state==='air')airborne.delete(t);else claimed.delete(key(t.from,t.fromBay));
   if(t.sourceSlot>=0&&sourceBySlot.get(t.sourceSlot)===t){
    const s=t.sourceSlot,fac=lots.get(t.from);sourceBySlot.delete(s);
    // Roll back departure to the original bay, never fabricate a free bay.
    cancelParkingVehicle(mgr,s,gen[s]);recycle(s);
-   if(restore&&fac){if(!restoreColor(fac,t.colorRGBA))lost++;}else if(restore)lost++;
-  }else if(restore&&(t.state==='road'||t.state==='air')){const fac=lots.get(t.from);if(!restoreColor(fac,t.colorRGBA))lost++;}
-  else if(restore&&t.state==='parking'){const fac=lots.get(t.from);if(!restoreColor(fac,t.colorRGBA))lost++;}
+   if(restore&&fac){t.restoredBay=restoreBay(fac,t.colorRGBA);if(t.restoredBay<0)lost++;}else if(restore)lost++;
+  }else if(restore&&(t.state==='road'||t.state==='air'||t.state==='parking')){t.restoredBay=restoreBay(lots.get(t.from),t.colorRGBA);if(t.restoredBay<0)lost++;}
+  else if(restore&&t.state==='queued'){const f=lots.get(t.from);if(f?.bayState[t.fromBay]===BAY_STATE.OCCUPIED&&f.bayOwnerSlot[t.fromBay]<0)t.restoredBay=t.fromBay;}
   evicted++;evictionReasons[reason]=(evictionReasons[reason]||0)+1;event('EVICTED',t,{reason});if(notify)journeyResult?.(t,-1,reason);
  }
  function availableBay(f){for(let b=0;b<f.capacity;b++)if(f.bayState[b]===BAY_STATE.OCCUPIED&&!claimed.has(key(f.id,b)))return b;return -1;}
@@ -123,12 +125,13 @@ export function createLiveParking(intel,journeyResult=null){
   if(all&&all.length<2)return 0;
   for(let i=0;i<count;i++){
    let src=fromId?lots.get(fromId):null,dst=toId?lots.get(toId):null;
+   const warp=resident?.tech==='warp'&&!!fromId&&!!toId&&!resident.tourist;
    if(!fromId){const start=(serial*17+i*7)%all.length;for(let j=0;j<all.length;j++){const f=all[(start+j)%all.length];if(f.id!==toId&&availableBay(f)>=0){src=f;break;}}}
-   if(!src||!bound(src.id))break;const bay=resident?.bay??availableBay(src);if(bay<0||src.bayState[bay]!==BAY_STATE.OCCUPIED||claimed.has(key(src.id,bay)))break;
+   if(!src||(!warp&&!bound(src.id)))break;const bay=resident?.bay??availableBay(src);if(bay<0||src.bayState[bay]!==BAY_STATE.OCCUPIED||claimed.has(key(src.id,bay)))break;
    let path;
-   if(resident&&(!dst||dst.freeCount<1||!bound(dst.id)||!(path=intel.route(bound(src.id),bound(dst.id),resident.agent||serial))))break;
+   if(resident&&(!dst||dst.freeCount<1||(!warp&&(!bound(dst.id)||!(path=intel.route(bound(src.id),bound(dst.id),resident.agent||serial,!!resident.tourist))))))break;
    if(!toId){const start=(serial*31+i*11)%all.length;for(let j=0;j<all.length;j++){const f=all[(start+j)%all.length];if(f.id!==src.id&&f.freeCount>0){dst=f;break;}}}
-   if(!dst||!bound(dst.id)||src.id===dst.id)break;
+   if(!dst||(!warp&&!bound(dst.id))||src.id===dst.id)break;
    if(dst.freeCount<=0){
     // Overflow is a real alternate facility with a free bay and reachable route.
     const other=all.filter(f=>f.id!==src.id&&f.id!==dst.id&&f.freeCount>0).sort((a,b)=>Math.hypot(a.x-dst.x,a.y-dst.y)-Math.hypot(b.x-dst.x,b.y-dst.y)).find(f=>intel.route(bound(src.id),bound(f.id),serial));
@@ -140,7 +143,8 @@ export function createLiveParking(intel,journeyResult=null){
    rests.delete(key(src.id,bay));if(resident)t.resident={...resident,agent};
    trips.set(agent,t);destBySlot.set(s,t);
    const tech=resident?.tech;
-   if(tech)t.colorRGBA=({speed:0xff1744ff,smart:0x00bfffff,fly:0xffe600ff,warp:0xb34affff})[tech]||t.colorRGBA;
+   if(resident?.tourist)t.colorRGBA=TOURIST_TAXI_COLOR;
+   else if(tech)t.colorRGBA=({speed:0xff1744ff,smart:0x00bfffff,fly:0xffe600ff,warp:0xb34affff})[tech]||t.colorRGBA;
    if(tech==='fly'||tech==='warp')takeOff(t,src,dst,path);
    else{claimed.add(key(src.id,bay));departures.get(src.id).push(t);}
    issued++;done++;
@@ -325,7 +329,7 @@ export function createLiveParking(intel,journeyResult=null){
    if(f.parallelExit)candidates.sort((a,b)=>a.d-b.d||a.i-b.i);
    const index=candidates.find(t=>canStartParkingExit(mgr,f,t.bay))?.i??-1;if(index<0)continue;
    const t=q[index],from=bound(id),to=bound(t.to);
-   if(!from||!to||!intel.route(from,to,t.agent)){failure(t,'no_route');continue;}
+   if(!from||!to||!intel.route(from,to,t.agent,!!t.resident?.tourist)){failure(t,'no_route');continue;}
    const s=alloc();if(s<0)continue;
    if(!claimOccupiedBay(mgr,id,t.fromBay,s,gen[s])||!requestParkingExit(mgr,id,s)){cancelParkingVehicle(mgr,s,gen[s]);recycle(s);failure(t,'source_bay_invalid');continue;}
    q.splice(index,1);t.sourceSlot=s;t.state='departing';sourceBySlot.set(s,t);event('LEAVING BAY',t);
@@ -350,7 +354,7 @@ export function createLiveParking(intel,journeyResult=null){
     getTripGen:s=>gen[s],canApproachExit:(s,id)=>canMerge(id,s),
     tryReenterRoad:(s,id)=>{
      const t=sourceBySlot.get(s);if(!t)return true;if(!canMerge(id,s))return false;
-     const from=bound(id),to=bound(t.to),path=from&&to?intel.route(from,to,t.agent):null;if(!path){failed.push(t);return false;}
+     const from=bound(id),to=bound(t.to),path=from&&to?intel.route(from,to,t.agent,!!t.resident?.tourist):null;if(!path){failed.push(t);return false;}
      const tech=t.resident?.tech;
      const road=r.spawnTrip({agentId:t.agent,fromPortalId:id,toPortalId:t.to,groupPath:path,colorRGBA:t.colorRGBA,
       speedMul:tech==='speed'||tech==='smart'?3:1,canOvertake:tech!=='speed'});

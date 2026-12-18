@@ -13,7 +13,7 @@ export function createLiveIntelligence(){
   const blocker={blockerSlot:-1};
   function reset(i){li.mergeIntentLane[i]=-1;li.mergeIntentUrgency[i]=0;li.lastLaneChangeAt[i]=-999;flow.lastRerouteAt[i]=-999;guard.stalledSec[i]=0;guard.cycleStrikes[i]=0;guard.lastSoftBreakAt[i]=-999;guard.relaxBoxClearanceUntil[i]=-1;clearVehicleBlocker(guard,i);urgency[i]=0;progress[i]=0;}
   function reroute(i,now){counters.routeChecks++;const r=evaluateDynamicRerouteForVehicle(rt.soa,net,flow,ws,i,now);if(r.rerouted){counters.reroutes++;note('REROUTE',i,'saved '+r.savedCost.toFixed(2));}return r.rerouted;}
-  function route(from,to,seed){
+  function route(from,to,seed,strictCurb=false){
     const loop=from.exitGroupId===to.entryGroupId&&from.exitS>to.entryS;
     const options={mustLoop:loop,seedInt:seed};
     const base=findDynamicRoute(net,flow,ws,from.exitGroupId,to.entryGroupId,options)?.path;
@@ -31,7 +31,9 @@ export function createLiveIntelligence(){
       return false;
     }
     if(allowed(base[0],base[1])&&allowed(base[base.length-2],base[base.length-1]))return base;
-    return findDynamicRoute(net,flow,ws,from.exitGroupId,to.entryGroupId,{...options,allowTransition:allowed})?.path||base;
+    const alternate=findDynamicRoute(net,flow,ws,from.exitGroupId,to.entryGroupId,{...options,allowTransition:allowed})?.path;
+    if(!strictCurb)return alternate||base;
+    return alternate&&alternate.length>=2&&allowed(alternate[0],alternate[1])&&allowed(alternate[alternate.length-2],alternate[alternate.length-1])?alternate:null;
   }
   return {counters,events,route,
     capture(){return {flow,li,guard,gen,urgency,progress,counters,events};},

@@ -1,3 +1,4 @@
+import {TOURIST_TAXI_COLOR,vehicleMotionKind,vehicleDisplayColor} from '../core/vehicle-visuals.js';
 import {pickSignal,signalOutline,junctionBounds} from './signal-hit.js?v=r18';
 import {nextDrawTime,overlayDpr,panAnchor} from './frame-pacing.js';
 import {hasDecoration,decorationPoint,strokePoints,cellKey,MAX_DECORATIONS,MAX_HIDDEN_CELLS} from '../sm1/decoration.js';
@@ -211,13 +212,14 @@ function receivePoses(f,u,count,ids,s){
     const o=i*6,id=ids[i];
     if(id)recordPose(index++,id,f[o],f[o+1],f[o+2],u[o+5],0);
   }
-  for(const v of s?.lotCars||[])if(v.agent)recordPose(index++,v.agent,v.x,v.y,v.angle,v.colorRGBA,1);
+  for(const v of s?.lotCars||[])if(v.agent)recordPose(index++,v.agent,v.x,v.y,v.angle,v.colorRGBA,vehicleMotionKind(v));
 }
 function pose(id,x,y,a,kind,color,t,out=drawnPose){
   out.x=x;out.y=y;out.angle=a;
   if(!id)return out;
   const p=prevPos.get(id),n=nextPos.get(id);
-  if(!p||!n||p.color!==color||n.color!==color)return out;
+  if(!p||!n||p.color!==color||n.color!==color||kind===3||p.kind===3||n.kind===3)return out;
+  if((color>>>0)===TOURIST_TAXI_COLOR&&(p.kind!==kind||n.kind!==kind))return out;
   const dx=x-p.x,dy=y-p.y,same=p.kind===kind;
   const limit=same?Math.min(2.5,Math.max(1.2,poseSimSpan*8.0)):.8;
   if(dx*dx+dy*dy>limit*limit)return out;
@@ -320,7 +322,7 @@ function fail(message) {
 }
 
 
-const engine = createCoreBridge(new URL('./city-worker.js?v=r26-mayor', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r30-vehicles', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -982,14 +984,14 @@ function collectCars(v,now){
   const draw=(x,y,a,color,id=0,kind=0,air=null)=>{
     if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(a))return;
     const p=pose(id,x,y,a,kind,color,now);
-    if(inView(p.x,p.y))cars.push({x:p.x,y:p.y,angle:p.angle,color:(color>>>0)===0xb34affff?0x00ff66ff:color,air,id});
+    if(inView(p.x,p.y))cars.push({x:p.x,y:p.y,angle:p.angle,color:vehicleDisplayColor(color),air,id});
   };
   for(const l of map.lots){
     const p=parkingViews.get(l.id);if(!p||!inView(l.x,l.y,Math.hypot(CATALOG[l.key].plotWidth,CATALOG[l.key].plotHeight)/2+2))continue;
     let bays=parkedGeometry.get(l);if(!bays){bays=lotSlots(l).map(b=>({...point(l,b.u,b.v),angle:l.angle+Math.sign(b.v-b.aisle)*Math.PI/2}));parkedGeometry.set(l,bays);}
     for(let i=0;i<bays.length;i++)if(p.states[i]===2&&!(p.movingBays||[p.movingBay]).includes(i)){const b=bays[i];draw(b.x,b.y,b.angle,p.colors[i]);}
   }
-  for(const l of lotCars)draw(l.x,l.y,l.angle,l.colorRGBA,l.agent,1,l.air?l:null);
+  for(const l of lotCars)draw(l.x,l.y,l.angle,l.colorRGBA,l.agent,vehicleMotionKind(l),l.air?l:null);
   const {f32,u32,count}=engine.getRenderViews();
   for(let i=0;f32&&i<count;i++){const k=i*6;draw(f32[k],f32[k+1],f32[k+2],u32[k+5],roadIds?.[i],0);}
   return cars;
