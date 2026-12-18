@@ -1,4 +1,4 @@
-import {R22_EN} from './locales/r22.js?v=r33';
+import {R22_EN} from './locales/r22.js?v=r33.1';
 import {R21_EN} from './locales/r21.js?v=r21';
 // 7.4 preview: presentation-only localization. Never translate save data or game identifiers.
 import {R19_EN} from './locales/r19.js?v=r19';
@@ -8,7 +8,7 @@ const KEY='smcity-language-v1';
 let language='th',observer=null,dialog=null;
 const originals=new WeakMap(),attributeOriginals=new WeakMap();
 const ATTRS=['title','aria-label','placeholder','alt'];
-const roots=["tools","subcategories","buildVariantPopup","dialogContent","inspectContent","toast","citySummaryStats","cityCommandBar","cityQuickModes","cityLevelButton","cityAdvisor","citizensDashboard","touristsDashboard","lessonChoice","planningCoverageControls","toggleDock","missionFailureSummary","missionFailureNotice","cityAiQuotaButton","day","moneyDelta","status","news","hint","mayorRail","mayorScoreHud","mayorPanel","missionDailyAuto","cityLesson","demand","buildDock","buildingQuickActions","landscapeQuickActions","memberGate","cityLevelCelebration","cityName","citySub","cityLeftRail","creatorMenu","trafficPairDashboard","aiPinPopover","missionSuccessCount","missionFailedCount","missionMoodCollector","missionSuccessDetails","missionFailedDetails","cameraRotateHint","mapLabel","developerChatDialog","developerChatOpen","smcityCreator","guide","cancelMoveBuilding"];
+const roots=["tools","subcategories","buildVariantPopup","dialogContent","inspectContent","toast","citySummaryStats","cityCommandBar","cityQuickModes","cityLevelButton","cityAdvisor","citizensDashboard","touristsDashboard","lessonChoice","planningCoverageControls","toggleDock","missionFailureNotice","cityAiQuotaButton","day","moneyDelta","status","news","hint","mayorRail","mayorScoreHud","mayorPanel","missionDailyAuto","cityLesson","demand","buildDock","buildingQuickActions","landscapeQuickActions","memberGate","cityLevelCelebration","cityName","citySub","cityLeftRail","creatorMenu","trafficPairDashboard","aiPinPopover","travelTotalCount","travelActiveCount","missionMoodCollector","travelTotalDetails","travelActiveDetails","cameraRotateHint","mapLabel","developerChatDialog","developerChatOpen","smcityCreator","guide","cancelMoveBuilding"];
 const skip='script,style,[contenteditable],#smcityLanguageDialog,[data-no-localize]';
 const days={'จันทร์':'Monday','อังคาร':'Tuesday','พุธ':'Wednesday','พฤหัส':'Thursday','ศุกร์':'Friday','เสาร์':'Saturday','อาทิตย์':'Sunday','วันจันทร์':'Monday','วันอังคาร':'Tuesday','วันพุธ':'Wednesday','วันพฤหัสบดี':'Thursday','วันศุกร์':'Friday','วันเสาร์':'Saturday','วันอาทิตย์':'Sunday','จ.':'Mon','อ.':'Tue','พ.':'Wed','พฤ.':'Thu','ศ.':'Fri','ส.':'Sat','อา.':'Sun'};
 // 7.4 hotfix: composed UI text, not simulation or saved identifiers.
@@ -280,6 +280,10 @@ export function englishText(value){
  if(out===undefined){
   const tax=trimmed.match(/^(ภาษี|อัตราภาษี|ภาษีประมาณการ) ([0-9.,]+%)$/);
   if(tax)return value.replace(trimmed,(tax[1]==='ภาษีประมาณการ'?'Est. tax ':'Tax ')+tax[2]);
+  const avg=trimmed.match(/^([0-9.,]+) นาที ÷ ([0-9,]+) เที่ยว$/);
+  if(avg)return value.replace(trimmed,avg[1]+' min ÷ '+avg[2]+(avg[2]==='1'?' trip':' trips'));
+  const longest=trimmed.match(/^(#[0-9,]+ · (?:≥ )?[0-9.,]+) นาที$/);
+  if(longest)return value.replace(trimmed,longest[1]+' min');
   const trips=trimmed.match(/^([0-9,]+) เที่ยว · จบแล้ว ([0-9,]+) · ค้าง ([0-9,]+) · ยกเลิก ([0-9,]+)$/);
   if(trips)return value.replace(trimmed,trips[1]+' trips · '+trips[2]+' completed · '+trips[3]+' active · '+trips[4]+' cancelled');
   const reasons={'ไม่ทราบสาเหตุย้อนหลัง':'Unknown historical reason','ข้อมูลก่อนเริ่มบันทึกสาเหตุ':'Recorded before failure logging','หุบสาเหตุไม่สำเร็จ':'Collapse failure reasons','แสดงสาเหตุไม่สำเร็จ':'Show failure reasons','ยกเลิกกิจกรรม':'Activity cancelled','ไม่สามารถใช้บริการได้':'Service unavailable','เวลาใช้บริการไม่เพียงพอก่อนปิด':'Not enough time before closing','สถานบริการปิดแล้ว':'Venue closed','ถึงหลังเวลาที่กำหนด':'Arrived after the deadline','เลยเวลาทำกิจกรรม':'Activity deadline passed','เดินทางไม่ทันก่อนสิ้นวัน':'Did not arrive before day end','การเดินทางไม่สำเร็จ':'Trip failed','ไม่มีอาคาร':'No building available','ปิดบริการ':'Service closed','ระบบควบคุมสัญญาณจราจรอัจฉริยะ':'Intelligent traffic signal control','จุด':'credits','ครั้ง':'times'};

@@ -69,10 +69,20 @@ els.travelTax=new E('travelTax');
 for(const width of [390,844,1366]){
  globalThis.innerWidth=width;
  const travel={average:180,count:2,completed:1,active:1,cancelled:0,minutes:360,byKind:{resident:{count:2,average:180}}};
- p.update({money:500000,now:900,pop:6,visitors:0,level:1,peak:6,gifts:0,ai:1,unemployed:0,jobs:4,quota:{},freeTower:0,current:{day:1,ontime:0,total:0},travel,taxMultiplier:1.5,history:[{day:0,travel,taxMultiplier:1.5}],demand:{},performance:{}});
+ p.update({money:500000,now:900,pop:6,visitors:0,level:1,peak:6,gifts:0,ai:1,unemployed:0,jobs:4,quota:{},freeTower:0,current:{day:1,ontime:7,total:13},travel,taxMultiplier:1.5,history:[{day:0,ontime:8,total:15,travel,taxMultiplier:1.5}],demand:{},performance:{}});
  assert.equal(els.missionMoodValue.textContent,'180 นาที');assert.equal(els.travelTax.textContent,'ภาษี 150%');
- els.missionMoodCollector.onclick();
- assert.match(els.dialogContent.innerHTML,/180.0 นาที/);assert.match(els.dialogContent.innerHTML,/จบแล้ว 1 · ค้าง 1/);
+ assert.equal(els.travelTotalCount.textContent,'2');assert.equal(els.travelActiveCount.textContent,'1');
+ for(const btn of [els.missionMoodCollector,els.travelTotalDetails,els.travelActiveDetails]){
+  btn.onclick();
+  assert.match(els.dialogContent.innerHTML,/บันทึกเมือง วันที่ 2/);
+  assert.match(els.dialogContent.innerHTML,/180.0 นาที/);
+  assert.match(els.dialogContent.innerHTML,/360.0 นาที ÷ 2 เที่ยว/);
+  assert.match(els.dialogContent.innerHTML,/ระหว่างทาง/);
+  assert.doesNotMatch(els.dialogContent.innerHTML,/สำเร็จ|ผลภารกิจ|Performance/);
+  click('dialogContent',{report:'previous'});
+  assert.match(els.dialogContent.innerHTML,/บันทึกเมือง วันที่ 1/);
+  assert.doesNotMatch(els.dialogContent.innerHTML,/สำเร็จ|ผลภารกิจ|Performance/);
+ }
  click('dialogContent',{report:'history'});assert.match(els.dialogContent.innerHTML,/วันที่ 1 · 2 เที่ยว/);
  p.show('level');assert.doesNotMatch(els.dialogContent.innerHTML,/80%/);
 }

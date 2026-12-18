@@ -1,5 +1,5 @@
 import {labels} from '../play/city-rules.js?v=r20';
-export function failureReason(outcome,reason){return reason||(outcome==='late'?'ถึงหลังเวลาที่กำหนด':outcome==='unavailable'?'ไม่สามารถใช้บริการได้':outcome==='cancelled'?'ยกเลิกกิจกรรม':'ไม่สำเร็จภายในเวลาที่กำหนด');}
+export function failureReason(outcome,reason){return reason||(outcome==='late'?'ถึงหลังเวลาที่กำหนด':outcome==='unavailable'?'ไม่สามารถใช้บริการได้':outcome==='cancelled'?'ยกเลิกกิจกรรม':'เลยเวลาทำกิจกรรม');}
 export function recordMissionFailure(day,kind,outcome,reason){
  if(outcome==='ontime')return;
  const raw=failureReason(outcome,reason),record=(day.outcomeDetails??={}).failed??={count:0,groups:[]};

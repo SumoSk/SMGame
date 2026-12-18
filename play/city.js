@@ -5,11 +5,11 @@ import {hasDecoration,decorationPoint,strokePoints,cellKey,MAX_DECORATIONS,MAX_H
 import {icon,labeled} from './legacy-icons.js?v=1';
 import {floatPlacement} from './ui-layout.js?v=1';
 import {createMoodOverlay} from './mood-overlay.js?v=andaman-only1';
-import {createEffects} from '../sm1/effects.js?v=r20';
+import {createEffects} from '../sm1/effects.js?v=r33.1';
 import {setupCloud} from '../sm1/account.js?v=r33';
 import {creatorActivity} from '../sm1/creator.js?v=r24-saves1';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r33';
-import {cityPanel} from '../sm1/ui.js?v=r33';
+import {cityPanel} from '../sm1/ui.js?v=r33.1';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r26-mayor';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=r27-graphics';
@@ -286,7 +286,7 @@ const moodBtn=get('toggleCarDiamonds'),themeBtn=get('toggleEyeComfort');
 let moodVisible=true;
 try{moodVisible=localStorage.getItem('smcity2-mood-visible')!=='off';}catch(_){}
 function syncMood(){
- moodBtn.setAttribute('aria-pressed',String(moodVisible));moodBtn.title=moodVisible?'ซ่อนสถานะรถ อาคาร และเอฟเฟกต์ภารกิจ':'แสดงสถานะรถ อาคาร และเอฟเฟกต์ภารกิจ';
+ moodBtn.setAttribute('aria-pressed',String(moodVisible));moodBtn.title=moodVisible?'ซ่อนสถานะรถ อาคาร และข้อมูลการเดินทาง':'แสดงสถานะรถ อาคาร และข้อมูลการเดินทาง';
  moodBtn.setAttribute('aria-label',moodBtn.title);get('toggleCarDiamondsText').textContent=moodVisible?'ซ่อนสถานะ':'สถานะอีโมจิ';
  if(!moodVisible){mood.clear();effects.clearMood();}
 }
@@ -322,7 +322,7 @@ function fail(message) {
 }
 
 
-const engine = createCoreBridge(new URL('./city-worker.js?v=r33', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r33.1', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
