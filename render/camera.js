@@ -17,6 +17,9 @@ export function clampTilt(t){return Math.max(.30,Math.min(1,t));}
 
 // SM CITY main-game camera: vertical FOV 35°, azimuth 45°, elevation 50°.
 export const CITY_YAW=Math.PI/4;
+// New-city view: focus the island-side starter road endpoint at (195,55).
+export const CITY_START_CENTER=Object.freeze({x:195,y:48});
+export const cityStartScale=(w,h)=>Math.min(76,Math.max(0,1.5*Math.min(w/73,h/100)));
 export const CITY_TILT=Math.sin(50*Math.PI/180);
 export const MIN_CITY_TILT=Math.sin(35*Math.PI/180);
 export const MAX_CITY_TILT=Math.sin(78*Math.PI/180);

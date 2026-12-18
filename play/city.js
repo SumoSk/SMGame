@@ -11,7 +11,7 @@ import {downloadBackup,openBackup} from '../sm1/backup.js?v=r15';
 import {cityPanel} from '../sm1/ui.js?v=r26-mayor';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r26-mayor';
-import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=persp1';
+import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=r27-graphics';
 import {coast,islandScale} from './phuket-coast.js?v=island4';
 import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
@@ -91,7 +91,7 @@ const cityClock=query('#city-clock');
 const lotButton=query('#lot-build'),catalog=query('#lot-catalog'),lotConfirm=query('#lot-confirm');
 let hoveredSignal=null;
 let showGrid=false, sites,signalBounds=new Map(), staged=null, building=false, deleting=false, anchor=null, hover=null, preview=null, confirmation=null, roadDrag=null;
-let center=savedCity?.camera.center||{x:195,y:34}, scale=savedCity?.camera.scale||0;
+let center=savedCity?.camera.center||{...CITY_START_CENTER}, scale=savedCity?.camera.scale||0;
 const build=query('#build'), erase=query('#erase'), hint=query('#hint');
 const eraseHint='แตะฐานอาคารหรือช่วงถนนที่ต้องการรื้อถอน';
 const confirmYes=query('#road-confirm-yes');
@@ -161,7 +161,7 @@ function graphicsFailed(error){
   graphicsMessage.textContent='Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2 หรือโหลดใหม่';
   graphicsRetry.hidden=false;graphicsStatus.hidden=false;const el=get('engine-error');el.hidden=false;el.textContent=graphicsMessage.textContent;
 }
-import('./andaman.js?v=r21').then(({andaman})=>{
+import('./andaman.js?v=r27-graphics').then(({andaman})=>{
   islandView=andaman(canvas);
   if(!islandView)throw Error('WebGL 2 unavailable');
   islandView.setQuality(graphicQuality);
@@ -170,7 +170,7 @@ let yaw=savedCity?.camera.yaw??CITY_YAW, tilt=savedCity?.camera.tilt??CITY_TILT,
 
 function view() {
   const w=canvas.clientWidth,h=canvas.clientHeight;
-  if(!scale&&w&&h)scale=Math.min(w/73,h/100);
+  if(!scale&&w&&h)scale=cityStartScale(w,h);
   const cameraTilt=topDown?1:tilt,cameraYaw=topDown?0:yaw;
   const p=projectGround(center.x,center.y,0,0,scale,cameraTilt,cameraYaw);
   return {w,h,ox:w/2-p.x,oy:h/2-p.y,scale,tilt:cameraTilt,yaw:cameraYaw,perspective:!topDown};
@@ -434,7 +434,7 @@ function render(now) {
   const minute=Math.floor(seconds+(office.data?.start??360));
   const clockLabel=['จันทร์','อังคาร','พุธ','พฤหัส','ศุกร์','เสาร์','อาทิตย์'][Math.floor(minute/1440)%7]+' · วันที่ '+(Math.floor(minute/1440)+1)+' · '+formatClock(minute);
   if(cityClock.textContent!==formatClock(minute))cityClock.textContent=formatClock(minute);const dayLabel=clockLabel.split(' · ').slice(0,2).join(' · '),dayEl=get('day');if(window.SMCityLanguage?.setSourceText)window.SMCityLanguage.setSourceText(dayEl,dayLabel);else if(dayEl.textContent!==dayLabel)dayEl.textContent=dayLabel;
-  if (!scale) scale=Math.min(w/73,h/100);
+  if (!scale) scale=cityStartScale(w,h);
   const v=view(),{tilt,yaw}=v;
   effects.paint(v,dpr,now);
   if(building&&anchor&&hover){

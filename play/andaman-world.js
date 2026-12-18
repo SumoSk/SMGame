@@ -89,7 +89,7 @@ class Mesh {
  end(){return {vertices:this.v.subarray(0,this.n),indices:this.i.subarray(0,this.m)}}
 }
 function tree(m,x,y,z,s,r,detail=1){
- const color=[0x537329,0x466b28,0x6d842a,0x3c692f,0x6c8936,0x4d772c,0x497438][Math.floor(r()*7)];
+ const color=[0x52774a,0x416844,0x6a8955,0x386344,0x70925a,0x4c7750,0x50784b][Math.floor(r()*7)];
  const phase=r()*TAU;
  if(detail>0)m.box(x,y,z,.058*s,.06*s,s*.83,0x735b40);
  const count=detail>0?6:3;
@@ -106,7 +106,7 @@ function palm(m,x,y,z,s,r){
  for(let j=0;j<12;j++){
    const a=phase+j*2.4,X=cos(a)*s,Y=sin(a)*s,d=.6+.27*r(),k=h+(.16-j*.04)*s;
    const v=(f,b,H)=>[x+X*f-Y*b,y+Y*f+X*b,H],p=h+s*(.3-j*.025);
-   const col=j%2?0x678333:0x477228;
+   const col=j%2?0x638a51:0x457443;
    m.quad(v(0,-.015,h),v(0,.015,h),v(d*.46,.112,p),v(d*.46,-.112,p),[0,0,1],col,2);
    m.quad(v(d*.46,-.112,p),v(d*.46,.112,p),v(d,.01,k),v(d,-.01,k),[X*.45,Y*.45,.85],col,2);
  }

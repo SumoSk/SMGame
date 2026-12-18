@@ -73,7 +73,7 @@ float shade(vec3 l){
     +texture(lightMap,vec3(l.xy+vec2(t.x,-t.y),l.z-b))+texture(lightMap,vec3(l.xy+vec2(-t.x,t.y),l.z-b)));
 }
 vec3 lit(vec3 c,float diffuse,float visibility){
- return c*sqrt(vec3(.315,.389,.505)+vec3(1.27,1.08,.87)*diffuse*visibility);
+ return c*sqrt(vec3(.46,.49,.52)+vec3(.78,.76,.73)*diffuse*visibility);
 }
 float lines(vec2 v){
  vec2 f=abs(fract(v+.5)-.5)/max(fwidth(v),vec2(.0001));
@@ -99,12 +99,12 @@ vec3 rural(vec2 p,vec3 grass,float n,float grain){
  float detail=1.-smoothstep(.14,.55,fwidth(rowCoord));
  vec3 crop;
  // Subtle agricultural traces within the city's own ground palette.
- if(seed<.39)crop=grass*vec3(1.04,.91,.83);
- else if(seed<.69)crop=grass*vec3(.91,1.02,.94);
- else crop=grass*vec3(1.06,1.01,.90);
- crop+=(row-.5)*.048*detail+grain*.009;
- vec3 bund=grass*vec3(.96,.94,.88);
- return mix(grass,mix(bund,crop,interior),border*.57);
+ if(seed<.39)crop=grass*vec3(1.025,.96,.92);
+ else if(seed<.69)crop=grass*vec3(.96,1.015,.98);
+ else crop=grass*vec3(1.025,1.01,.96);
+ crop+=(row-.5)*.027*detail+grain*.004;
+ vec3 bund=grass*vec3(.97,.96,.93);
+ return mix(grass,mix(bund,crop,interior),border*.42);
 }
 vec3 ground(vec2 p,float vis){
  vec2 q=(p-area.xy)/area.z+.5;
@@ -119,17 +119,17 @@ vec3 ground(vec2 p,float vis){
    vec2 r=mat2(.71,.7,-.7,.71)*p;
    float wave=noise2d(r*vec2(1.2,8.)+med*1.5)*.5+noise2d(r*vec2(3.,19.))*.31+fine*.19;
    float shoal=smoothstep(-.06,.8,edge+.15*(lo-.55));
-   color=mix(vec3(.048,.335,.415),vec3(.11,.746,.735),shoal);
-   color=mix(color,vec3(.65,.88,.79),smoothstep(.48,.76,edge));
-   color+=vec3(.11,.22,.21)*(n-.52)+vec3(.1,.19,.21)*(wave-.5);
+   color=mix(vec3(.105,.315,.405),vec3(.25,.57,.62),shoal);
+   color=mix(color,vec3(.57,.76,.74),smoothstep(.48,.76,edge));
+   color+=vec3(.08,.13,.14)*(n-.52)+vec3(.07,.105,.13)*(wave-.5);
    float white=pow(max(0.,sin(edge*71.+med*3.8+hi*2.)),6.)*smoothstep(.51,.74,edge);
-   color+=vec3(.48)*(white*smoothstep(.21,.68,hi)+smoothstep(.75,.92,wave+grain*.16));
-   color*=mix(vec3(.46,.65,.73),vec3(1.),vis);
+   color+=vec3(.26)*(white*smoothstep(.21,.68,hi)+smoothstep(.75,.92,wave+grain*.16));
+   color*=mix(vec3(.65,.72,.77),vec3(1.),vis);
  }else{
-   vec3 grass=mix(vec3(.23,.376,.178),vec3(.694,.711,.39),smoothstep(.04,.97,n));
-   grass+=(hi-.5)*.104+(fine-.5)*.13+grain*.075;
+   vec3 grass=mix(vec3(.32,.46,.30),vec3(.63,.70,.52),smoothstep(.04,.97,n));
+   grass+=(hi-.5)*.060+(fine-.5)*.055+grain*.027;
    grass=mix(grass,rural(p,grass,n,grain),smoothstep(.975,.998,edge));
-   vec3 sand=vec3(.97,.887,.705)+(n-.5)*.15+grain*.04;
+   vec3 sand=vec3(.88,.83,.72)+(n-.5)*.085+grain*.018;
    color=lit(mix(sand,grass,smoothstep(.84,.988,edge)),.68,vis);
    if(grid>0.&&h>.93)color=mix(color,vec3(1.,1.,.90),lines(p/grid)*.51+lines(p/(grid*5.))*.15);
    if(grid<0.&&h>.93){
@@ -145,12 +145,12 @@ vec3 ground(vec2 p,float vis){
  if(a.a>.005){
    vec3 road=a.rgb;
    float lawn=step(road.b+.085,road.g)*step(road.r+.018,road.g);
-   road=mix(road,vec3(.46,.593,.30)+(n-.5)*.28,lawn);
+   road=mix(road,vec3(.46,.60,.40)+(n-.5)*.15,lawn);
    if(road.b>road.r&&road.g>road.r&&road.r>.21)road+=vec3(.03);
-   if(road.r<.48&&road.b<.52)road=road*vec3(.865,.845,.86)+vec3(.004,.015,.036);
+   if(road.r<.48&&road.b<.52&&lawn<.5){float grey=dot(road,vec3(.2126,.7152,.0722));road=mix(road,vec3(grey),.76)*.92+vec3(.054,.054,.057);}
    // Keep painted lane lines clean and preserve their contrast in the distance.
    float paintMask=smoothstep(.52,.80,max(a.r,max(a.g,a.b)))*(1.-lawn);
-   road+=((hi-.5)*.033+(fine-.5)*.076+grain*.055)*(1.-paintMask*.9);
+   road+=((hi-.5)*.025+(fine-.5)*.042+grain*.022)*(1.-paintMask*.9);
    vec3 roadLit=lit(road,.68,vis);
    color=mix(color,mix(roadLit,road,paintMask*.32),a.a);
  }
@@ -181,8 +181,8 @@ void main(){
  
  if(mat==1){
    float l=texture(foliage,uv).r;
-   c*=.33+1.09*l;
-   nd=.32+l*.55;vis=mix(vis,1.,.24);
+   c*=.43+.91*l;
+   nd=.38+l*.46;vis=mix(vis,1.,.32);
  }else if(mat==2){
    c*=.74+.24*hash(uv*7.);nd=.72;
  }else if(mat==3||mat==4){
