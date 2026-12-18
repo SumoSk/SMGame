@@ -482,7 +482,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   }
   if(!a.recorded){
    const outcome=d.now<=a.deadline?'ontime':'late';diagnostic(c,outcome,a.kind);
-   if(!c.tourist&&a.service){const duration=a.duration||30,win=serviceWindow(a.kind,d.now);
+   if(!c.tourist&&a.service){const win=serviceWindow(a.kind,d.now),duration=a.fixedSlot?Math.max(0,Math.min(a.until,win?.close??d.now)-d.now):a.duration||30;
     if(!win||d.now+duration>win.close){result(c,a.kind,'missed','เวลาใช้บริการไม่เพียงพอก่อนปิด');releaseService(c);c.index++;c.ready=d.now+1;schedule(c,c.ready);return;}
     c.serviceMission={kind:a.kind,to:a.to,outcome,until:d.now+duration};
    }else result(c,a.kind,outcome);
@@ -490,7 +490,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   c.history??=[];c.history.push(clock(d.now)+' · ถึง '+(CATALOG[buildings.get(t.to)?.key]?.name||t.to)+' · '+(d.now<=a.deadline?'ตรงเวลา':'ล่าช้า'));if(c.history.length>12)c.history.shift();countDay('tripsArrived');
   if(a.kind!=='legacy')c.index++;
   if(c.at===c.homeId&&c.routine)c.routine.lastHomeAt=d.now;
-  c.ready=Math.max(d.now+(a.duration||0),a.until||0);
+  c.ready=a.fixedSlot?Math.max(d.now,a.service?Math.min(a.until,serviceWindow(a.kind,d.now)?.close??d.now):a.until):Math.max(d.now+(a.duration||0),a.until||0);
   schedule(c,c.ready);
  }
  function run(c){
@@ -510,12 +510,12 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
    return;
   }
   if(!c.plan||c.index>=c.plan.steps.length){
-   if(c.at!==c.homeId){
+   if(c.at!==c.homeId&&(c.tourist||c.plan?.version!==533)){
     c.plan={day:dayIndex(d.now),steps:[{kind:'home',at:0,deadline:d.now%1440+180}]};c.index=0;
    }else if(c.tourist){c.retiring=true;schedule(c,d.now+1);return;}
    else{
     assign(c);
-    const day=Math.max(dayIndex(d.now),(c.plan?.day??-1)+1);
+    const day=Math.max(dayAt(d.now),(c.plan?.day??-1)+1);
     c.plan=planForDay(c,day);c.index=0;
    }
   }
@@ -525,7 +525,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   if(due>d.now){schedule(c,due);return;}
   const home=kind==='home',work=kind==='work',deadline=base+step.deadline;
   const skip=()=>{c.index++;schedule(c,d.now+1);};
-  if((home&&c.at===c.homeId)||(work&&c.at===c.workId)){skip();return;}
+  if((home&&c.at===c.homeId)||(work&&c.at===c.workId)){if(step.fixedSlot){c.ready=Math.max(d.now,base+step.until);c.index++;schedule(c,c.ready);}else skip();return;}
   if(!home&&d.now>base+(step.until??step.expires??step.deadline+120)){
    diagnostic(c,'scheduleMissed',kind);result(c,kind,'missed','เลยเวลาทำกิจกรรม');skip();return;
   }
@@ -573,7 +573,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
    if(c.tourist&&!home&&!work)step.buildingId=b.id;
    releaseService(c);releaseHotel(c);if(!work&&!home){claim(serviceClaims,b.id,c);c.serviceId=b.id;}
    readiness(c,step,'ready',kind);
-   countDay('tripsStarted');c.flight={kind,deadline,to:b.id,service:!work&&!home,tourFeePeriod:c.tourist?c.feePeriods?.length-1:undefined,until:step.until?base+step.until:0,duration:step.duration||step.rest||0};
+   countDay('tripsStarted');c.flight={kind,deadline,to:b.id,fixedSlot:!!step.fixedSlot,service:!work&&!home,tourFeePeriod:c.tourist?c.feePeriods?.length-1:undefined,until:step.until?base+step.until:0,duration:step.duration||step.rest||0};
    d.issues.delete(c.homeId+':'+kind);
    return;
   }
