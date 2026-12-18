@@ -1,9 +1,9 @@
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
-import {renderDistrict,base,markDirty} from '../render/district.js?v=r18';
+import {renderDistrict,base,markDirty} from '../render/district.js?v=r28-sunlight';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r27-graphics';
-import {random,landscape,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r27-graphics';
+import {random,landscape,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r28-sunlight';
 import {signalVisualGroups} from './signal-visuals.js?v=r18';
-import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r27-graphics';
+import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r28-sunlight';
 
 export function andaman(target){
  const canvas=document.createElement('canvas');

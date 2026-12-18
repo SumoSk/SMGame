@@ -89,30 +89,30 @@ class Mesh {
  end(){return {vertices:this.v.subarray(0,this.n),indices:this.i.subarray(0,this.m)}}
 }
 function tree(m,x,y,z,s,r,detail=1){
- const color=[0x52774a,0x416844,0x6a8955,0x386344,0x70925a,0x4c7750,0x50784b][Math.floor(r()*7)];
+ const color=[0x598d44,0x367e4c,0x75a14a,0x2e774f,0x85a94b,0x4a914b,0x5c9543][Math.floor(r()*7)];
  const phase=r()*TAU;
  if(detail>0)m.box(x,y,z,.058*s,.06*s,s*.83,0x735b40);
  const count=detail>0?6:3;
  for(let j=0;j<count;j++){
    const a=phase+j*2.31,b=j<2?0:s*.28,w=s*(j<2?.63:.44),u=x+cos(a)*b,v=y+sin(a)*b;
-   const X=cos(a)*w,Y=sin(a)*w,h=z+s*(j===0?1.09:.92),q=w*(j===1?.1:.58),H=j===1?.97*w:.80*w;
-   m.quad([u-X+q*sin(a),v-Y-q*cos(a),h+H],[u+X+q*sin(a),v+Y-q*cos(a),h+H],
-     [u+X-q*sin(a),v+Y+q*cos(a),h-H],[u-X-q*sin(a),v-Y+q*cos(a),h-H],[0,0,1],color,1);
+   const dx=cos(a),dy=sin(a),X=dx*w,Y=dy*w,h=z+s*(j===0?1.09:.92),q=w*(j===1?.1:.58),H=j===1?.97*w:.80*w;
+   m.quad([u-X+q*dy,v-Y-q*dx,h+H],[u+X+q*dy,v+Y-q*dx,h+H],
+     [u+X-q*dy,v+Y+q*dx,h-H],[u-X-q*dy,v-Y+q*dx,h-H],[dx,dy,0],color,1);
  }
 }
 function palm(m,x,y,z,s,r){
  m.box(x,y,z,.082*s,.082*s,1.8*s,0x867358);
  const h=z+s*1.8,phase=r()*TAU;
  for(let j=0;j<12;j++){
-   const a=phase+j*2.4,X=cos(a)*s,Y=sin(a)*s,d=.6+.27*r(),k=h+(.16-j*.04)*s;
+   const a=phase+j*2.4,dx=cos(a),dy=sin(a),X=dx*s,Y=dy*s,d=.6+.27*r(),k=h+(.16-j*.04)*s;
    const v=(f,b,H)=>[x+X*f-Y*b,y+Y*f+X*b,H],p=h+s*(.3-j*.025);
-   const col=j%2?0x638a51:0x457443;
+   const col=j%2?0x7bab3e:0x429446;
    m.quad(v(0,-.015,h),v(0,.015,h),v(d*.46,.112,p),v(d*.46,-.112,p),[0,0,1],col,2);
-   m.quad(v(d*.46,-.112,p),v(d*.46,.112,p),v(d,.01,k),v(d,-.01,k),[X*.45,Y*.45,.85],col,2);
+   m.quad(v(d*.46,-.112,p),v(d*.46,.112,p),v(d,.01,k),v(d,-.01,k),[dx*.60,dy*.60,.80],col,2);
  }
 }
 function villa(m,x,y,z,w,d,r,col){
- const roof=[0xa55034,0x596169,0x76493b,0x404953][Math.floor(r()*4)];
+ const roof=[0xc65c35,0x56768a,0xa64b35,0x3d566b][Math.floor(r()*4)];
  m.box(x,y,z,w,d,.56,col,3);
  m.box(x,y,z+.55,w+.16,d+.16,.055,0xf6eee3);
  const l=w*.54,b=d*.57,h=z+.61,H=h+.31;
@@ -603,7 +603,7 @@ function bridge(m){
    m.box(x,10,.17,.065,20.4,.04,0xf8f6ef);
    for(const y of [5,15]){
      m.box(x,y,.01,.26,.42,4.5,0xeceae2);
-     m.box(x,y,4.5,.25,.4,.065,0xbc4e36);
+     m.box(x,y,4.5,.25,.4,.065,0xd95431);
      for(let i=1;i<=7;i++)for(const s of [-1,1])span(m,[x,y,2.35+i*.28],[x,y+s*(1+i*.53),.1],.018,0xfaf6df);
    }
  }
