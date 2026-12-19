@@ -1,3 +1,5 @@
+import {venues} from '../play/city-venues.js?v=r35';
+import {paintVenueParking} from './venue-parking.js?v=r35';
 import {CATALOG,parkingVisuals,lotSlots} from '../core/catalog.js';
 import {point,halfRoad,inside} from '../core/plots.js?v=gw4ghost';
 import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=gw4ghost';
@@ -212,6 +214,7 @@ export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,y
    c.fillStyle=r.color;c.fillRect(r.u-r.w/2,r.v-r.h/2,r.w,r.h);
   }
   if(roadClarity){
+   if(venues.has(t.kind))paintVenueParking(c,t,lotSlots(l),scale*dpr>=18);
    const gap=Math.max(0,(l.frontageGap??.35)-.14);
    const lip=t.compactCottage?.12:.055;
    c.fillStyle='#c4beb2';c.fillRect(0,H-lip,W,gap+lip+.008);

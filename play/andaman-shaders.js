@@ -58,7 +58,7 @@ export const shadow=start+`void main(){cutout();}`;
 export const fragment=start+`
 uniform vec4 camera,screen,area;
 uniform vec2 angle;
-uniform sampler2D groundMap,shoreMap,noiseMap;
+uniform sampler2D groundMap,shoreMap,noiseMap,venueSigns;
 uniform sampler2DShadow lightMap;
 uniform float grid;
 uniform highp int pass;
@@ -263,6 +263,30 @@ void main(){
    vec3 reveal=refl*(.66+.20*lip);
    c=mix(frame,mix(reveal,refl,innerPane),pane);
    frag=vec4(c*mix(vec3(.70,.76,.80),vec3(1.),.40+.60*vis),1.);return;
+ }else if(mat==15){
+   // Recessed shopfront panes. The reflections stay anchored to the building.
+   vec2 st=uv/vec2(.262,.486);
+   vec2 edge=abs(fract(st)-.5);
+   vec2 aa=clamp(.42*fwidth(st),.012,.25);
+   vec2 border=smoothstep(vec2(.466)-aa,vec2(.466)+aa,edge);
+   float sky=.42+.6*fract(st.y);
+   float glare=.12*noise2d(P.xy*1.83+P.z*.3)+.14*(1.-abs(dot(N,view)));
+   c=mix(c*sky+vec3(.7,.96,1.)*glare,vec3(.106,.17,.19),max(border.x,border.y));
+   if(hash(floor(st))>.76)c+=vec3(.18,.107,.029)*(1.-border.x);
+ }else if(mat==16||mat==17){
+   float q=(mat==16?uv.x:uv.y)*16.;
+   c*=1.-.148*smoothstep(.68,1.,fract(q))*(1.-smoothstep(.38,.86,fwidth(q)));
+ }else if(mat==18||mat==19){
+   vec2 st=uv/(mat==18?vec2(.109,.049):vec2(.285));
+   if(mat==18)st.x+=.5*mod(floor(st.y),2.);
+   vec2 rim=abs(fract(st)-.5);
+   float f=1.-smoothstep(.32,.91,max(fwidth(uv.x),fwidth(uv.y))*(mat==18?20.:3.5));
+   float edge=smoothstep(.426,.49,max(rim.x,rim.y));
+   c*=1.+f*((hash(floor(st))-.5)*.08+edge*(mat==18?.245:-.165));
+ }else if(mat>=20){
+   vec2 coord=vec2(uv.x,1.-uv.y)/vec2(1.,16.);
+   float letters=texture(venueSigns,coord+vec2(0.,float(mat-20)/16.)).r;
+   frag=vec4(mix(c*.9,vec3(1.,.951,.818),letters),1.);return;
  }else if(mat==14){
    float stripe=fract(uv.x*9.);
    float aa=min(.24,fwidth(uv.x)*4.);

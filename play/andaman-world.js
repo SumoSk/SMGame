@@ -1,3 +1,4 @@
+import {venues,drawVenue} from './city-venues.js?v=r35';
 import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js';
 // SM CITY II · world-space scenery. All coordinates remain in simulation units.
 import {CATALOG} from '../core/catalog.js';
@@ -537,11 +538,11 @@ function shrub(m,x,y,z,size,leaf,flower=0){
 function starterGarden(m,l,kind){
  const r=random(seedAt(l.id,681)),petal=[0xec507a,0xffab43,0xfff6c9,0xea739d][Math.floor(r()*4)];
  const foliage=[0x52772d,0x6c9431,0x457035];
- const shop=['shop','mall','restaurant','pub'].includes(kind);
+ const shop=kind==='shop';
  if(shop){
-   const tint=kind==='restaurant'?0x29698a:kind==='pub'?0x914746:0x257567;
+   const tint=0x257567;
    // Canopy over the shopfront, ending before the parking bank at y=-.22.
-   const a=kind==='restaurant'?-.14:-.58,b=.79,y=-.223;
+   const a=-.58,b=.79,y=-.223;
    m.quad([a,-.38,.52],[b,-.38,.52],[b,y,.45],[a,y,.45],[0,.42,.91],tint,14);
    m.quad([a,y,.45],[b,y,.45],[b,y,.39],[a,y,.39],[0,1,0],tint,14);
    m.box(.22,-.30,.015,.33,.025,.38,0x284149);
@@ -551,7 +552,7 @@ function starterGarden(m,l,kind){
    m.box(.46,-.302,.093,.64,.089,.075,0xb46943);
    for(let i=0;i<3;i++)shrub(m,.25+i*.21,-.326,.155,.166,foliage[i],i!==1?petal:0);
  }
- if(kind==='mall'||kind==='office'||kind==='hotel'){
+ if(kind==='office'||kind==='hotel'){
    // A planted ledge on one upper-floor bay, including the visible rear facade.
    for(const side of [-1,1]){
      const x=side*.535,y=-.83+side*.591;
@@ -572,15 +573,16 @@ function starterGarden(m,l,kind){
    for(let i=0;i<4;i++)shrub(m,x,-.075+i*.22,.076,.107+r()*.012,foliage[i%3],i===1?petal:0);
  }
 }
-function building(m,l,detail,close=false){
+function building(m,l,detail,close=false,radius=0){
  const t=CATALOG[l.key];if(!t)return;
  const w=t.plotWidth,d=t.plotHeight,r=random(seedAt(l.id,1927)),k=t.kind;
  m.at(l.x,l.y,l.angle);
+ if(venues.has(k)){drawVenue(m,t,detail&&radius<61,close,shrub,tree,palm,r,radius>=110);return;}
  if(l.key==='home_mahanakhon'){mahanakhon(m,detail);return;}
  if(t.compactCottage){
    if(k==='park'){for(let i=0;i<5;i++)tree(m,r()*2-1,-.65-r()*.54,0,.4+r()*.48,r,detail);return}
-   if(k==='home'||k==='restaurant')villa(m,0,-.83,.015,2.03,1.02,r,0xf1e6d2);
-   else block(m,0,-.83,.015,2.13,1.04,k==='mall'?3:2,r,k,detail);
+   if(k==='home')villa(m,0,-.83,.015,2.03,1.02,r,0xf1e6d2);
+   else block(m,0,-.83,.015,2.13,1.04,2,r,k,detail);
    if(close)starterGarden(m,l,k);
    else if(detail){
      tree(m,1.24,-.94,0,.51,r);
@@ -611,20 +613,14 @@ function building(m,l,detail,close=false){
    }
    return;
  }
- const floors=k==='factory'?2:k==='home'?({home_large:4,home_dual:8,home_grand:13,home_mahanakhon:22}[l.key]||4)
-   :k==='restaurant'?3:k==='mall'?4:Math.max(3,Math.floor(W*.86));
+ const floors=k==='home'?({home_large:4,home_dual:8,home_grand:13,home_mahanakhon:22}[l.key]||4)
+   :Math.max(3,Math.floor(W*.86));
  const terrace=D>4.4&&k==='home';
  const y=terrace?Y-.62:Y;
  const depth=terrace?D-1.42:D;
- if(k==='factory'){
-   for(let i=0;i<3;i++)block(m,0,Y-D*.30+i*D*.30,z,W*.81,D*.26,2,r,k,detail);
-   for(let i=0;i<2;i++)m.box(W*.28-i*.49,Y,z+1.12,.27,.27,1.32+i*.44,0x966551);
- }else if(floors>6){
+ if(floors>6){
    block(m,-W*.16,y,z,W*.50,depth*.79,floors,r,k,detail);
    block(m,W*.27,y+.06,z,W*.27,depth*.66,Math.floor(floors*.56),r,'office',detail);
- }else if(k==='restaurant'){
-   villa(m,0,y,z,W*.77,depth*.73,r,0xf0d8bb);
-   block(m,-W*.23,y,z+.91,W*.31,depth*.7,2,r,k,detail);
  }else block(m,0,y,z,W*.78,depth*.75,floors,r,k,detail);
  if(terrace){
    const p=front-.69;
@@ -707,7 +703,7 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true){
    const t=CATALOG[l.key];if(!t||!near(l.x,l.y,24))continue;
    const w=t.plotWidth,h=t.plotHeight,turn=Math.abs(sin(l.angle))>.5;
    reserve(l.x,l.y,turn?h:w,turn?w:h);
-   building(m,l,rich,rich&&radius<33&&!edit);
+   building(m,l,rich,rich&&radius<33&&!edit,radius);
  }
  // Stable world seeds, clustered groves, and an empty construction corridor.
  m.at(0,0);
