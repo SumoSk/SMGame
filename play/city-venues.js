@@ -227,6 +227,7 @@ export function drawVenue(m,t,detail,close,shrub,tree,palm,rng,distant=false){
    face(x,frontY+.005,H-.178,span-.064,.134,teal,15);
    face(x,frontY+.012,H-.219,span-.038,.038,0xe67a34);
    const gate=Math.min(.61,span*.53);
+   if(detail)face(x,frontY+.145,.449,gate+.12,.018,0xffdc95,11);
    face(x,frontY+.01,.002,gate+.082,.466,ink);
    face(x,frontY+.016,.005,gate,.424,0x77888b,17);
    if(close){
@@ -311,6 +312,7 @@ export function drawVenue(m,t,detail,close,shrub,tree,palm,rng,distant=false){
    box(x,Y,0,B,D,H,glass,15);
    box(x,Y,H,B+.083,D+.095,.046,ivory,0,0xe5dfd0);
    box(x,Y,H+.046,B-.07,D-.067,.012,0xb5c5c1);
+   if(detail)face(x,Y+D/2+.051,H+.006,B+.055,.014,0xffe4ad,11);
    if(large)box(x,Y,H*.49,B+.05,D+.07,.065,ivory);
    if(close){
     const F=Y+D/2,div=mini?2:5;
@@ -350,6 +352,7 @@ export function drawVenue(m,t,detail,close,shrub,tree,palm,rng,distant=false){
   drum(0,y,0,r,H+.158,0x538d9f,detail?24:12,15);
   drum(0,y,H+.126,r+.03,.047,bronze,detail?24:12);
   drum(0,y,H+.171,r+.065,.059,ivory,detail?24:12);
+  if(detail)drum(0,y,H+.166,r+.044,.013,warm,24,11);
   drum(0,y,H+.232,r*.82,.025,0x49767a,detail?24:12,0,0x88c9ce);
   if(detail){
    const n=mini?8:16;
@@ -378,7 +381,8 @@ export function drawVenue(m,t,detail,close,shrub,tree,palm,rng,distant=false){
    }
    if(large)for(const s of sides){
     drum(s*.16*w,d*.898,0,.409,.085,concrete,16);
-    drum(s*.16*w,d*.898,.085,.352,.005,0x58b7be,16,0,0x50c4c9);
+    drum(s*.16*w,d*.898,.085,.352,.005,0x58b7be,16,9,0x50c4c9);
+    m.light(s*.16*w,back+d*.898,.902,1,.88);
     if(close){
      const X=s*.16*w,Y=d*.898;
      drum(X,Y,.091,.134,.068,ivory,10,0,0x529fa8);
@@ -593,6 +597,7 @@ export function drawVenue(m,t,detail,close,shrub,tree,palm,rng,distant=false){
    }else{
     const y=F+.172;
     box(cx,y,0,B*.784,.437,.115,0x303148);
+    m.light(cx,y+back+.586,1.91,2,.82);
     sign(cx,F+.065,H*.704,Math.min(1.64,B*.764),large?10:9,0x542d77);
     if(detail){
      for(let i=-5;i<=5;i++){

@@ -7,18 +7,17 @@ import {floatPlacement} from './ui-layout.js?v=1';
 import {focusPoint,followCenter,drawFleet} from './f1-view.js?v=r33.3';
 import {createMoodOverlay} from './mood-overlay.js?v=r33.2';
 import {createEffects} from '../sm1/effects.js?v=r33.1';
-import {setupCloud} from '../sm1/account.js?v=r33';
-import {creatorActivity} from '../sm1/creator.js?v=r24-saves1';
-import {downloadBackup,openBackup} from '../sm1/backup.js?v=r33';
+import {setupCloud} from '../sm1/account.js?v=r37';
+import {creatorActivity} from '../sm1/creator.js?v=r37';
+import {downloadBackup,openBackup} from '../sm1/backup.js?v=r37';
 import {cityPanel} from '../sm1/ui.js?v=r33.3';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r26-mayor';
-import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=r27-graphics';
-import {coast,islandScale} from './phuket-coast.js?v=island4';
+import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=r37';
+import {coast} from './phuket-coast.js?v=island4';
 import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
-import { markDirty, setSceneLight } from '../render/district.js?v=r36';
-import { createLightClock } from '../render/light-clock.js?v=light1';
+import { markDirty } from '../render/district.js?v=r37';
 
 import {starterCity, snap, snapRoadTarget, planSnappedRoad, onIsland, compactRoads} from './roads.js?v=r17';
 import {demolitionTarget,planDemolition} from './demolition.js?v=r17';
@@ -31,7 +30,7 @@ import {CATALOG,lotSlots} from '../core/catalog.js';
 import {point} from '../core/plots.js?v=gw4ghost';
 import {roadFootprints} from './grid.js?v=r17';
 import {planBuilding,lotPortal} from './buildings.js?v=r17';
-import {takeCloudSave} from './local-save.js?v=r33';
+import {takeCloudSave} from './local-save.js?v=r37';
 const gameBootKey=Symbol.for('smcity2.active-game');
 if(globalThis[gameBootKey])throw Error('SM City is already running in this page');
 globalThis[gameBootKey]=true;
@@ -93,6 +92,7 @@ const cityClock=query('#city-clock');
 const lotButton=query('#lot-build'),catalog=query('#lot-catalog'),lotConfirm=query('#lot-confirm');
 let hoveredSignal=null;
 let showGrid=false, sites,signalBounds=new Map(), staged=null, building=false, deleting=false, anchor=null, hover=null, preview=null, confirmation=null, roadDrag=null;
+let islandOverview=false;
 let center=savedCity?.camera.center||{...CITY_START_CENTER}, scale=savedCity?.camera.scale||0;
 const build=query('#build'), erase=query('#erase'), hint=query('#hint');
 const eraseHint='แตะฐานอาคารหรือช่วงถนนที่ต้องการรื้อถอน';
@@ -163,7 +163,7 @@ function graphicsFailed(error){
   graphicsMessage.textContent='Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2 หรือโหลดใหม่';
   graphicsRetry.hidden=false;graphicsStatus.hidden=false;const el=get('engine-error');el.hidden=false;el.textContent=graphicsMessage.textContent;
 }
-import('./andaman.js?v=r36').then(({andaman})=>{
+import('./andaman.js?v=r37').then(({andaman})=>{
   islandView=andaman(canvas);
   if(!islandView)throw Error('WebGL 2 unavailable');
   islandView.setQuality(graphicQuality);
@@ -172,14 +172,13 @@ let yaw=savedCity?.camera.yaw??CITY_YAW, tilt=savedCity?.camera.tilt??CITY_TILT,
 
 function view() {
   const w=canvas.clientWidth,h=canvas.clientHeight;
-  if(!scale&&w&&h)scale=cityStartScale(w,h);
+  if(w&&h&&!islandOverview)scale=cityZoom(scale||cityStartScale(w,h),w,h);
   const cameraTilt=topDown?1:tilt,cameraYaw=topDown?0:yaw;
   const p=projectGround(center.x,center.y,0,0,scale,cameraTilt,cameraYaw);
   return {w,h,ox:w/2-p.x,oy:h/2-p.y,scale,tilt:cameraTilt,yaw:cameraYaw,perspective:!topDown};
 }
 
-const lighting = createLightClock();
-const parkingViews=new Map(),parkedGeometry=new WeakMap();let lotCars=[],liveLight=null;
+const parkingViews=new Map(),parkedGeometry=new WeakMap();let lotCars=[];
 const nativeDpr=Math.min(2,devicePixelRatio||1);
 let graphicQuality='medium';try{const q=localStorage.getItem('smcity2.graphics');if(['veryHigh','medium','low'].includes(q))graphicQuality=q;}catch{}
 let minDpr=Math.min(nativeDpr,graphicQuality==='low'?0.75:1.25);
@@ -328,7 +327,7 @@ const watchBar=get('f1-follow'),watchLabel=get('f1-id'),watchState=get('f1-statu
 function followF1(id=0){
  if(!id&&!watchId)return;
  watchId=id;watchTarget=watchPoint=null;watchBar.hidden=true;
- if(id){setMode('');scale=Math.min(76,Math.max(scale,46));}
+ if(id){setMode('');islandOverview=false;scale=cityZoom(Math.max(scale,46),canvas.clientWidth,canvas.clientHeight);}
  engine.send({type:'followF1',id});
 }
 function readFollow(m){
@@ -358,7 +357,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=r33.3', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r37', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -476,7 +475,6 @@ function render(now) {
     canvas.width = width;
     canvas.height = height;
   }
-  const clock=lighting.update('fixed',seconds,now);liveLight=clock.light;setSceneLight(liveLight);
   const minute=Math.floor(seconds+(office.data?.start??360));
   const clockLabel=['จันทร์','อังคาร','พุธ','พฤหัส','ศุกร์','เสาร์','อาทิตย์'][Math.floor(minute/1440)%7]+' · วันที่ '+(Math.floor(minute/1440)+1)+' · '+formatClock(minute);
   if(cityClock.textContent!==formatClock(minute))cityClock.textContent=formatClock(minute);const dayLabel=clockLabel.split(' · ').slice(0,2).join(' · '),dayEl=get('day');if(window.SMCityLanguage?.setSourceText)window.SMCityLanguage.setSourceText(dayEl,dayLabel);else if(dayEl.textContent!==dayLabel)dayEl.textContent=dayLabel;
@@ -499,7 +497,7 @@ function render(now) {
   const cars=collectCars({...v,w:needed.w,h:needed.h,ox:v.ox-needed.x,oy:v.oy-needed.y},now);
   try{
     islandView.frame(renderMap,planned?planned.curves:curves,v,center,dpr,cars,
-      building||deleting||lotMode,showGrid||building||deleting,engine.getRenderViews().signals,sites,office.data?.signals, !landMode);
+      building||deleting||lotMode,showGrid||building||deleting,engine.getRenderViews().signals,sites,office.data?.signals, !landMode,minute);
     ctx.resetTransform();ctx.clearRect(0,0,width,height);
     // Air and warp cars are already rendered by islandView; no oversized progress rings.
     if(moodVisible&&!landMode){
@@ -704,7 +702,8 @@ function setMode(mode) {
   hideQuick();cancelConfirmation();roadDrag=null;clearLot();
   landMode=mode==='land';effects.mode(landMode);
   if(landMode){
-   scale=Math.min(scale,Math.min(canvas.clientWidth,canvas.clientHeight)/106);
+   islandOverview=false;
+   scale=cityZoom(Math.min(scale,Math.min(canvas.clientWidth,canvas.clientHeight)/106),canvas.clientWidth,canvas.clientHeight);
   }
   lotMode=mode==='lot';catalog.hidden=!lotMode;lotButton.setAttribute('aria-pressed',String(lotMode));
   building=mode==='build';deleting=mode==='erase';anchor=hover=preview=null;
@@ -738,12 +737,14 @@ function world(x,y) {
 }
 function zoomAt(f,x,y) {
   const fixed=world(x,y);
-  scale=Math.min(76,Math.max(Math.min(canvas.clientWidth/235,canvas.clientHeight/400)*.25/islandScale,scale*f));
+  islandOverview=false;
+  scale=cityZoom(scale*f,canvas.clientWidth,canvas.clientHeight);
   const after=world(x,y);
   center.x+=fixed.x-after.x;center.y+=fixed.y-after.y;
 }
 function fitIsland(){
   followF1();
+  islandOverview=true;
   const outline=[...coast,[195,-42]];
   const xs=outline.map(p=>p[0]),ys=outline.map(p=>p[1]);
   center={x:(Math.min(...xs)+Math.max(...xs))/2,y:(Math.min(...ys)+Math.max(...ys))/2};
@@ -867,8 +868,8 @@ function moveTouchOrbit(){
   }
   if(pinch.mode==='zoom'){
     // Absolute starting scale; no rotation or pitch changes during a pinch.
-    const lo=Math.min(canvas.clientWidth/235,canvas.clientHeight/400)*.25/islandScale;
-    scale=Math.min(76,Math.max(lo,pinch.z*distance/pinch.distance));
+    islandOverview=false;
+    scale=cityZoom(pinch.z*distance/pinch.distance,canvas.clientWidth,canvas.clientHeight);
     const p=world(pinch.x,pinch.y);
     center.x+=pinch.fixed.x-p.x;center.y+=pinch.fixed.y-p.y;
   }else if(pinch.mode==='pan'){

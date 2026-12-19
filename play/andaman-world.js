@@ -1,8 +1,9 @@
-import {venues,drawVenue} from './city-venues.js?v=r36';
+import {parkingMedian} from '../render/parking-lot.js?v=r37';
+import {venues,drawVenue} from './city-venues.js?v=r37';
 import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js';
 // SM CITY II · world-space scenery. All coordinates remain in simulation units.
 import {CATALOG} from '../core/catalog.js';
-import {halfRoad} from '../core/plots.js?v=gw4ghost';
+import {halfRoad,gates} from '../core/plots.js?v=gw4ghost';
 import {coast} from './phuket-coast.js?v=island4';
 
 const TAU=Math.PI*2,cos=Math.cos,sin=Math.sin;
@@ -65,8 +66,11 @@ function rgb(c){
 }
 // Indexed mesh with palette, material id and local coordinates.
 class Mesh {
- constructor(){this.v=new Float32Array(12*8192);this.i=new Uint32Array(12288);this.n=this.m=0;this.at(0,0)}
+ constructor(){this.v=new Float32Array(12*8192);this.i=new Uint32Array(12288);this.lights=[];this.n=this.m=0;this.at(0,0)}
  at(x,y,a=0){this.x=x;this.y=y;this.c=cos(a);this.s=sin(a)}
+ light(u,v,r,tone=0,power=.72){
+   this.lights.push(this.x+u*this.c-v*this.s,this.y+u*this.s+v*this.c,r,tone,power);
+ }
  quad(A,B,C,D,N,col,mat=0,w=1,h=1){
    const c=this.c,s=this.s,k=this.n/12,t=rgb(col);
    if(this.n+48>this.v.length){const b=new Float32Array(this.v.length*2);b.set(this.v);this.v=b}
@@ -86,7 +90,7 @@ class Mesh {
  }
  box(x,y,z,w,d,h,col,mat=0,top=col){
    const a=x-w/2,b=x+w/2,l=y-d/2,r=y+d/2,t=z+h;
-   this.flat(x,y,t,w,d,top,mat===7?7:0);
+   this.flat(x,y,t,w,d,top,mat===7||mat===11?mat:0);
    for(const s of [-1,1]){
      const u=s<0?a:b,v=s<0?l:r;
      this.quad([a,v,z],[b,v,z],[b,v,t],[a,v,t],[0,s,0],col,mat,w,h);
@@ -130,6 +134,10 @@ function villa(m,x,y,z,w,d,r,col){
  m.box(x,y,H,.92*l,.05,.035,roof);
  m.box(x-.24*w,y+d*.5,z,.285,.06,.47,0x674c37);
  m.box(x-.24*w,y+d*.57,z+.46,.54,.28,.04,0xf2e7d1);
+ for(const side of [-1,1])m.box(x-.24*w+.189*side,y+d*.5+.028,z+.314,.038,.051,.082,0xffdfa5,11);
+ m.box(x+w*.239,y+d*.519,z+.063,w*.363,.068,.054,0xe4d1ae);
+ m.box(x+w*.239,y+d*.526,z+.408,w*.388,.117,.031,0x725441);
+ for(let i=0;i<4;i++)shrub(m,x+w*(.112+.086*i),y+d*.533,z+.107,.102,0x568241,i%2?0xe28268:0);
 }
 function block(m,x,y,z,w,d,f,r,kind,detail){
  const h=.56*f,C=[0xf4ebdc,0xe2dac6,0xe8ded0,0xc9c8bb,0xe0d3bf,0xfff9e9][Math.floor(r()*6)];
@@ -161,12 +169,24 @@ function block(m,x,y,z,w,d,f,r,kind,detail){
  for(const j of [-1,1]){
    m.box(x,y+j*d*.49,t,w,.055,.13,C);m.box(x+j*w*.49,y,t,.055,d,.13,C);
  }
+ // Separate the lobby and roofline from residential or office floors.
+ const trim=kind==='casino'?0xff997c:kind==='office'?0xaddcef:kind==='shop'?0xffca73:0xffdeb0;
+ const lobby=Math.min(w*.487,1.15);
+ for(const side of [-1,1]){
+  const v=y+side*(d/2+.042);
+  m.box(x,v,z+.021,lobby,.091,.372,0x2d5763,15);
+  m.box(x,v,z+.397,lobby+.094,.165,.038,0x836246,0,0xe5dbc3);
+  m.box(x,v+side*.085,z+.394,lobby+.083,.012,.017,trim,11);
+  m.box(x,y+side*(d*.49+.032),t+.057,w*.911,.014,.018,trim,11);
+  for(const j of [-1,1])m.box(x+j*lobby*.44,v+side*.051,z+.014,.023,.023,.382,0xd4b994);
+ }
  m.box(x-w*.16,y-d*.14,t,.29*w,.34*d,.35,0xb1aea5,0,0xe1ddd2);
  if(w>2.65&&d>1.65){
    for(let i=0;i<3;i++){
      const a=x-w*.355+i*w*.127;
      m.box(a,y+d*.23,t,.113*w,.17*d,.044,0x919591,0,0x344756);
-     m.flat(a,y+d*.23,t+.046,.01,.17*d,0x8198a6);
+     const dx=w*.055,dy=d*.084,v=y+d*.23,h=t+.047;
+   m.quad([a-dx,v-dy,h],[a+dx,v-dy,h],[a+dx,v+dy,h],[a-dx,v+dy,h],[0,0,1],0xffffff,37);
    }
    m.box(x+w*.05,y,t,.035,d*.68,.064,0x969894);
    m.box(x+w*.12,y-d*.29,t,w*.155,.04,.065,0x969894);
@@ -175,11 +195,12 @@ function block(m,x,y,z,w,d,f,r,kind,detail){
    const X=x+w*.22,Y=y-d*.32+j*.31;
    if(Y>y+.38*d)break;
    m.box(X,Y,t,.36,.23,.142,0x8a8d86,0,0xe5e0d7);
-   m.flat(X,Y,t+.145,.17,.17,0x505854,8);
+   const z=t+.145;
+   m.quad([X-.104,Y-.104,z],[X+.104,Y-.104,z],[X+.104,Y+.104,z],[X-.104,Y+.104,z],[0,0,1],0xffffff,36);
  }
  if(f>8){
    m.box(x-w*.18,y-d*.17,t+.35,.026,.026,.79,0x78766d);
-   m.box(x-w*.18,y-d*.17,t+1.14,.042,.042,.042,0xd6553d);
+   m.box(x-w*.18,y-d*.17,t+1.14,.042,.042,.042,0xd6553d,11);
  }
 }
 function mahanakhon(m,detail){
@@ -573,14 +594,53 @@ function starterGarden(m,l,kind){
    for(let i=0;i<4;i++)shrub(m,x,-.075+i*.22,.076,.107+r()*.012,foliage[i%3],i===1?petal:0);
  }
 }
+function frontageGarden(m,t,detail){
+ const island=parkingMedian(t);
+ if(!island)return;
+ const y=island.v-t.plotHeight/2;
+ const left=island.left+.226-t.plotWidth/2,right=island.right-.226-t.plotWidth/2;
+ const n=Math.max(2,Math.ceil((right-left-.28)/.226));
+ for(let i=0;i<n;i++){
+  const x=left+.14+(right-left-.28)*(i+.5)/n;
+  const size=i%3===0?.255:.206;
+  shrub(m,x,y+(i%2?.038:-.035),.012,size,i%2?0x3a693b:0x63913d,detail&&i%3===1?0xf19752:0);
+ }
+ if(detail)for(const x of [left,right]){
+  m.box(x,y,.005,.088,.088,.147,0x4c443c);
+  m.box(x,y,.152,.096,.096,.035,0xffdfa2,11,0xaf8a50);
+ }
+}
 function building(m,l,detail,close=false,radius=0){
  const t=CATALOG[l.key];if(!t)return;
  const w=t.plotWidth,d=t.plotHeight,r=random(seedAt(l.id,1927)),k=t.kind;
  m.at(l.x,l.y,l.angle);
+ // All 41 plots share gate and parking illumination. Coordinates are local
+ // to the rotated plot, including the undercroft and the hotel forecourt.
+ const tone=k==='pub'?2:k==='office'||k==='factory'?1:k==='mall'||k==='shop'?3:0;
+ const curb=(t.stackedParking?t.frontageV:t.parkingAisle)-d/2;
+ const landing=t.compactCottage?-.30:t.stackedParking?curb-.72:curb-t.parkingRowOffset-.67;
+ m.light(0,landing,t.compactCottage?1.44:2.24,tone,.92);
+ for(const x of [t.frontageEntranceU,t.frontageExitU])m.light(x-w/2,d/2-.18,t.compactCottage?.84:1.39,3,.72);
+ if(!t.compactCottage){
+  for(const s of [-1,1])m.light(s*(w*.5-1.13),landing,1.92,tone,.74);
+  const n=Math.max(2,Math.floor(w/3));
+  for(const aisle of (t.stackedParking&&t.parkingRearAisle!==t.parkingAisle?[t.parkingRearAisle,t.parkingAisle]:[t.parkingAisle]))
+   for(let i=0;i<n;i++)m.light(w*((i+.5)/n-.5),aisle-d/2,2.63,3,.78);
+ }
+ if(detail&&!t.compactCottage&&radius<61)frontageGarden(m,t,close);
  if(venues.has(k)){drawVenue(m,t,detail&&radius<61,close,shrub,tree,palm,r,radius>=110);return;}
  if(l.key==='home_mahanakhon'){mahanakhon(m,detail);return;}
  if(t.compactCottage){
-   if(k==='park'){for(let i=0;i<5;i++)tree(m,r()*2-1,-.65-r()*.54,0,.4+r()*.48,r,detail);return}
+   if(k==='park'){
+    m.flat(0,-.333,.01,2.49,.156,0xd7ccb1);
+    for(let i=0;i<5;i++)tree(m,r()*2-1,-.65-r()*.54,0,.4+r()*.48,r,detail);
+    for(const x of [-1.12,1.12]){
+     m.box(x,-.45,0,.033,.033,.332,0x464839);
+     m.box(x,-.45,.332,.084,.084,.056,0xffebbe,11);
+     m.light(x,-.45,.87,0,.82);
+    }
+    return;
+   }
    if(k==='home')villa(m,0,-.83,.015,2.03,1.02,r,0xf1e6d2);
    else block(m,0,-.83,.015,2.13,1.04,2,r,k,detail);
    if(close)starterGarden(m,l,k);
@@ -607,6 +667,12 @@ function building(m,l,detail,close=false,radius=0){
    m.flat(0,Y,z+.005,.25,D,0xe4d6be);
    m.box(0,Y,z,1.08,1.08,.125,0xd6cbb7);
    m.flat(0,Y,z+.13,.95,.95,0x38bebb,9);
+   m.light(0,Y,1.62,1,.86);
+   for(const i of [-1,1])for(const j of [-1,1]){
+    m.box(i*.64,Y+j*.64,z,.038,.038,.31,0x41443e);
+    m.box(i*.64,Y+j*.64,z+.31,.085,.085,.071,0xffdfa5,11);
+    m.light(i*.64,Y+j*.64,.84,0,.86);
+   }
    for(let j=0;j<Math.min(55,W*D*2);j++){
      const x=(r()-.5)*(W-.9),y=(r()-.5)*(D-.9);
      if(Math.abs(x)>.57&&Math.abs(y)>.29)tree(m,x,Y+y,z,.41+r()*.78,r,detail);
@@ -651,10 +717,11 @@ function bridge(m){
    const x=j*2.08;
    m.box(x,10,-.07,.31,20.7,.085,0xc9c8bd);
    for(let i=0;i<40;i++)m.box(x,i*.51,.01,.052,.055,.175,0x757c7f);
-   m.box(x,10,.17,.065,20.4,.04,0xf8f6ef);
+   m.box(x,10,.17,.065,20.4,.04,0xf8f6ef,11);
+   for(let y=1;y<20;y+=3)m.light(x*.73,y,2.17,3,.81);
    for(const y of [5,15]){
      m.box(x,y,.01,.26,.42,4.5,0xeceae2);
-     m.box(x,y,4.5,.25,.4,.065,0xd95431);
+     m.box(x,y,4.5,.25,.4,.065,0xd95431,11);
      for(let i=1;i<=7;i++)for(const s of [-1,1])span(m,[x,y,2.35+i*.28],[x,y+s*(1+i*.53),.1],.018,0xfaf6df);
    }
  }
@@ -679,21 +746,52 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true){
    }
  }
  const blocked=(x,y,r)=>avoid.get(id(Math.floor(x/6),Math.floor(y/6)))?.some(([a,b,c,d])=>x>a-r&&x<b+r&&y>c-r&&y<d+r);
+ // Test the foot of each streetlight against the actual verge openings.
+ // Spatial bins keep this independent of the number of roads times lots.
+ const openings=new Map();
+ if(radius<225)for(const l of map.lots){
+   if(!CATALOG[l.key]||!near(l.x,l.y,14))continue;
+   const q=gates(l);
+   for(const p of [q.entry,q.exit]){
+     const gap=(l.frontageGap??.35)-.07;
+     const x=p.x-sin(l.angle)*gap,y=p.y+cos(l.angle)*gap;
+     for(let u=Math.floor(x-.76);u<=Math.floor(x+.76);u++)
+      for(let v=Math.floor(y-.76);v<=Math.floor(y+.76);v++){
+       const key=id(u,v);
+       if(!openings.has(key))openings.set(key,[]);
+       openings.get(key).push({x,y});
+      }
+   }
+ }
+ function inOpening(x,y){
+  return openings.get(id(Math.floor(x),Math.floor(y)))?.some(p=>(x-p.x)**2+(y-p.y)**2<.76**2);
+ }
  if(!map.naturalOnly&&near(195,10,14))bridge(m);
  for(const edge of map.edges){
    const a=nodes.get(edge.startNodeId),b=nodes.get(edge.endNodeId);if(!a||!b)continue;
    const width=halfRoad(edge.roadType)*2+.32;
    reserve((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(a.x-b.x)+width,Math.abs(a.y-b.y)+width);
-   if(radius<225&&edge.roadType!=='small'){
+   if(radius<225){
      m.at(a.x,a.y,Math.atan2(b.y-a.y,b.x-a.x));
      const L=Math.hypot(a.x-b.x,a.y-b.y);
      for(let i=2.5;i<L-2;i+=4.3){
        if(!near(a.x+i*m.c,a.y+i*m.s,1))continue;
        for(const j of [-1,1]){
          const y=j*(width*.5-.09);
+         if(edge.roadType==='small'){
+           if(j===(Math.round((i-2.5)/4.3)%2?1:-1))continue;
+           if(!inOpening(a.x+i*m.c-y*m.s,a.y+i*m.s+y*m.c)){
+            m.box(i,y,0,.026,.026,.693,0x454f52);
+            m.box(i,y,.693,.074,.074,.048,0xffe8b5,11);
+            m.light(i,y*.56,2.49,0,.91);
+           }
+           continue;
+         }
+         if(inOpening(a.x+i*m.c-y*m.s,a.y+i*m.s+y*m.c))continue;
          m.box(i,y,0,.034,.034,1.29,0x454f52);
          m.box(i,y-j*.19,1.28,.055,.43,.04,0x59666c);
-         m.box(i,y-j*.37,1.26,.092,.19,.055,0xe3dfd1);
+         m.box(i,y-j*.37,1.26,.092,.19,.055,0xffebc2,11);
+         m.light(i,y-j*.53,2.51,0,.82);
        }
      }
    }
@@ -740,7 +838,7 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true){
    }
  }
  for(const d of visibleDecorations(map.decorations||[],cx,cy,radius,detail))appendDecoration(m,d.item,d.detail);
- return m.end();
+ return {...m.end(),lights:m.lights};
 }
 export function vehicle(kind=0){
  if(kind===1)return legacyTaxi();

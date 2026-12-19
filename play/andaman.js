@@ -1,13 +1,14 @@
+import {cityDay,lightPainter} from '../render/city-day.js?v=r37';
 import {finishAtlas} from './venue-finishes.js?v=r36';
-import {signAtlas} from './city-venues.js?v=r36';
+import {signAtlas} from './city-venues.js?v=r37';
 import {vehicleVisualKind,vehicleDisplayColor} from '../core/vehicle-visuals.js';
 import {fleetBatch} from '../render/fleet-selection.js?v=r31';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
-import {renderDistrict,base,markDirty} from '../render/district.js?v=r36';
+import {renderDistrict,base,markDirty} from '../render/district.js?v=r37';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r27-graphics';
-import {random,landscape,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r36';
+import {random,landscape,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r37';
 import {signalVisualGroups} from './signal-visuals.js?v=r18';
-import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r36';
+import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r37';
 
 export function andaman(target){
  const canvas=document.createElement('canvas');
@@ -26,8 +27,8 @@ export function andaman(target){
    }
    G.linkProgram(p);if(!G.getProgramParameter(p,G.LINK_STATUS))throw Error(G.getProgramInfoLog(p));
    const loc={};G.useProgram(p);
-   for(const name of ['camera','screen','area','angle','pass','grid'])loc[name]=G.getUniformLocation(p,name);
-   ['foliage','noiseMap','lightMap','shoreMap','groundMap','still','zMap','moodImage','venueSigns','venueFinishes'].forEach((n,i)=>G.uniform1i(G.getUniformLocation(p,n),i));
+   for(const name of ['camera','screen','area','angle','pass','grid','dayCycle'])loc[name]=G.getUniformLocation(p,name);
+   ['foliage','noiseMap','lightMap','shoreMap','groundMap','still','zMap','moodImage','venueSigns','venueFinishes','districtLights'].forEach((n,i)=>G.uniform1i(G.getUniformLocation(p,n),i));
    return {p,...loc};
  }
  const scene=program(vertex,fragment),sun=program(vertex,shadow);
@@ -94,7 +95,7 @@ export function andaman(target){
  // Road paint has its own resolution budget; do not enlarge shadow/depth buffers.
  const paintSize=Math.min(limit,coarse?2048:3072);
  const anisotropy=G.getExtension('EXT_texture_filter_anisotropic');
- const textures=Array.from({length:10},()=>G.createTexture());
+ const textures=Array.from({length:11},()=>G.createTexture());
  function use(i){
    G.activeTexture(G.TEXTURE0+i);G.bindTexture(tex,textures[i]);
  }
@@ -173,6 +174,13 @@ export function andaman(target){
      [x*.34,y*.187,.003,0,0,1,0,0,0,13,x,y])),
    indices:new Uint32Array([0,1,2,0,2,3])
  });
+ // One instanced, depth-tested pass for moving vehicles. No lights on
+ // empty bays, parked cars or flying vehicles. The cones stay on the ground.
+ const beams=carBatch({
+   vertices:new Float32Array([[0,-1],[1,-1],[1,1],[0,1]].flatMap(([u,v])=>
+    [.252+u*1.013,v*(.153+u*.272),.006,0,0,1,1,1,1,48,u,v])),
+   indices:new Uint32Array([0,1,2,0,2,3])
+ });
  const carBatches=[0,1,2].map(kind=>carBatch(vehicle(kind)));
  // Load in parallel with the scene. A missing asset must not stop gameplay.
  let originalVehicle=null;
@@ -203,6 +211,7 @@ export function andaman(target){
    return true;
  }
  const paint=document.createElement('canvas'),p=paint.getContext('2d');
+ const paintLights=lightPainter(coarse?512:768);
  let quality='medium';
  let first=true,atlas=null,cached='',moving=false;
  function update(map,curves,v,edit){
@@ -236,7 +245,9 @@ export function andaman(target){
      markDirty();renderDistrict(p,map,curves,paintSize,paintSize,1,paintSize/2-x*k,paintSize/2-y*k,k,1,true,0,false,true);base(p);
    }
    upload(4,paint);
-   world.load(landscape(map,x,y,d*.5,detail,edit,quality!=='low'));
+   const geometry=landscape(map,x,y,d*.5,detail,edit,quality!=='low');
+   world.load(geometry);
+   upload(10,paintLights(geometry.lights,x,y,d));
    }
    const {x,y,d}=atlas;cached='';
    G.bindFramebuffer(fb,shadowBuffer);G.viewport(0,0,size,size);G.enable(G.DEPTH_TEST);
@@ -245,7 +256,7 @@ export function andaman(target){
    G.drawElements(G.TRIANGLES,world.count,G.UNSIGNED_INT,0);
 
  }
- function frame(map,curves,v,center,pixelRatio,cars,edit,showGrid,signals,sites,details,showAI=true){
+ function frame(map,curves,v,center,pixelRatio,cars,edit,showGrid,signals,sites,details,showAI=true,minute=720){
    if(G.isContextLost())throw Error('WebGL context lost');
    const {w,h,scale,tilt,yaw}=v;
    const ratio=Math.min(pixelRatio,Math.sqrt(3550000/(w*h)),limit/w,limit/h);
@@ -260,13 +271,15 @@ export function andaman(target){
      G.bindRenderbuffer(G.RENDERBUFFER,null);cached='';
    }
    update(map,curves,v,edit);
-   const key=[center.x,center.y,yaw,tilt,scale,w,h,showGrid,v.perspective].join('/');
+   const cycle=cityDay(minute);
+   const key=[center.x,center.y,yaw,tilt,scale,w,h,showGrid,v.perspective,...cycle].join('/');
    const signalsChanged=updateSignals(signals,sites,details);
    if(cached===key&&!cars.length&&!moving&&!signalsChanged&&!moodDirty)return;
    const dirty=key!==cached;
    G.viewport(0,0,W,H);G.enable(G.DEPTH_TEST);
    if(dirty){
      cached=key;G.bindFramebuffer(fb,stillBuffer);G.useProgram(scene.p);
+     G.uniform4fv(scene.dayCycle,cycle);
      G.uniform4f(scene.camera,center.x,center.y,tilt,Math.sqrt(1-tilt*tilt));
      G.uniform4f(scene.screen,W,H,scale*ratio,v.perspective===false?-1:focalLength(h)*ratio);
      G.uniform4f(scene.area,atlas.x,atlas.y,atlas.d,size);
@@ -290,7 +303,7 @@ export function andaman(target){
    G.enable(G.DEPTH_TEST);G.depthMask(true);G.depthFunc(G.LESS);moodDirty=false;
    moving=!!cars.length;
    if(moving){
-     contact.used=0;
+     contact.used=0;beams.used=0;
      for(const b of carBatches)if(b)b.used=0;
      const focal=focalLength(h),radius=focal/scale;
      const lift=v.perspective===false?0:Math.sqrt(1-tilt*tilt);
@@ -308,6 +321,10 @@ export function andaman(target){
          const j=reserveCar(contact),d=contact.data;
          d[j]=c.x;d[j+1]=c.y;d[j+2]=dx;d[j+3]=dy;
        }
+       if(cycle[2]>.01&&c.id&&!c.air?.altitude&&pixels>=4){
+         const k=reserveCar(beams),beam=beams.data;
+         beam[k]=c.x;beam[k+1]=c.y;beam[k+2]=dx;beam[k+3]=dy;
+       }
        const charge=c.air?.air==='warp'?.18+.52*(c.air.fraction||0):0;
        data[i++]=(n>>>24)/255*(1-charge)+charge;data[i++]=(n>>>16&255)/255*(1-charge)+charge;data[i++]=(n>>>8&255)/255*(1-charge)+charge;
        data[i++]=(c.air?.altitude||0)*5;
@@ -316,6 +333,11 @@ export function andaman(target){
      if(contact.used){
        G.depthMask(false);G.enable(G.BLEND);G.blendFunc(G.SRC_ALPHA,G.ONE_MINUS_SRC_ALPHA);
        drawBatch(contact);
+       G.disable(G.BLEND);G.depthMask(true);
+     }
+     if(beams.used){
+       G.depthMask(false);G.enable(G.BLEND);G.blendFunc(G.SRC_ALPHA,G.ONE);
+       drawBatch(beams);
        G.disable(G.BLEND);G.depthMask(true);
      }
      for(const b of carBatches)if(b?.used)drawBatch(b);

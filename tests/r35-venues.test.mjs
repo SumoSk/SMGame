@@ -54,7 +54,10 @@ test('R35 geometry stays inside the lot in all rotations, renders deterministica
      assert.ok(x<=t.plotWidth/2+.0001&&Math.abs(y)<=t.plotHeight/2+.0001&&z>=0,t.key+' boundary '+[x,y,z]);
      const inside=x<=w*.5+.0001&&y>=back-.0001&&y<=front+.0001;
      const border=t.compactCottage?x>=1.35&&y<=.72:y+t.plotHeight/2<=.88;
-     assert.ok(inside||border,t.key+' drives '+[x,y,z]);
+     // R37 adds only low foliage and lights within the unused central island.
+     const island=t.stackedParking&&x<(t.frontageExitU-t.frontageEntranceU)/2-.78&&
+      Math.abs(y+t.plotHeight/2-t.frontageV)<.217&&z<.235;
+     assert.ok(inside||border||island,t.key+' drives '+[x,y,z]);
     }
    }
   }

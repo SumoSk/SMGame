@@ -1,4 +1,4 @@
-import {openBackup,downloadBackup} from './backup.js?v=r15';
+import {openBackup,downloadBackup} from './backup.js?v=r37';
 const endpoint='https://jeqbyhzbpivscsduwkcj.supabase.co/functions/v1/smcity2-creator-saves';
 const apikey='sb_publishable_yEaGo1wDqb4qehdi702eMQ_ZqyVcHuf';
 export function attachCreatorSaves(dialog,token){

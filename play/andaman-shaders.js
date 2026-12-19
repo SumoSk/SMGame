@@ -58,7 +58,8 @@ export const shadow=start+`void main(){cutout();}`;
 export const fragment=start+`
 uniform vec4 camera,screen,area;
 uniform vec2 angle;
-uniform sampler2D groundMap,shoreMap,noiseMap,venueSigns,venueFinishes;
+uniform sampler2D groundMap,shoreMap,noiseMap,venueSigns,venueFinishes,districtLights;
+uniform vec4 dayCycle;
 uniform sampler2DShadow lightMap;
 uniform float grid;
 uniform highp int pass;
@@ -66,6 +67,30 @@ out vec4 frag;
 const vec3 sun=vec3(-.632,.374,.68);
 float noise2d(vec2 p){return texture(noiseMap,p/256.).r;}
 float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
+// x is darkness, y the warm horizon, z artificial lights and w late night.
+vec3 weather(vec3 base){
+ vec3 dusk=base*vec3(1.145,.933,.809)+vec3(.046,.012,.013);
+ vec3 moon=base*vec3(.264,.368,.559)+vec3(.019,.033,.072);
+ return mix(mix(base,dusk,dayCycle.y),moon,dayCycle.x);
+}
+vec3 bounce(vec2 world){
+ return texture(districtLights,(world-area.xy)/area.z+.5).rgb;
+}
+vec3 room(vec3 base,vec2 f,float pane,float seed,float business){
+ float threshold=mix(.80,.60,business)-dayCycle.w*mix(.43,.36,business);
+ float on=1.-smoothstep(threshold-.075,threshold+.075,seed);
+ float blinds=step(fract(seed*173.21),.3)*smoothstep(.57,.605,f.y);
+ float edge=min(min(f.x,1.-f.x),min(f.y,1.-f.y));
+ float reveal=smoothstep(.012,.105,edge);
+ float mullion=1.-.68*(1.-smoothstep(.012,.027,abs(f.x-.5)));
+ float sill=smoothstep(.175,.244,f.y);
+ vec3 lamp=mix(vec3(1.,.634,.298),vec3(1.,.913,.681),fract(17.*seed));
+ lamp=mix(lamp,vec3(.633,.852,1.),business*.81*step(.48,fract(11.97*seed)));
+ float glow=(.49+.55*sill)*(.92+.08*cos(f.x*11.))*(1.-.58*blinds);
+ vec3 night=weather(base);
+ vec3 inside=lamp*glow*reveal*mullion+vec3(.064,.036,.012);
+ return mix(night,inside,pane*on*dayCycle.z);
+}
 float shade(vec3 l){
  float b=max(.00018,area.z*.0000045);
  // Broaden the existing four shadow taps only in close views.
@@ -190,6 +215,13 @@ void main(){
    float alpha=mix(.13,.43,rim);
    frag=vec4(mix(C,vec3(.94,.95,.86),rim*.55),alpha);return;
  }
+ if(mat==48){
+   float side=abs(uv.y);
+   float edge=1.-smoothstep(.55,1.,side);
+   float pair=1.-smoothstep(.05,.43,abs(side-.55));
+   float beam=(.20+.36*pair*(1.-uv.x))*edge*(1.-smoothstep(0.,1.,uv.x));
+   frag=vec4(1.,.893,.65,beam*dayCycle.z);return;
+ }
  if(mat==13){
    frag=vec4(.07,.10,.12,.44*(1.-smoothstep(.4,1.,dot(uv,uv))));
    return;
@@ -199,12 +231,18 @@ void main(){
    float d=screen.w>0.?1.-v.y*screen.y*.5*camera.w/(camera.z*screen.w):1.;
    vec2 q=v*screen.xy*vec2(.5,-.5/camera.z)/(screen.z*d);
    vec2 pos=camera.xy+mat2(angle.x,-angle.y,angle.y,angle.x)*q;
-   vec3 c=ground(pos,shade(vec3((pos-area.xy)/area.z+.5,.75)));
+   vec3 c=ground(pos,mix(shade(vec3((pos-area.xy)/area.z+.5,.75)),.67,dayCycle.x));
+   vec3 floorLight=weather(c);
+   if(dayCycle.z>.0)floorLight+=dayCycle.z*bounce(pos)*(.192+c*.86);
+   if(grid!=0.)floorLight=mix(floorLight,c,.36*dayCycle.x);
+   c=floorLight;
    frag=vec4(c,1.);return;
  }
  cutout();
  vec3 c=C;
- if(mat==11){frag=vec4(c,1.);return;}
+ if(mat==11){frag=vec4(c*(1.+.13*dayCycle.z),1.);return;}
+ float paneLight=0.,seedLight=0.,business=0.;
+ vec2 paneUV=vec2(0.);
  float vis=shade(L),nd=max(0.,dot(N,sun)),ao=1.;
  vec3 view=vec3(angle.y*camera.w,angle.x*camera.w,camera.z);
  
@@ -222,7 +260,7 @@ void main(){
  }else if(mat==3||mat==4){
    vec2 st=uv/vec2(mat==4?.48:.68,.56);
    vec2 f=fract(st);
-   float seed=hash(floor(st)+floor(dot(P,N)+.001)*4.13);
+   float seed=hash(floor(st)*vec2(2.371,4.782)+floor(dot(P,N)+.001)*4.13);
    vec2 opening=mat==4?vec2(.456,.414):vec2(.356,.327);
    vec2 margin=opening-abs(f-.5);
    float pane=smoothstep(-.013,.019,min(margin.x,margin.y));
@@ -233,7 +271,15 @@ void main(){
    reflection+=.082*pow(1.-clamp(abs(dot(N,view)),0.,1.),3.);
    reflection*=.72+.28*smoothstep(.04,.113,margin.y);
    if(seed>.76)reflection=mix(reflection,vec3(.68,.701,.657),.6*smoothstep(.43,.47,f.y));
+   // Recessed frames, glass highlights, drawn curtains and a divided sash.
+   float frame=smoothstep(.012,.041,min(margin.x,margin.y));
+   float lip=smoothstep(.38,.49,abs(f.y-.5));
+   reflection*=.73+.27*frame;
+   reflection+=.074*(1.-smoothstep(.011,.056,abs(f.x-.32*f.y-.26)));
    if(mat==3&&abs(f.x-.5)<.016)reflection=C*.74;
+   if(mat==4)reflection*=1.-.24*(1.-smoothstep(.007,.024,abs(f.y-.71)));
+   reflection+=.10*lip;
+   paneLight=pane;seedLight=seed;paneUV=f;business=mat==4?1.:0.;
    c=mix(c,reflection,pane);
    c*=.77+.23*smoothstep(.0,.17,1.-f.y);
    ao=.77+.23*smoothstep(.04,.78,P.z);
@@ -262,7 +308,8 @@ void main(){
    frame*=.72+.40*lip;
    vec3 reveal=refl*(.66+.20*lip);
    c=mix(frame,mix(reveal,refl,innerPane),pane);
-   frag=vec4(c*mix(vec3(.70,.76,.80),vec3(1.),.40+.60*vis),1.);return;
+   c*=mix(vec3(.70,.76,.80),vec3(1.),.40+.60*vis);
+   frag=vec4(room(c,f,innerPane,seed,.35),1.);return;
  }else if(mat==15){
    // Recessed shopfront panes. The reflections stay anchored to the building.
    vec2 st=uv/vec2(.262,.486);
@@ -275,7 +322,9 @@ void main(){
    c+=.065*sheen+.07*hash(floor(st));
    float glare=.12*noise2d(P.xy*1.83+P.z*.3)+.14*(1.-abs(dot(N,view)));
    c=mix(c*sky+vec3(.7,.96,1.)*glare,vec3(.106,.17,.19),max(border.x,border.y));
-   if(hash(floor(st))>.76)c+=vec3(.18,.107,.029)*(1.-border.x);
+   float seed=hash(floor(st)*vec2(1.845,5.773)+floor(dot(P,N)*3.+.001));
+   if(seed>.76)c+=vec3(.18,.107,.029)*(1.-border.x);
+   paneLight=1.-max(border.x,border.y);seedLight=seed;paneUV=fract(st);business=.75;
  }else if(mat==16||mat==17){
    float q=(mat==16?uv.x:uv.y)*16.;
    float ridge=fract(q),fade=1.-smoothstep(.38,.86,fwidth(q));
@@ -305,7 +354,11 @@ void main(){
      vec3 sky=mix(vec3(.07,.21,.23),vec3(.43,.71,.84),horizon);
      vec3 pane=mix(finish,sky,.19+.25*fresnel*fresnel)+.115*spec;
      float frame=smoothstep(.46,.493,max(abs(uv.x-.5),abs(uv.y-.5)));
-     frag=vec4(mix(pane,vec3(.08,.145,.17),frame)*(.88+.12*vis),1.);return;
+     vec3 interior=finish*vec3(1.47,1.28,1.06)+vec3(.093,.043,.016);
+     if(id==2)interior=finish*vec3(1.46,1.08,1.41)+vec3(.085,.025,.096);
+     if(id==3)interior*=.64-.25*dayCycle.w;
+     pane=mix(pane*(.88+.12*vis),interior,dayCycle.z);
+     frag=vec4(mix(pane,weather(vec3(.08,.145,.17)),frame),1.);return;
    }
    c=finish;
    if(id==5||id==6)c+=.15*pow(max(0.,dot(N,normalize(sun+view))),12.);
@@ -315,7 +368,8 @@ void main(){
    float letters=texture(venueSigns,coord+vec2(0.,float(mat-20)/16.)).r;
    float trim=smoothstep(.475,.488,abs(uv.y-.5));
    vec3 base=mix(c*(.69+.36*uv.y),vec3(.86,.64,.34),trim);
-   frag=vec4(mix(base,vec3(1.,.958,.868),letters),1.);return;
+   vec3 luminous=mix(base,base*.58+vec3(.02,.012,.02),dayCycle.x);
+   frag=vec4(mix(luminous,vec3(1.,.958,.868),letters),1.);return;
  }else if(mat==14){
    float stripe=fract(uv.x*9.);
    float aa=min(.24,fwidth(uv.x)*4.);
@@ -340,6 +394,17 @@ void main(){
  }
  else c+=(noise2d((P.xy+P.z)*13.)-.5)*.045;
  if(mat!=1&&mat!=2&&mat!=7)ao*=.81+.19*smoothstep(.01,.37,P.z);
- vec3 result=lit(c,nd,vis)*ao;
+ vec3 base=lit(c,nd,mix(vis,.59,dayCycle.x))*ao;
+ vec3 result=weather(base);
+ if(dayCycle.z>0.){
+  if(mat==3||mat==4||mat==15)result=room(base,paneUV,paneLight,seedLight,business);
+  if(P.z<1.12)result+=dayCycle.z*bounce(P.xy)*(.14+base*.61)*(1.-smoothstep(.06,1.12,P.z));
+  if(mat==9)result+=vec3(.02,.29,.39)*dayCycle.z*(.77+.23*noise2d(P.xy*14.));
+  if(mat==38)result+=vec3(.27,.23,.134)*dayCycle.z;
+  if(pass==3){
+   result+=base*.32*dayCycle.z;
+   if(mat==0&&P.z<.175&&(C.r>.9||(C.r>.64&&C.g<.25)))result+=C*.61*dayCycle.z;
+  }
+ }
  frag=vec4(result,1.);
 }`;

@@ -5,7 +5,8 @@ export function parkingBeds(t,slots){
  const first=slots[0], last=slots.at(-1), beds=[];
  if(!first)return beds;
  const edge=first.v-.42;
- if(compact)return [{x:first.u-pitch/2,y:1.267,w:t.parkingColumns*pitch,h:edge-1.267}];
+ if(compact)return edge<1.34?[]:[{x:first.u-pitch/2,y:1.267,w:t.parkingColumns*pitch,h:edge-1.267}];
+ if(!t.stackedParking||!t.parkingZoneDepth)return beds;
  beds.push({x:.08,y:.08,w:W-.16,h:edge-.08});
  // Unused end of the final bank. Never cover a reserved parking position.
  const end=last.u+pitch/2+.04;
@@ -34,9 +35,9 @@ export function paintVenueParking(c,t,slots,fine){
   for(let i=-3;i<=3;i++)rect(x+i*.027-.006,y-.034,.012,.068,'#838c87');
  };
  if(mini){
-  for(const u of [.215,W-.215])drain(u,2.386);
+  for(const u of [.215,W-.215])drain(u,t.parkingAisle-.308);
   for(const u of [.57,1.02,1.92,2.37])rect(u,1.271,.024,.199,'#ccbfa9');
- }else{
+ }else if(t.stackedParking&&t.parkingZoneDepth){
   for(const u of [.45,W-.45]){
    drain(u,edge+.21);drain(u,t.parkingZoneDepth-.148);
    const D=t.frontageV-t.parkingZoneDepth-.561;
@@ -55,7 +56,7 @@ export function paintVenueParking(c,t,slots,fine){
   rect(slot.u-.117,y-.025,.234,.033,'#e4cd95');
   for(const a of [-.069,.069])rect(slot.u+a-.019,y-.025,.038,.033,'#5a6562');
  }
- if(!mini){
+ if(!mini&&t.stackedParking&&t.parkingZoneDepth){
   for(const u of [.45,t.plotWidth-.45]){
    for(let i=-2;i<=2;i++)rect(u+i*.122-.033,t.parkingZoneDepth+.095,.066,.308,'#cccabb');
   }

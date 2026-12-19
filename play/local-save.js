@@ -3,7 +3,7 @@ import {validDecorationState} from '../sm1/decoration.js';
 import {createVehiclesSoA,createOccupancyPool,MAX_VEHICLES} from '../core/traffic-kernel.js?v=gw4ghost';
 import {createParkingManager} from '../core/parking-sim.js?v=flow2';
 import {CATALOG} from '../core/catalog.js';
-import {MIN_CITY_TILT,MAX_CITY_TILT} from '../render/camera.js?v=persp1';
+import {MIN_CITY_TILT,MAX_CITY_TILT,MAX_CITY_SCALE} from '../render/camera.js?v=r37';
 import {coast} from './phuket-coast.js?v=island4';
 
 const KEY='smcity2.phuket.local.v1';
@@ -20,7 +20,7 @@ export function validateCitySave(v){
  if(m?.roadStyle!=='smcity'||!validDecorationState(m)||![m.nodes,m.edges,m.lots].every(a=>Array.isArray(a)&&a.length<=100000))return false;
  if(![c?.center?.x,c?.center?.y,c?.scale,c?.yaw,c?.tilt].every(Number.isFinite)||
     !Number.isSafeInteger(Math.trunc(c.center.x))||!Number.isSafeInteger(Math.trunc(c.center.y))||
-    c.scale<.00001||c.scale>76||c.tilt<MIN_CITY_TILT||c.tilt>MAX_CITY_TILT)return false;
+    c.scale<.00001||c.scale>MAX_CITY_SCALE||c.tilt<MIN_CITY_TILT||c.tilt>MAX_CITY_TILT)return false;
  const nodes=new Map(),positions=new Set(),edges=new Map(),pairs=new Set(),used=new Set(),lots=new Set();
  for(const n of m.nodes){
   if(!validId(n?.id)||nodes.has(n.id)||!Number.isInteger(n.x)||!Number.isInteger(n.y)||

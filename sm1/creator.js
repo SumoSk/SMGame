@@ -1,5 +1,5 @@
 // Read-only creator statistics, using the original server-verified developer role.
-import {attachCreatorSaves} from './creator-saves.js?v=r24-saves1';
+import {attachCreatorSaves} from './creator-saves.js?v=r37';
 const endpoint='https://jeqbyhzbpivscsduwkcj.supabase.co/functions/v1/smgame-creator-presence';
 const apikey='sb_publishable_yEaGo1wDqb4qehdi702eMQ_ZqyVcHuf';
 const sessionKey='smcity2.session.v1';

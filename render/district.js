@@ -1,6 +1,5 @@
-import {venues} from '../play/city-venues.js?v=r36';
-import {paintVenueParking} from './venue-parking.js?v=r36';
-import {CATALOG,parkingVisuals,lotSlots} from '../core/catalog.js';
+import {paintParkingLot} from './parking-lot.js?v=r37';
+import {CATALOG,lotSlots} from '../core/catalog.js';
 import {point,halfRoad,inside} from '../core/plots.js?v=gw4ghost';
 import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=gw4ghost';
 import {architecture} from './architecture.js?v=lab-render1';
@@ -23,7 +22,7 @@ function ensureModels(){if(!modelsInitialized)initModels();return !!renderModels
 export function modelsAvailable(){return ensureModels();}
 buildings.addEventListener('webglcontextlost',e=>{e.preventDefault();renderModels=null;markDirty();});
 buildings.addEventListener('webglcontextrestored',()=>{initModels();markDirty();});
-const paintCache=new Map(),bayCache=new WeakMap();
+const bayCache=new WeakMap();
 let sceneLight=FIXED_LIGHT,buildingLight=null,renderCount=0,renderMs=0,lastRenderMs=0;
 export function setSceneLight(light){sceneLight=light;}
 export function resetLightMetrics(){renderCount=0;renderMs=0;lastRenderMs=0;}
@@ -208,42 +207,18 @@ export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,y
   const t=CATALOG[l.key],W=t.plotWidth,H=t.plotHeight;if(!on(l.x,l.y,Math.hypot(W,H)/2+1))continue;
   c.save();c.translate(l.x,l.y);c.rotate(l.angle);c.translate(-W/2,-H/2);
   c.fillStyle='#778d70';c.fillRect(-.035,-.035,W+.07,H+.07);
-  c.fillStyle='#b9c897';c.fillRect(0,0,W,H);
-  if(!paintCache.has(l.key))paintCache.set(l.key,parkingVisuals(l));
-  for(const r of paintCache.get(l.key)){
-   c.fillStyle=r.color;c.fillRect(r.u-r.w/2,r.v-r.h/2,r.w,r.h);
-  }
-  if(roadClarity){
-   if(venues.has(t.kind))paintVenueParking(c,t,lotSlots(l),scale*dpr>=18);
-   const gap=Math.max(0,(l.frontageGap??.35)-.14);
-   const lip=t.compactCottage?.12:.055;
-   c.fillStyle='#c4beb2';c.fillRect(0,H-lip,W,gap+lip+.008);
-   if(scale*dpr>=18){
-    c.fillStyle='#928e85';
-    for(let x=0;x<W;x+=.5)c.fillRect(x,H-lip,.016,gap+lip);
-    c.fillStyle='#ddd4bd';c.fillRect(0,H-lip,W,.023);
+  paintParkingLot(c,t,lotSlots(l),l.frontageGap??.35,scale*dpr);
+  // Only the legacy flat view needs a footprint if its building layer fails.
+  // The 3D view already draws its own foundation above this road texture.
+  if(drawBuildings&&!renderModels){
+   const v=t.compactCottage?.1:t.stackedParking?(t.parkingZoneDepth??6.5)+.1:.1;
+   const end=t.compactCottage?1.15:t.stackedParking?t.frontageV-.5:t.parkingAisle-t.parkingRowOffset-.64;
+   const side=t.compactCottage?.28:t.stackedParking?1:.35;
+   if(end>v){
+    c.fillStyle='#ebe4ce';c.fillRect(side,v,W-2*side,end-v);
+    c.fillStyle=t.kind==='home'?'#956e54':'#887c69';
+    c.fillRect(side+.062,v+.062,W-2*side-.124,end-v-.124);
    }
-   if(t.compactCottage&&t.kind!=='park'){
-    // Soft foundation shade on the rear garden, clear of the bay markings.
-    for(let i=0;i<4;i++){
-     const pad=i*.036;
-     c.fillStyle='rgba(43,49,35,.16)';
-     c.fillRect(.41-pad,.13-pad,W-.82+2*pad,1.02+2*pad);
-    }
-   }
-  }
-  for(const u of [t.frontageEntranceU,t.frontageExitU]){
-   const breadth=t.compactCottage?.39:.65;
-   c.fillStyle='#58666a';c.fillRect(u-breadth/2,H-.26,breadth,.26+(l.frontageGap??.4));
-   if(roadClarity){
-    c.fillStyle='#a59e91';c.fillRect(u-breadth/2,H-.055,breadth,.055+(l.frontageGap??.35));
-   }
-   c.fillStyle=u===t.frontageEntranceU?'#a0f0bf':'#ffd079';c.fillRect(u-breadth/2,H-.12,breadth,.058);
-  }
-  if(!renderModels){
-   const v=t.compactCottage?.1:t.parkingZoneDepth+.2;
-   c.fillStyle='#ebe4ce';c.fillRect(.25,v,W-.5,t.compactCottage?1:H-v-1);
-   c.fillStyle=t.kind==='home'?'#956e54':'#5c8492';c.fillRect(.32,v+.05,W-.64,t.compactCottage?.86:H-v-1.25);
   }
   c.restore();
  }
