@@ -30,7 +30,13 @@ export function leaves(){
      }
    }
  }
- for(let j=0;j<10;j++)twig(0,0,51+r()*23,j*TAU/10,4);
+ // Inner leaves fill the spaces between the branch tips at steep camera angles.
+ for(let i=0;i<370;i++){
+   const a=r()*TAU,b=r()**.62*128,v=95+Math.floor(111*r()-sin(a)*b*.29);
+   c.fillStyle='rgb('+v+','+v+','+v+')';
+   c.beginPath();c.ellipse(cos(a)*b,sin(a)*b,13+r()*10,9,a,0,TAU);c.fill();
+ }
+ for(let j=0;j<11;j++)twig(0,0,56+r()*26,j*TAU/11,4);
  return c.canvas;
 }
 const shore=new Path2D();
@@ -89,30 +95,30 @@ class Mesh {
  end(){return {vertices:this.v.subarray(0,this.n),indices:this.i.subarray(0,this.m)}}
 }
 function tree(m,x,y,z,s,r,detail=1){
- const color=[0x598d44,0x367e4c,0x75a14a,0x2e774f,0x85a94b,0x4a914b,0x5c9543][Math.floor(r()*7)];
+ const color=[0x699439,0x447936,0x749e35,0x377842,0x9cb84c,0x5c8b32,0x568634][Math.floor(r()*7)];
  const phase=r()*TAU;
  if(detail>0)m.box(x,y,z,.058*s,.06*s,s*.83,0x735b40);
  const count=detail>0?6:3;
  for(let j=0;j<count;j++){
-   const a=phase+j*2.31,b=j<2?0:s*.28,w=s*(j<2?.63:.44),u=x+cos(a)*b,v=y+sin(a)*b;
-   const dx=cos(a),dy=sin(a),X=dx*w,Y=dy*w,h=z+s*(j===0?1.09:.92),q=w*(j===1?.1:.58),H=j===1?.97*w:.80*w;
+   const a=phase+j*2.31,b=j<2?0:s*.262,w=s*(j<2?.658:.447),u=x+cos(a)*b,v=y+sin(a)*b;
+   const dx=cos(a),dy=sin(a),X=dx*w,Y=dy*w,h=z+s*(j===0?1.06:.895),q=w*(j===1?.49:.54),H=j===1?.66*w:.80*w;
    m.quad([u-X+q*dy,v-Y-q*dx,h+H],[u+X+q*dy,v+Y-q*dx,h+H],
      [u+X-q*dy,v+Y+q*dx,h-H],[u-X-q*dy,v-Y+q*dx,h-H],[dx,dy,0],color,1);
  }
 }
 function palm(m,x,y,z,s,r){
- m.box(x,y,z,.082*s,.082*s,1.8*s,0x867358);
+ m.box(x,y,z,.069*s,.069*s,1.8*s,0x867358);
  const h=z+s*1.8,phase=r()*TAU;
  for(let j=0;j<12;j++){
-   const a=phase+j*2.4,dx=cos(a),dy=sin(a),X=dx*s,Y=dy*s,d=.6+.27*r(),k=h+(.16-j*.04)*s;
+   const a=phase+j*2.4,dx=cos(a),dy=sin(a),X=dx*s,Y=dy*s,d=.62+.25*r(),k=h+(.15-j*.057)*s;
    const v=(f,b,H)=>[x+X*f-Y*b,y+Y*f+X*b,H],p=h+s*(.3-j*.025);
-   const col=j%2?0x7bab3e:0x429446;
+   const col=j%2?0x83a93a:0x50823c;
    m.quad(v(0,-.015,h),v(0,.015,h),v(d*.46,.112,p),v(d*.46,-.112,p),[0,0,1],col,2);
    m.quad(v(d*.46,-.112,p),v(d*.46,.112,p),v(d,.01,k),v(d,-.01,k),[dx*.60,dy*.60,.80],col,2);
  }
 }
 function villa(m,x,y,z,w,d,r,col){
- const roof=[0xc65c35,0x56768a,0xa64b35,0x3d566b][Math.floor(r()*4)];
+ const roof=[0xc26437,0x53738b,0xb45232,0x405e73][Math.floor(r()*4)];
  m.box(x,y,z,w,d,.56,col,3);
  m.box(x,y,z+.55,w+.16,d+.16,.055,0xf6eee3);
  const l=w*.54,b=d*.57,h=z+.61,H=h+.31;
@@ -518,7 +524,55 @@ function mahanakhon(m,detail){
    m.box(0,cy+s*(half-.005),roof+.033,R-.04,.013,.012,warm,11);
  }
 }
-function building(m,l,detail){
+// Curbside gardens use fixed lot seeds and never feed back into the map.
+// Crossed cutouts share the existing tree atlas, material and shadow pass.
+function shrub(m,x,y,z,size,leaf,flower=0){
+ const w=size*.63,h=size*.86;
+ m.quad([x-w,y,z+h],[x+w,y,z+h],[x+w,y,z],[x-w,y,z],[1,0,0],leaf,1);
+ m.quad([x,y-w,z+h],[x,y+w,z+h],[x,y+w,z],[x,y-w,z],[0,1,0],leaf,1);
+ if(size>.21)m.quad([x-w,y-w,z+h*.46],[x+w,y-w,z+h*.46],[x+w,y+w,z+h*.46],[x-w,y+w,z+h*.46],[1,0,0],leaf,1);
+ if(flower)m.quad([x-w*.6,y-w*.6,z+h*.8],[x+w*.6,y-w*.6,z+h*.8],
+   [x+w*.6,y+w*.6,z+h*.65],[x-w*.6,y+w*.6,z+h*.65],[0,0,1],flower,1);
+}
+function starterGarden(m,l,kind){
+ const r=random(seedAt(l.id,681)),petal=[0xec507a,0xffab43,0xfff6c9,0xea739d][Math.floor(r()*4)];
+ const foliage=[0x52772d,0x6c9431,0x457035];
+ const shop=['shop','mall','restaurant','pub'].includes(kind);
+ if(shop){
+   const tint=kind==='restaurant'?0x29698a:kind==='pub'?0x914746:0x257567;
+   // Canopy over the shopfront, ending before the parking bank at y=-.22.
+   const a=kind==='restaurant'?-.14:-.58,b=.79,y=-.223;
+   m.quad([a,-.38,.52],[b,-.38,.52],[b,y,.45],[a,y,.45],[0,.42,.91],tint,14);
+   m.quad([a,y,.45],[b,y,.45],[b,y,.39],[a,y,.39],[0,1,0],tint,14);
+   m.box(.22,-.30,.015,.33,.025,.38,0x284149);
+   m.box(.22,-.28,.02,.014,.019,.37,0xe3dbc4);
+ }else if(kind==='home'){
+   for(const x of [-.71,-.26])m.box(x,-.257,0,.033,.034,.478,0x80563a);
+   m.box(.46,-.302,.093,.64,.089,.075,0xb46943);
+   for(let i=0;i<3;i++)shrub(m,.25+i*.21,-.326,.155,.166,foliage[i],i!==1?petal:0);
+ }
+ if(kind==='mall'||kind==='office'||kind==='hotel'){
+   // A planted ledge on one upper-floor bay, including the visible rear facade.
+   for(const side of [-1,1]){
+     const x=side*.535,y=-.83+side*.591;
+     m.box(x,y,.528,.72,.129,.084,0xad714a);
+     for(let i=0;i<4;i++)shrub(m,x-.246+i*.162,y,.59,.193,foliage[i%3],i%2?petal:0);
+   }
+ }
+ const scale=.68+r()*.34;
+ if(r()<.32)palm(m,1.263,-.978,0,scale*.91,r);
+ else tree(m,1.263,-.978,0,scale,r);
+ m.box(-1.29,-.856,0,.245,1.072,.089,0xb5aa88);
+ for(let i=0;i<5;i++)shrub(m,-1.287,-1.28+i*.211,.076,.29+r()*.045,foliage[i%3],i%2?petal:0);
+ shrub(m,1.284,-.46,0,.354,0x628b2c,petal);
+ // Narrow side planting strips are entirely outside the six compact bays.
+ for(const side of [-1,1]){
+   const x=side*1.425;
+   m.box(x,.257,0,.137,.907,.083,0x576c33,0,0x627b39);
+   for(let i=0;i<4;i++)shrub(m,x,-.075+i*.22,.076,.107+r()*.012,foliage[i%3],i===1?petal:0);
+ }
+}
+function building(m,l,detail,close=false){
  const t=CATALOG[l.key];if(!t)return;
  const w=t.plotWidth,d=t.plotHeight,r=random(seedAt(l.id,1927)),k=t.kind;
  m.at(l.x,l.y,l.angle);
@@ -527,7 +581,8 @@ function building(m,l,detail){
    if(k==='park'){for(let i=0;i<5;i++)tree(m,r()*2-1,-.65-r()*.54,0,.4+r()*.48,r,detail);return}
    if(k==='home'||k==='restaurant')villa(m,0,-.83,.015,2.03,1.02,r,0xf1e6d2);
    else block(m,0,-.83,.015,2.13,1.04,k==='mall'?3:2,r,k,detail);
-   if(detail){
+   if(close)starterGarden(m,l,k);
+   else if(detail){
      tree(m,1.24,-.94,0,.51,r);
      m.box(-1.26,-.87,0,.25,1.03,.12,0x587135);
      m.box(-.65,-1.401,.03,.43,.22,.21,0xadac9d);
@@ -652,7 +707,7 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true){
    const t=CATALOG[l.key];if(!t||!near(l.x,l.y,24))continue;
    const w=t.plotWidth,h=t.plotHeight,turn=Math.abs(sin(l.angle))>.5;
    reserve(l.x,l.y,turn?h:w,turn?w:h);
-   building(m,l,rich);
+   building(m,l,rich,rich&&radius<33&&!edit);
  }
  // Stable world seeds, clustered groves, and an empty construction corridor.
  m.at(0,0);
@@ -668,6 +723,15 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true){
        const a=r()*TAU,L=r()*stride*.78,x=X+cos(a)*L,y=Y+sin(a)*L,s=(.48+r()*1.2)*(detail?1:1.5);
        if(hidden.has(cellKey(x,y))||!land(x,y)||ruralParcel(x,y)||map.roadBlocked?.(x,y,s*.83+.22)||blocked(x,y,s*.83+.22)||(!map.naturalOnly&&Math.abs(x-195)<3.6&&y<21))continue;
        if(r()<.13&&detail)palm(m,x,y,0,s*.87,r);else tree(m,x,y,0,s,r,detail);
+       // Never consume the parent random stream or change tree positions.
+       if(detail&&radius<33&&s>.97){
+         const under=random(seedAt(i*41+k,j*23-k));
+         for(let b=0;b<3;b++){
+           const phase=b*2.24+a;
+           shrub(m,x+.32*cos(phase),y+.32*sin(phase),0,.32+.27*under(),
+             b===1?0x8caa3f:0x50752e,b===0&&under()<.38?0xf78c7b:0);
+         }
+       }
      }
    }
    if(!map.naturalOnly)for(let i=0;i<=11;i++)for(let j=-1;j<=1;j+=2){

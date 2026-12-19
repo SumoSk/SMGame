@@ -68,13 +68,14 @@ float noise2d(vec2 p){return texture(noiseMap,p/256.).r;}
 float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
 float shade(vec3 l){
  float b=max(.00018,area.z*.0000045);
- vec2 t=vec2(.43/area.w);
+ // Broaden the existing four shadow taps only in close views.
+ vec2 t=vec2(min(.75,.38+.005*screen.z)/area.w);
  return .25*(texture(lightMap,vec3(l.xy+t,l.z-b))+texture(lightMap,vec3(l.xy-t,l.z-b))
     +texture(lightMap,vec3(l.xy+vec2(t.x,-t.y),l.z-b))+texture(lightMap,vec3(l.xy+vec2(-t.x,t.y),l.z-b)));
 }
 vec3 lit(vec3 c,float diffuse,float visibility){
  // The palette is already display encoded. Cool sky fill and warm direct sun.
- return c*(vec3(.62,.71,.82)+vec3(.693,.53,.33)*diffuse*visibility);
+ return c*(vec3(.555,.637,.731)+vec3(.812,.638,.392)*diffuse*visibility);
 }
 float lines(vec2 v){
  vec2 f=abs(fract(v+.5)-.5)/max(fwidth(v),vec2(.0001));
@@ -146,8 +147,14 @@ vec3 ground(vec2 p,float vis){
    color+=vec3(1.,.98,.84)*gleam*(.038+.66*crest);
    color*=mix(vec3(.65,.72,.77),vec3(1.),vis);
  }else{
-   vec3 grass=mix(vec3(.325,.515,.34),vec3(.60,.743,.48),smoothstep(.04,.97,n));
-   grass+=(hi-.5)*.035+grain*.019;
+   // Wide tonal patches, small grass tufts and fine sunlit tips. World UVs
+   // keep the turf still when panning. Fade high frequencies with zoom.
+   float meadow=smoothstep(.04,.97,.76*lo+.24*med);
+   float tips=textureGrad(noiseMap,detailUV,detailDx,detailDy).r;
+   float closeUp=smoothstep(14.,58.,screen.z);
+   vec3 grass=mix(vec3(.365,.514,.258),vec3(.569,.659,.341),meadow);
+   grass+=(hi-.5)*.063+(tips-.5)*.105+grain*.032*closeUp;
+   grass+=vec3(.055,.051,.026)*smoothstep(.64,.92,hi+.29*(tips-.5))*closeUp;
    grass=mix(grass,rural(p,grass,n,grain),smoothstep(.975,.998,edge));
    vec3 sand=vec3(.888,.84,.714)+(n-.5)*.085+grain*.018;
    color=lit(mix(sand,grass,smoothstep(.84,.988,edge)),.68,vis);
@@ -165,7 +172,7 @@ vec3 ground(vec2 p,float vis){
  if(a.a>.005){
    vec3 road=a.rgb;
    float lawn=step(road.b+.085,road.g)*step(road.r+.018,road.g);
-   road=mix(road,vec3(.445,.655,.345)+(n-.5)*.16,lawn);
+   road=mix(road,vec3(.449,.588,.268)+(n-.5)*.13+(hi-.5)*.065+grain*.037,lawn);
    // Keep painted lane lines clean and preserve their contrast in the distance.
    float paintMask=smoothstep(.52,.80,max(a.r,max(a.g,a.b)))*(1.-lawn);
    road+=((hi-.5)*.045+grain*.027+(med-.5)*.018)*(1.-paintMask*.9);
@@ -184,7 +191,7 @@ void main(){
    frag=vec4(mix(C,vec3(.94,.95,.86),rim*.55),alpha);return;
  }
  if(mat==13){
-   frag=vec4(.09,.13,.17,.32*(1.-smoothstep(.4,1.,dot(uv,uv))));
+   frag=vec4(.07,.10,.12,.44*(1.-smoothstep(.4,1.,dot(uv,uv))));
    return;
  }
  if(mat==10){
@@ -205,11 +212,13 @@ void main(){
    float l=texture(foliage,uv).r;
    // N.xy carries each crown card's horizontal axis. Light the high, sun-facing leaves.
    float facing=dot(N.xy,sun.xy)*(uv.x-.5);
-   c*=.51+.84*l;
+   c*=.41+1.02*l;
    nd=clamp(.86-.72*uv.y+facing+.24*l,0.,1.);
-   vis=mix(vis,1.,.36);
+   vis=mix(vis,1.,.29);
  }else if(mat==2){
-   c*=.85+.22*hash(uv*7.);
+   float rib=abs(uv.x-.5);
+   c*=.88+.22*(1.-2.*rib)+.09*hash(uv*7.);
+   c+=vec3(.10,.077,.02)*(1.-smoothstep(.01,.055,rib));
  }else if(mat==3||mat==4){
    vec2 st=uv/vec2(mat==4?.48:.68,.56);
    vec2 f=fract(st);
@@ -217,8 +226,11 @@ void main(){
    vec2 opening=mat==4?vec2(.456,.414):vec2(.356,.327);
    vec2 margin=opening-abs(f-.5);
    float pane=smoothstep(-.013,.019,min(margin.x,margin.y));
-   vec3 reflection=mix(vec3(.085,.205,.29),vec3(.44,.72,.86),seed*.51+.45*fract(sin(dot(N,vec3(71,2,0)))*35.));
-   reflection+=vec3(.095,.129,.145)*noise2d(P.xy*.39+P.z*.51);
+   vec3 reflection=mix(vec3(.065,.147,.17),vec3(.46,.72,.79),seed*.51+.45*fract(sin(dot(N,vec3(71,2,0)))*35.));
+   float sky=smoothstep(.04,.92,f.y);
+   reflection*=.78+.28*sky;
+   reflection+=vec3(.124,.139,.141)*(noise2d(P.xy*.39+P.z*.51)+.48*sky);
+   reflection+=.082*pow(1.-clamp(abs(dot(N,view)),0.,1.),3.);
    reflection*=.72+.28*smoothstep(.04,.113,margin.y);
    if(seed>.76)reflection=mix(reflection,vec3(.68,.701,.657),.6*smoothstep(.43,.47,f.y));
    if(mat==3&&abs(f.x-.5)<.016)reflection=C*.74;
@@ -251,12 +263,28 @@ void main(){
    vec3 reveal=refl*(.66+.20*lip);
    c=mix(frame,mix(reveal,refl,innerPane),pane);
    frag=vec4(c*mix(vec3(.70,.76,.80),vec3(1.),.40+.60*vis),1.);return;
+ }else if(mat==14){
+   float stripe=fract(uv.x*9.);
+   float aa=min(.24,fwidth(uv.x)*4.);
+   c=mix(c,vec3(.98,.94,.844),smoothstep(.25-aa,.25+aa,abs(stripe-.5)));
+   c*=.88+.12*cos(stripe*6.283185);
  }else if(mat==5){
-   c*=.87+.16*fract(uv.y*8.)+.07*sin(uv.x*85.);
+   // Rows of terracotta or glazed blue tiles with shaded overlaps.
+   vec2 tiles=uv*vec2(12.,9.);
+   vec2 width=fwidth(tiles);
+   float row=fract(tiles.y);
+   float relief=cos(tiles.x*6.283185);
+   c*=1.+(.11*relief-.05*relief*relief)*(1.-smoothstep(.3,.88,width.x));
+   c*=(1.+(.08-.25*smoothstep(.65,1.,row))*(1.-smoothstep(.38,.95,width.y)));
+   c+=.06*(noise2d(floor(tiles)*18.)-.5)*(1.-smoothstep(.5,.93,width.x));
  }else if(mat==6)c*=.75+.25*fract(uv.x*13.);
  else if(mat==8)c*=.76+.24*cos(160.*length(uv-.085));
  else if(mat==9)c+=.105*(noise2d(uv*16.)-.5);
- else if(mat==7)c+=.15*pow(max(0.,dot(normalize(view+sun),N)),12.);
+ else if(mat==7){
+   float sheen=clamp(dot(normalize(view+sun),N),0.,1.);
+   float rim=1.-clamp(abs(dot(view,N)),0.,1.);
+   c+=.18*pow(sheen,14.)+vec3(.081,.098,.11)*rim*rim;
+ }
  else c+=(noise2d((P.xy+P.z)*13.)-.5)*.045;
  if(mat!=1&&mat!=2&&mat!=7)ao*=.81+.19*smoothstep(.01,.37,P.z);
  vec3 result=lit(c,nd,vis)*ao;

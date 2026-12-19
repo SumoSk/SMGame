@@ -67,7 +67,7 @@ export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,y
  const c=paint;
  const sm=map.roadStyle==='smcity',laneDash='#85837e';
  const ink=color=>roadClarity?(atlasInk[color]||color):color;
- const curb=roadClarity?'#b5b4a8':'#777971';
+ const curb=roadClarity?'#c4beb2':'#777971';
  const pavement='#30363e';
  const stripe=type=>roadClarity?(type==='large'?.085:type==='medium'?.052:.035):.035;
  const cs=Math.cos(yaw),sn=Math.sin(yaw);
@@ -118,6 +118,18 @@ export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,y
   }
  }else for(const [line,r] of rows)road(line,0,r*2+.49,'#859885');
  for(const [line,r] of rows)road(line,0,r*2+(sm?.28:.38),curb);
+ // Tile joints and drain covers are part of the cached road texture.
+ // Use only the existing .14 curb so the buildable grid stays accurate.
+ if(sm&&roadClarity&&scale*dpr>=18){
+  for(const [line,r] of rows){
+   road(line,0,r*2+.28,'#928e85',[.026,.434]);
+   for(const sign of [-1,1]){
+    road(line,sign*(r+.026),.034,'#e4dcca');
+    road(line,sign*(r+.116),.014,'#a19a8c');
+    if(scale*dpr>=34)road(line,sign*(r+.073),.065,'#726f66',[.13,4.47]);
+   }
+  }
+ }
  for(const [line,r] of rows)road(line,0,r*2,pavement);
  // Reserve paint space only after drawing the full pavement. Short links keep
  // their compact crossing, so opposite stop bars cannot reach each other.
@@ -199,9 +211,30 @@ export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,y
   for(const r of paintCache.get(l.key)){
    c.fillStyle=r.color;c.fillRect(r.u-r.w/2,r.v-r.h/2,r.w,r.h);
   }
+  if(roadClarity){
+   const gap=Math.max(0,(l.frontageGap??.35)-.14);
+   const lip=t.compactCottage?.12:.055;
+   c.fillStyle='#c4beb2';c.fillRect(0,H-lip,W,gap+lip+.008);
+   if(scale*dpr>=18){
+    c.fillStyle='#928e85';
+    for(let x=0;x<W;x+=.5)c.fillRect(x,H-lip,.016,gap+lip);
+    c.fillStyle='#ddd4bd';c.fillRect(0,H-lip,W,.023);
+   }
+   if(t.compactCottage&&t.kind!=='park'){
+    // Soft foundation shade on the rear garden, clear of the bay markings.
+    for(let i=0;i<4;i++){
+     const pad=i*.036;
+     c.fillStyle='rgba(43,49,35,.16)';
+     c.fillRect(.41-pad,.13-pad,W-.82+2*pad,1.02+2*pad);
+    }
+   }
+  }
   for(const u of [t.frontageEntranceU,t.frontageExitU]){
    const breadth=t.compactCottage?.39:.65;
    c.fillStyle='#58666a';c.fillRect(u-breadth/2,H-.26,breadth,.26+(l.frontageGap??.4));
+   if(roadClarity){
+    c.fillStyle='#a59e91';c.fillRect(u-breadth/2,H-.055,breadth,.055+(l.frontageGap??.35));
+   }
    c.fillStyle=u===t.frontageEntranceU?'#a0f0bf':'#ffd079';c.fillRect(u-breadth/2,H-.12,breadth,.058);
   }
   if(!renderModels){
