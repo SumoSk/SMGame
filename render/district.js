@@ -1,5 +1,5 @@
-import {venues} from '../play/city-venues.js?v=r35';
-import {paintVenueParking} from './venue-parking.js?v=r35';
+import {venues} from '../play/city-venues.js?v=r36';
+import {paintVenueParking} from './venue-parking.js?v=r36';
 import {CATALOG,parkingVisuals,lotSlots} from '../core/catalog.js';
 import {point,halfRoad,inside} from '../core/plots.js?v=gw4ghost';
 import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=gw4ghost';

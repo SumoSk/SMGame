@@ -1,4 +1,4 @@
-import {venues,drawVenue} from './city-venues.js?v=r35';
+import {venues,drawVenue} from './city-venues.js?v=r36';
 import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js';
 // SM CITY II · world-space scenery. All coordinates remain in simulation units.
 import {CATALOG} from '../core/catalog.js';
@@ -703,6 +703,10 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true){
    const t=CATALOG[l.key];if(!t||!near(l.x,l.y,24))continue;
    const w=t.plotWidth,h=t.plotHeight,turn=Math.abs(sin(l.angle))>.5;
    reserve(l.x,l.y,turn?h:w,turn?w:h);
+   // Reserve the footprint even if no building is emitted. These four types
+   // stay under 2 world units tall. Six extra units cover the roof projection
+   // at minimum camera tilt as well as its shadow beyond the atlas boundary.
+   if(venues.has(t.kind)&&!near(l.x,l.y,.5*Math.hypot(w,h)+6))continue;
    building(m,l,rich,rich&&radius<33&&!edit,radius);
  }
  // Stable world seeds, clustered groves, and an empty construction corridor.

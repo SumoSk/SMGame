@@ -58,7 +58,7 @@ export const shadow=start+`void main(){cutout();}`;
 export const fragment=start+`
 uniform vec4 camera,screen,area;
 uniform vec2 angle;
-uniform sampler2D groundMap,shoreMap,noiseMap,venueSigns;
+uniform sampler2D groundMap,shoreMap,noiseMap,venueSigns,venueFinishes;
 uniform sampler2DShadow lightMap;
 uniform float grid;
 uniform highp int pass;
@@ -269,13 +269,21 @@ void main(){
    vec2 edge=abs(fract(st)-.5);
    vec2 aa=clamp(.42*fwidth(st),.012,.25);
    vec2 border=smoothstep(vec2(.466)-aa,vec2(.466)+aa,edge);
-   float sky=.42+.6*fract(st.y);
+   float sky=.43+.66*fract(st.y);
+   float parallax=dot(vec3(N.y,-N.x,0.),view);
+   float sheen=smoothstep(.85,1.,cos(uv.x*7.3-uv.y*2.3+parallax*.86));
+   c+=.065*sheen+.07*hash(floor(st));
    float glare=.12*noise2d(P.xy*1.83+P.z*.3)+.14*(1.-abs(dot(N,view)));
    c=mix(c*sky+vec3(.7,.96,1.)*glare,vec3(.106,.17,.19),max(border.x,border.y));
    if(hash(floor(st))>.76)c+=vec3(.18,.107,.029)*(1.-border.x);
  }else if(mat==16||mat==17){
    float q=(mat==16?uv.x:uv.y)*16.;
-   c*=1.-.148*smoothstep(.68,1.,fract(q))*(1.-smoothstep(.38,.86,fwidth(q)));
+   float ridge=fract(q),fade=1.-smoothstep(.38,.86,fwidth(q));
+   float seam=fract(q*.2);
+   float band=smoothstep(.43,.49,abs(seam-.5));
+   c*=1.+(.075*cos(ridge*6.283)-.195*smoothstep(.62,1.,ridge)-.07*band)*fade;
+   c+=.048*(noise2d(uv*vec2(23.,5.))-.5);
+   c+=.105*pow(max(0.,dot(N,normalize(sun+view))),16.);
  }else if(mat==18||mat==19){
    vec2 st=uv/(mat==18?vec2(.109,.049):vec2(.285));
    if(mat==18)st.x+=.5*mod(floor(st.y),2.);
@@ -283,10 +291,31 @@ void main(){
    float f=1.-smoothstep(.32,.91,max(fwidth(uv.x),fwidth(uv.y))*(mat==18?20.:3.5));
    float edge=smoothstep(.426,.49,max(rim.x,rim.y));
    c*=1.+f*((hash(floor(st))-.5)*.08+edge*(mat==18?.245:-.165));
- }else if(mat>=20){
+ }else if(mat>=32&&mat<=47){
+   // Material indices match finishAtlas. Sample inside the padded tile.
+   int id=mat-32;
+   vec2 cell=vec2(float(id%4),float(id/4));
+   vec2 coords=(cell+vec2(.03125)+vec2(uv.x,1.-uv.y)*.9375)*.25;
+   vec3 finish=texture(venueFinishes,coords).rgb;
+   if(id<4||id==15){
+     float slant=dot(vec3(N.y,-N.x,0.),view);
+     float fresnel=1.-abs(dot(view,N));
+     float spec=1.-smoothstep(.013,.158,abs(fract(.63*uv.x-.21*uv.y+.18*slant)-.37));
+     float horizon=smoothstep(.28,.69,uv.y+.20*noise2d(P.xy*.82));
+     vec3 sky=mix(vec3(.07,.21,.23),vec3(.43,.71,.84),horizon);
+     vec3 pane=mix(finish,sky,.19+.25*fresnel*fresnel)+.115*spec;
+     float frame=smoothstep(.46,.493,max(abs(uv.x-.5),abs(uv.y-.5)));
+     frag=vec4(mix(pane,vec3(.08,.145,.17),frame)*(.88+.12*vis),1.);return;
+   }
+   c=finish;
+   if(id==5||id==6)c+=.15*pow(max(0.,dot(N,normalize(sun+view))),12.);
+   if(id==13){frag=vec4(c,1.);return;}
+ }else if(mat>=20&&mat<32){
    vec2 coord=vec2(uv.x,1.-uv.y)/vec2(1.,16.);
    float letters=texture(venueSigns,coord+vec2(0.,float(mat-20)/16.)).r;
-   frag=vec4(mix(c*.9,vec3(1.,.951,.818),letters),1.);return;
+   float trim=smoothstep(.475,.488,abs(uv.y-.5));
+   vec3 base=mix(c*(.69+.36*uv.y),vec3(.86,.64,.34),trim);
+   frag=vec4(mix(base,vec3(1.,.958,.868),letters),1.);return;
  }else if(mat==14){
    float stripe=fract(uv.x*9.);
    float aa=min(.24,fwidth(uv.x)*4.);

@@ -1,12 +1,13 @@
-import {signAtlas} from './city-venues.js?v=r35';
+import {finishAtlas} from './venue-finishes.js?v=r36';
+import {signAtlas} from './city-venues.js?v=r36';
 import {vehicleVisualKind,vehicleDisplayColor} from '../core/vehicle-visuals.js';
 import {fleetBatch} from '../render/fleet-selection.js?v=r31';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
-import {renderDistrict,base,markDirty} from '../render/district.js?v=r35';
+import {renderDistrict,base,markDirty} from '../render/district.js?v=r36';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r27-graphics';
-import {random,landscape,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r35';
+import {random,landscape,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r36';
 import {signalVisualGroups} from './signal-visuals.js?v=r18';
-import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r35';
+import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r36';
 
 export function andaman(target){
  const canvas=document.createElement('canvas');
@@ -26,7 +27,7 @@ export function andaman(target){
    G.linkProgram(p);if(!G.getProgramParameter(p,G.LINK_STATUS))throw Error(G.getProgramInfoLog(p));
    const loc={};G.useProgram(p);
    for(const name of ['camera','screen','area','angle','pass','grid'])loc[name]=G.getUniformLocation(p,name);
-   ['foliage','noiseMap','lightMap','shoreMap','groundMap','still','zMap','moodImage','venueSigns'].forEach((n,i)=>G.uniform1i(G.getUniformLocation(p,n),i));
+   ['foliage','noiseMap','lightMap','shoreMap','groundMap','still','zMap','moodImage','venueSigns','venueFinishes'].forEach((n,i)=>G.uniform1i(G.getUniformLocation(p,n),i));
    return {p,...loc};
  }
  const scene=program(vertex,fragment),sun=program(vertex,shadow);
@@ -93,7 +94,7 @@ export function andaman(target){
  // Road paint has its own resolution budget; do not enlarge shadow/depth buffers.
  const paintSize=Math.min(limit,coarse?2048:3072);
  const anisotropy=G.getExtension('EXT_texture_filter_anisotropic');
- const textures=Array.from({length:9},()=>G.createTexture());
+ const textures=Array.from({length:10},()=>G.createTexture());
  function use(i){
    G.activeTexture(G.TEXTURE0+i);G.bindTexture(tex,textures[i]);
  }
@@ -105,6 +106,7 @@ export function andaman(target){
    if(i===4&&anisotropy)G.texParameterf(tex,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,G.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
  }
  upload(8,signAtlas());
+ upload(9,finishAtlas());
  upload(0,leaves());
  const noise=new Uint8Array(256*256),r=random(81539);for(let i=0;i<noise.length;i++)noise[i]=r()*256;
  use(1);G.texImage2D(tex,0,G.R8,256,256,0,G.RED,G.UNSIGNED_BYTE,noise);

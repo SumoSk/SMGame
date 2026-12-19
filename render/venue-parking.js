@@ -26,11 +26,34 @@ export function paintVenueParking(c,t,slots,fine){
   }
  }
  if(!fine)return;
+ // Flush edging, inset channels and segmented kerbs. Everything here is
+ // under the wheels on the existing lot texture, never a collision surface.
+ const W=t.plotWidth,edge=slots[0].v-.42;
+ const drain=(x,y)=>{
+  rect(x-.108,y-.037,.216,.074,'#354447');
+  for(let i=-3;i<=3;i++)rect(x+i*.027-.006,y-.034,.012,.068,'#838c87');
+ };
+ if(mini){
+  for(const u of [.215,W-.215])drain(u,2.386);
+  for(const u of [.57,1.02,1.92,2.37])rect(u,1.271,.024,.199,'#ccbfa9');
+ }else{
+  for(const u of [.45,W-.45]){
+   drain(u,edge+.21);drain(u,t.parkingZoneDepth-.148);
+   const D=t.frontageV-t.parkingZoneDepth-.561;
+   rect(u-.347,t.parkingZoneDepth,.024,D,'#a5abab');
+   rect(u+.322,t.parkingZoneDepth,.024,D,'#a5abab');
+  }
+  for(let i=0;i<Math.floor((W-.24)/.32);i++){
+   rect(.108+i*.32,edge-.046,.302,.046,i%2?'#f0dfb9':'#8a918a');
+  }
+ }
+
  for(const slot of slots){
   const sign=slot.v<slot.aisle?-1:1;
   const y=slot.v+sign*.372;
   rect(slot.u-.127,y-.023,.254,.046,'#3e4847');
   rect(slot.u-.117,y-.025,.234,.033,'#e4cd95');
+  for(const a of [-.069,.069])rect(slot.u+a-.019,y-.025,.038,.033,'#5a6562');
  }
  if(!mini){
   for(const u of [.45,t.plotWidth-.45]){

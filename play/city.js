@@ -17,7 +17,7 @@ import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,citySta
 import {coast,islandScale} from './phuket-coast.js?v=island4';
 import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
-import { markDirty, setSceneLight } from '../render/district.js?v=r35';
+import { markDirty, setSceneLight } from '../render/district.js?v=r36';
 import { createLightClock } from '../render/light-clock.js?v=light1';
 
 import {starterCity, snap, snapRoadTarget, planSnappedRoad, onIsland, compactRoads} from './roads.js?v=r17';
@@ -163,7 +163,7 @@ function graphicsFailed(error){
   graphicsMessage.textContent='Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2 หรือโหลดใหม่';
   graphicsRetry.hidden=false;graphicsStatus.hidden=false;const el=get('engine-error');el.hidden=false;el.textContent=graphicsMessage.textContent;
 }
-import('./andaman.js?v=r35').then(({andaman})=>{
+import('./andaman.js?v=r36').then(({andaman})=>{
   islandView=andaman(canvas);
   if(!islandView)throw Error('WebGL 2 unavailable');
   islandView.setQuality(graphicQuality);

@@ -1,9 +1,11 @@
+import {finish} from '../play/venue-finishes.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {CATALOG,lotSlots} from '../core/catalog.js';
 import {venues,venueBounds} from '../play/city-venues.js';
 import {parkingBeds} from '../render/venue-parking.js';
 
+const validFinishes=new Set(Object.values(finish));
 const types=Object.values(CATALOG).filter(t=>venues.has(t.kind));
 test('R35 planting and paths leave every bay and driving aisle accessible',()=>{
  assert.equal(types.length,16);
@@ -48,7 +50,7 @@ test('R35 geometry stays inside the lot in all rotations, renders deterministica
     for(let i=0;i<data.length;i+=12){
      const x=Math.abs(data[i]*b+data[i+1]*a),y=data[i+1]*b-data[i]*a,z=data[i+2];
      const mat=data[i+9];
-     assert.ok(mat>=0&&mat<=31&&Number.isInteger(mat));
+     assert.ok((mat>=0&&mat<=31&&Number.isInteger(mat))||validFinishes.has(mat));
      assert.ok(x<=t.plotWidth/2+.0001&&Math.abs(y)<=t.plotHeight/2+.0001&&z>=0,t.key+' boundary '+[x,y,z]);
      const inside=x<=w*.5+.0001&&y>=back-.0001&&y<=front+.0001;
      const border=t.compactCottage?x>=1.35&&y<=.72:y+t.plotHeight/2<=.88;
