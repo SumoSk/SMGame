@@ -8,8 +8,8 @@ class E{
 }
 const els={};for(const [i,d] of Object.entries(ids))els[i]=new E(i,d);
 Object.assign(globalThis,{document:{getElementById:i=>els[i]||null,querySelectorAll:()=>[],activeElement:null},window:{addEventListener(){}},innerWidth:1280,innerHeight:800});
-const msgs=[],p=cityPanel(x=>msgs.push(x),()=>{}), selected=[];
-p.connect({ready:true,map:{lots:[]},select:t=>{selected.push(t);return true},account(){},nudge(){}});
+const tracked=[];const msgs=[],p=cityPanel(x=>msgs.push(x),()=>{}), selected=[];
+p.connect({followF1:id=>tracked.push(id),ready:true,map:{lots:[]},select:t=>{selected.push(t);return true},account(){},nudge(){}});
 console.log('tools',els.tools.innerHTML.slice(0,250));
 const click=(key,ds)=>els[key].onclick({target:{closest:()=>({dataset:ds})}});
 p.update({money:500000,now:360,pop:0,visitors:0,level:1,peak:0,gifts:0,ai:0,unemployed:0,jobs:0,quota:{},freeTower:0,current:{day:0,ontime:0,total:0},todayRating:null,demand:{},performance:{}});
@@ -60,10 +60,11 @@ els.menu.onclick();els.graphicsMenu.onclick();assert.doesNotMatch(els.dialogCont
 // Preserve the player's intended fold state; eliminate an accidental hidden deck on checkout.
 const deck=new E('control-deck',{class:['control-deck']});els.buildDock.closest=selector=>selector==='.control-deck'?deck:null;
 p.show('signals',7);els.inspectContent.onclick({target:{closest:()=>({dataset:{action:'signal-cash',value:'7'}})}});deck.hidden=true;els.confirmAiCredit.onclick();assert.equal(deck.hidden,false);assert.equal(els.buildDock.classList.contains('is-collapsed'),false);els.toggleDock.onclick();assert.equal(deck.classList.contains('tools-collapsed'),true);els.toggleDock.onclick();assert.equal(deck.classList.contains('tools-collapsed'),false);console.log('R19 AI checkout restores deck visibility and dock toggle works');
-p.update({money:0,now:360,pop:0,visitors:0,level:1,peak:0,gifts:0,ai:1,unemployed:0,jobs:0,quota:{},freeTower:0,current:{day:0,ontime:0,total:0},todayRating:null,demand:{},performance:{},tutorialRewards:{ai:true,speed:true},tutorialSpeedCredit:1});
-click('cityQuickModes',{cityShortcut:'vehicleUpgrade'});assert.match(els.dialogContent.innerHTML,/data-tech-key="speed"\s*>อัปเกรดฟรี 1 คัน/);assert.match(els.dialogContent.innerHTML,/data-tech-key="fly" disabled>ซื้อ 1 คัน/);
+p.update({money:0,now:360,pop:2,visitors:0,level:1,peak:0,gifts:0,ai:1,unemployed:0,jobs:0,quota:{},freeTower:0,current:{day:0,ontime:0,total:0},todayRating:null,demand:{},performance:{},garage:{population:[1,1,0,0],drivers:[{id:23,key:'fly',trait:0}]},vehicles:[{fly:1,warp:1},{},{},{}],assigned:[{fly:1},{},{},{}]});
+click('cityQuickModes',{cityShortcut:'vehicleUpgrade'});assert.match(els.dialogContent.innerHTML,/data-f1-driver="23"/);assert.match(els.dialogContent.innerHTML,/รอคนขับ/);assert.doesNotMatch(els.dialogContent.innerHTML,/อัปเกรดฟรี 1 คัน/);assert.match(els.dialogContent.innerHTML,/data-tech-trait="0" data-tech-key="fly" disabled>ไม่มีคนขับว่าง/);assert.match(els.dialogContent.innerHTML,/data-tech-trait="1" data-tech-key="fly" disabled>ซื้อ 1 คัน/);
+click('dialogContent',{f1Driver:'23'});assert.deepEqual(tracked,[23]);assert.equal(els.dialog.open,false);
 els.handTool.onclick();assert.equal(selected.at(-1),'hand');assert.equal(els.handTool.attrs['aria-pressed'],'true');assert.equal(els.dialog.open,false);
-console.log('R23 tutorial free car button and empty-hand action verified');
+console.log('R33.3 track assigned car and empty-hand action verified');
 
 els.travelTax=new E('travelTax');
 for(const width of [390,844,1366]){

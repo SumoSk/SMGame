@@ -122,7 +122,9 @@ test('cloud codec restores a busy worker with original shared identities',async(
 });
 
 test('four F1 upgrades charge once and assign real residents by personality',()=>{
- const t=sim(),d=t.city.data;d.money=6650000;
+ const added=planBuilding(town(),'home_starter',xy(199,59));
+ assert.ok(added.lot);const t=sim(added.map),d=t.city.data;d.money=6650000;
+ assert.equal(d.cars,4);
  for(const [trait,key] of ['speed','smart','fly','warp'].entries()){
   t.city.command({op:'vehicle',key,trait});
   assert.ok([...d.people.values()].some(c=>c.tech===key&&c.profile.trait===trait));
@@ -130,7 +132,7 @@ test('four F1 upgrades charge once and assign real residents by personality',()=
  assert.equal(d.money,500000);
  t.city.command({op:'vehicle',key:'warp',trait:1});assert.equal(d.money,500000);
  const snap=t.capture(),loaded=sim(snap.map,snap);
- assert.equal(loaded.city.data.cars,4);
+ assert.equal(loaded.city.data.cars,8);
  loaded.advance(3500);
  assert.equal(loaded.p.snapshot({}).accounting.invalidLots,0);
  assert.ok(loaded.city.snapshot().current.ontime>0);
@@ -441,17 +443,23 @@ test('R9 backup validates a live city with a flying or warp trip and rejects dam
  }
 });
 
-test('R23 tutorial rewards are one-time per city, persist across saves, and free F1 purchases do not touch the budget',()=>{
- const t=sim(),c=t.city,d=c.data,budget=d.money,spent=d.current.spent,ai=d.ai,cars=d.cars;
+test('R33.3 auto fleet and tutorial AI are one-time gifts with no budget change across reloads',()=>{
+ const t=sim(),c=t.city,d=c.data,budget=d.money,spent=d.current.spent,ai=d.ai;
  assert.equal(c.command({op:'tutorial-reward',reward:'invalid'}),'');
  c.command({op:'tutorial-reward',reward:'ai'});c.command({op:'tutorial-reward',reward:'ai'});assert.equal(d.ai,ai+1);
- c.command({op:'tutorial-reward',reward:'speed'});c.command({op:'tutorial-reward',reward:'speed'});assert.equal(c.snapshot().tutorialSpeedCredit,1);
- const owned=d.vehicles[0].speed;
- c.command({op:'vehicle',trait:0,key:'fly',payment:'tutorial'});assert.equal(d.tutorialSpeedCredit,1);assert.equal(d.cars,cars);
- c.command({op:'vehicle',trait:0,key:'speed',payment:'tutorial'});assert.equal(d.tutorialSpeedCredit,0);assert.equal(d.cars,cars+1);assert.equal(d.vehicles[0].speed,owned+1);
- c.command({op:'vehicle',trait:0,key:'speed',payment:'tutorial'});assert.equal(d.cars,cars+1);assert.equal(d.money,budget);assert.equal(d.current.spent,spent);
- const s=t.capture(),next=sim(s.map,s).city;next.command({op:'tutorial-reward',reward:'ai'});next.command({op:'tutorial-reward',reward:'speed'});
- assert.equal(next.data.ai,ai+1);assert.equal(next.snapshot().tutorialSpeedCredit,0);assert.equal(next.data.cars,cars+1);
+ assert.equal(d.cars,4);assert.equal(d.tutorialSpeedCredit,0);
+ const techs=['speed','smart','fly','warp'];
+ const owners=[...d.people.values()].filter(p=>p.tech);
+ assert.equal(owners.length,4);assert.deepEqual(new Set(owners.map(p=>p.tech)),new Set(techs));
+ assert.equal(new Set(owners.map(p=>p.bay)).size,4);
+ for(const key of techs){
+  c.command({op:'tutorial-reward',reward:'fleet'});c.command({op:'tutorial-reward',reward:'speed'});
+  c.command({op:'vehicle',trait:1,key,payment:'tutorial'});
+ }
+ assert.equal(d.money,budget);assert.equal(d.current.spent,spent);assert.equal(d.cars,4);
+ const s=t.capture(),next=sim(s.map,s).city;next.command({op:'tutorial-reward',reward:'ai'});
+ assert.equal(next.data.ai,ai+1);assert.equal(next.data.cars,4);assert.deepEqual(next.data.vehicles,d.vehicles);
+ assert.equal(next.data.money,budget);
 });
 
 test('R33 late arrivals retain 10 or 1 minutes, with no extension beyond noon',()=>{
@@ -557,4 +565,119 @@ test('R33.2 overlay draws only the overdue car and clears its icon after arrival
   assert.deepEqual(render(561),[['😡',172]]);
   mood.clear();assert.deepEqual(render(562),[]);
  }finally{if(old===undefined)delete globalThis.document;else globalThis.document=old}
+});
+
+test('R33.3 old tutorial cars in a full group are reassigned, unused credits are redeemed once',async()=>{
+ const {packCity,unpackCity}=await import('../play/cloud-codec.js');
+ const {F1_COLORS}=await import('../core/vehicle-visuals.js');
+ for(const used of [0,1,2,4]){
+  const prev=sim().capture(),d=prev.management;delete d.starterFleet;
+  const keys=['speed','smart','fly','warp'];d.cars=used;
+  for(const c of d.people.values()){delete c.tech;delete c.bay}
+  d.tutorialRewards={speed:true,fleet:true};d.tutorialSpeedCredit=used?0:1;
+  for(const [i,k] of keys.entries()){
+   if(i)d.tutorialFleetCredits[k]=i<used?0:1;
+   for(const [t,row] of d.vehicles.entries())row[k]=Number(t===1&&i<used);
+  }
+  if(used)d.people.get(1).tech='speed';if(used>1)d.people.get(5).tech='smart';
+  const t=sim(prev.map,prev),loaded=t.city.data;
+  assert.equal(loaded.cars,4);
+  assert.equal(loaded.money,500000);
+  if(used)assert.equal(loaded.people.get(1).tech,'speed');
+  if(used>1)assert.equal(loaded.people.get(5).tech,'smart');
+  const active=[...loaded.people.values()].filter(c=>c.tech);
+  assert.deepEqual(new Set(active.map(c=>c.tech)),new Set(keys));assert.equal(active.length,4);
+  for(const c of active)assert.equal(t.p.lots.get(c.homeId).bayColors[c.bay],F1_COLORS[c.tech]);
+  const packed=await packCity(t.capture()),copy=decodePlaySave(await unpackCity(packed));
+  const restored=sim(copy.map,copy);assert.equal(restored.city.data.cars,4);
+  assert.deepEqual(restored.city.data.vehicles,loaded.vehicles);
+  restored.city.skipDay();
+  for(const c of restored.city.data.people.values())if(c.tech)assert.equal(restored.p.lots.get(c.homeId).bayColors[c.bay],F1_COLORS[c.tech]);
+ }
+});
+
+test('R33.3 waiting fleet excludes tourists and reuses only unassigned cars',async()=>{
+ const {fleet}=await import('../play/upgrades.js');
+ const d={cars:0,people:new Map(),money:8000000,current:{spent:0}};
+ const cars=fleet(d);assert.equal(d.cars,4);
+ const add=(id,tourist=false)=>{const c={id,profile:{trait:1},tourist};d.people.set(id,c);cars.offer(c);return c;};
+ assert.equal(add(1,true).tech,undefined);
+ const list=[add(2),add(3),add(4),add(5)];
+ assert.equal(new Set(list.map(c=>c.tech)).size,4);assert.ok(list.every(c=>c.tech));
+ const extra=add(6);assert.equal(extra.tech,undefined);
+ const old=list[0].tech;cars.release(list[0]);d.people.delete(2);cars.sync();assert.equal(extra.tech,old);
+ assert.equal(d.cars,4);assert.equal(d.money,8000000);
+ cars.purchase(1,'warp','cash');assert.equal(d.money,8000000);assert.equal(d.cars,4);
+});
+
+test('R33.3 worker tracks all starter cars, fly and warp use the real F1 mesh, charge and land',async()=>{
+ const {fleetBatch}=await import('../render/fleet-selection.js');
+ const {vehicleDisplayColor}=await import('../core/vehicle-visuals.js');
+ const {originalVehicle,fleet}=await import('../render/original-fleet.js');
+ const {focusPoint,followCenter}=await import('../play/f1-view.js');
+ const {perspectiveProject,projectGround}=await import('../render/camera.js');
+ assert.equal(fleet[9].name,'f1');assert.equal(originalVehicle(9).indices.length,3888);
+ let last,frame;
+ globalThis.self={postMessage:m=>{last=m;if(m.type==='frame')frame=m;}};
+ try{
+  await import('../play/city-worker.js?f1-check');
+  const send=async data=>{await self.onmessage({data});assert.notEqual(last.type,'labNotice',last.message);return last};
+  const m=town();
+  await send({type:'editBatch',initial:m,ops:[...mapOps({...m,lots:[]}),...m.lots.map(lotPortal)]});
+  const {drivers}=(await send({type:'summary',garage:true})).state.garage;
+  assert.equal(drivers.length,4);
+  for(const c of drivers){
+   const {target}=await send({type:'followF1',id:c.id});
+   assert.equal(target.id,c.id);assert.equal(target.state,'parked');assert.ok(Number.isFinite(target.x));
+  }
+  const fly=drivers.find(c=>c.key==='fly'),warp=drivers.find(c=>c.key==='warp');
+  await send({type:'followF1',id:fly.id});
+  let airborne=false,charging=false,arrived=false,chargeAt,xy0;
+  const observed=new Set();
+  for(let j=0;j<4320;j++){
+   if(j===162)await send({type:'followF1',id:warp.id});
+   frame=null;await send({type:'step',steps:10,simDt:1/30});assert.ok(frame);
+   const lab=frame.lab;
+   for(const c of lab.lotCars){
+    const col=vehicleDisplayColor(c.colorRGBA);
+    if(fleetBatch(col,24,'medium',100)===12)observed.add(col);
+    if(!c.air)continue;
+    assert.equal(fleetBatch(col,24,'medium',100),12);
+    if(c.air==='fly'&&c.altitude>.8&&frame.followId===fly.id){
+     assert.equal(col,0xffe600ff);assert.equal(frame.target.agent,c.agent);
+     const p=focusPoint(frame.target,new Map([[c.agent,c]]),lab.lotCars);
+     const center=followCenter(p,.74,.47),o=projectGround(center.x,center.y,0,0,46,.74,.47);
+     const q=perspectiveProject(p.x,p.y,p.z,390,844,195-o.x,422-o.y,46,.74,.47);
+     assert.ok(Math.hypot(q.x-195,q.y-422)<1e-6);airborne=true;
+    }
+    if(c.air==='warp'&&!arrived){
+     assert.equal(col,0x00ff66ff);assert.equal(frame.target.agent,c.agent);assert.equal(c.altitude,0);
+     xy0??=[c.x,c.y];assert.deepEqual([c.x,c.y],xy0);chargeAt??=lab.simSeconds;charging=true;
+    }
+   }
+   if(frame.warpLandings&&!arrived){
+    assert.ok(Math.abs(lab.simSeconds-chargeAt-20)<.51);assert.equal(frame.target.state,'parked');
+    assert.equal(frame.target.x,frame.warpLandings[0].x);assert.notDeepEqual([frame.target.x,frame.target.y],xy0);
+    arrived=true;
+   }
+   await send({type:'returnBuffer',buffer:frame.buffer});
+  }
+  assert.ok(airborne&&charging&&arrived);
+  assert.deepEqual(observed,new Set([0xff1744ff,0x00bfffff,0xffe600ff,0x00ff66ff]));
+  await send({type:'followF1',id:0});await send({type:'step',steps:1,simDt:1/30});assert.equal(frame.target,undefined);
+ }finally{delete globalThis.self}
+});
+
+test('R33.3 aircraft, warp and tracker effects use finite mobile coordinates and restore canvas state',async()=>{
+ const {drawFleet}=await import('../play/f1-view.js');
+ const calls=[];
+ const ctx=new Proxy({},{get:(o,k)=>o[k]??((...args)=>{
+  assert.ok(args.every(Number.isFinite),k);calls.push(k);
+ })});
+ const v={w:390,h:844,ox:195,oy:422,scale:46,tilt:.74,yaw:.47};
+ const cars=[{x:0,y:0,angle:0,air:{air:'fly',altitude:1}},{x:1,y:1,air:{air:'warp',fraction:.5}}];
+ drawFleet(ctx,v,3,cars,{key:'fly',x:0,y:0,z:5},[{x:0,y:1,at:0}],300);
+ assert.equal(calls[0],'save');assert.equal(calls.at(-1),'restore');
+ assert.equal(calls.filter(x=>x==='arc').length,4);
+ assert.ok(calls.includes('ellipse')&&calls.includes('closePath'));
 });

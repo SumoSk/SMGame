@@ -1,4 +1,5 @@
 // Keep R29 save data compatible; render warp in its original green.
+export const F1_COLORS=Object.freeze({speed:0xff1744ff,smart:0x00bfffff,fly:0xffe600ff,warp:0xb34affff});
 export const TOURIST_TAXI_COLOR=0xffd127ff;
 export function vehicleVisualKind(color){
  const n=color>>>0;

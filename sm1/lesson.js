@@ -1,4 +1,4 @@
-// Short, optional guide. Only explicit, one-time tutorial credits are granted;
+// Short, optional guide. The starter fleet is allocated independently of the guide.
 // construction and purchases still require real player actions.
 import {lessonTarget} from './lesson-targets.js?v=r26-mayor';
 const home=({map})=>map?.lots?.some(b=>b.key.startsWith('home_'));
@@ -19,7 +19,7 @@ export const LESSON_STEPS=[
  {"title":"กฎประชาชน","message":"ประชาชนเริ่มที่บ้าน มี 4 รูปแบบชีวิต แต่ละคนเผื่อเวลาเดินทาง 180, 120 หรือ 90 นาที เปิดรายชื่อเพื่อดูแผนของแต่ละคน","selector":"[data-city-shortcut=\"citizenDashboard\"]"},
  {"title":"เวลาเดินทางและภาษี","message":"ทุก 06:00 เมืองจะรวมเวลาเดินทางในรอบวันแล้วหารด้วยจำนวนเที่ยว รวมรถที่ยังเดินทางอยู่ด้วย เฉลี่ย 180 นาที ได้ภาษี 150% แตะดูรายงานได้ที่แถบด้านบน","selector":"#missionMoodCollector"},
  {"title":"จัดการจราจร","message":"รับโควต้า AI ฟรี 1 จุดจากบทสอน กดสี่แยกแล้วใช้โควต้าเพื่อติดตั้ง","reward":"ai","kind":"junction","selector":"[data-city-shortcut=\"signalManage\"]"},
- {"title":"รับรถ F1 ฟรี 4 แบบ","message":"เปิดเมนูอัปเกรด เลือกกลุ่มประชาชนที่ต้องการ แล้วกดรับรถเร็ว รถฉลาด รถบิน และรถวาร์ปฟรีอย่างละ 1 คัน","reward":"fleet","selector":"[data-city-shortcut=\"vehicleUpgrade\"]"},
+ {"title":"ติดตามรถ F1 ทั้ง 4 แบบ","message":"เมืองได้รับรถเร็ว รถฉลาด รถบิน และรถวาร์ปฟรีแบบละ 1 คัน ระบบจัดคนขับให้เอง เปิดโรงรถแล้วแตะติดตามเพื่อดูรถแต่ละคัน ถ้าคนขับไม่พอ รถจะรอคนย้ายเข้า","selector":"[data-city-shortcut=\"vehicleUpgrade\"]"},
  {"title":"สร้างบ้านเล็ก","message":"เลือกบ้านเล็ก วางตามกรอบแล้วกดยืนยัน บ้านนี้รองรับประชาชนเพิ่มอีก 20 คน ประชาชนจะเริ่มที่บ้านเมื่อมีช่องจอดว่าง","kind":"smallHome","building":"home_large","category":"home","done":({map})=>map?.lots?.some(b=>b.key==="home_large")},
  {"title":"เมืองเติบโต · เลเวลอัป","message":"ปล่อยเวลาเดินให้ประชาชนทยอยเข้าบ้าน เมื่อประชากรเพิ่มครบทุก 20 คน เมืองจะขึ้นเลเวลและได้กล่องรางวัล แตะแถบ LV ด้านซ้ายบนเพื่อดูเลเวลหรือเปิดกล่องรางวัล","selector":"#cityLevelButton"},
  {"title":"ดูว่าเมืองขาดอะไร","message":"สังเกตป้ายไอคอนสีแดงเหนืออาคาร เช่น 💼 งาน 🍴 ร้านอาหาร 🛍️ ห้าง 🌳 สวน 🎵 ผับ ตัวเลขติดลบคือจำนวนที่ขาด ให้สร้างอาคารประเภทนั้นเพิ่ม หากไม่เห็นป้าย ให้เปิดสถานะอีโมจิและซูมเข้า ตรวจสอบความจุ / จอง / ขาด ในแถบความต้องการได้ด้วย","selector":"#demand","statusIcons":true},
@@ -86,11 +86,9 @@ export function startLesson(read,options={}){
    }
   }
   if(step.reward==='ai'&&state.data){if(smartBefore===null&&Array.isArray(state.data.signals))smartBefore=state.data.signals.filter(s=>s.smart).length;if(state.data.tutorialRewards?.ai&&state.data.ai>0)creditSeen=true;}
-  const fleetKeys=['speed','smart','fly','warp'],freeFleet=key=>key==='speed'?state.data?.tutorialSpeedCredit===1:state.data?.tutorialFleetCredits?.[key]===1;
-  if(step.reward==='fleet'&&state.data?.tutorialRewards?.fleet&&fleetKeys.some(freeFleet))creditSeen=true;
-  const upgraded=step.reward==='ai'&&creditSeen&&smartBefore!==null&&Array.isArray(state.data?.signals)&&state.data.signals.filter(s=>s.smart).length>smartBefore||step.reward==='fleet'&&creditSeen&&state.data?.tutorialRewards?.fleet&&!fleetKeys.some(freeFleet);
+  const upgraded=step.reward==='ai'&&creditSeen&&smartBefore!==null&&Array.isArray(state.data?.signals)&&state.data.signals.filter(s=>s.smart).length>smartBefore;
   const done=practiceCompleted(step,baseline,state)||upgraded;if(done&&!completedAt)completedAt=Date.now();
-  set('.lesson-step',`${index+1} / ${LESSON_STEPS.length}`);set('.lesson-title',step.title);set('[role=status]',step.reward==='ai'&&state.data?.tutorialRewards?.ai&&state.data?.ai===0?'เลือกสี่แยกเพื่อดูการตั้งค่าไฟจราจร หากใช้โควต้าบทสอนไปแล้ว สามารถข้ามขั้นตอนนี้ได้':step.reward==='fleet'&&state.data?.tutorialRewards?.fleet&&!fleetKeys.some(freeFleet)?'ใช้สิทธิ์รถฟรีครบแล้ว สามารถไปขั้นตอนถัดไปได้':step.message);
+  set('.lesson-step',`${index+1} / ${LESSON_STEPS.length}`);set('.lesson-title',step.title);set('[role=status]',step.reward==='ai'&&state.data?.tutorialRewards?.ai&&state.data?.ai===0?'เลือกสี่แยกเพื่อดูการตั้งค่าไฟจราจร หากใช้โควต้าบทสอนไปแล้ว สามารถข้ามขั้นตอนนี้ได้':step.message);
   set('.lesson-practice',done?'✓ สำเร็จแล้ว':stage.world&&!world?(stage.world==='junction'?'ยังไม่มีสี่แยก · ข้ามได้เลย':'ไม่พบจุดแนะนำ · เลือกพื้นที่ที่สร้างได้'):(stage.hint||''));set('.lesson-next',index===LESSON_STEPS.length-1?'จบบทสอน':'ต่อไป');
   box.querySelector('.lesson-progress i').style.width=`${(index+1)/LESSON_STEPS.length*100}%`;prev.disabled=index===0;next.disabled=false;locate.hidden=!world||done||modalOpen();
   if(done&&Date.now()-completedAt>=900&&!modalOpen()){move(index+1);return;}
@@ -99,10 +97,10 @@ export function startLesson(read,options={}){
   if(modalOpen()){
    ui.hidden=true;dots.forEach(d=>d.hidden=true);polygon.removeAttribute('points');line.removeAttribute('points');
    const modal=document.querySelector('#dialog[open] #dialogContent');
-   const selector=step.reward==='ai'?'#confirmAiCredit':step.reward==='fleet'&&fleetKeys.some(freeFleet)?fleetKeys.filter(freeFleet).map(key=>'[data-garage-key="'+key+'"] .garage-buy').join(','):step.done?'#confirmDialog':null;
+   const selector=step.reward==='ai'?'#confirmAiCredit':step.done?'#confirmDialog':null;
    const target=modal&&selector?[...modal.querySelectorAll(selector)].find(el=>visible(el)&&!el.disabled):null;
    if(highlighted!==target){highlighted?.classList.remove('lesson-focus');target?.classList.add('lesson-focus');highlighted=target;}
-   if(target&&modal){const msg=step.reward==='ai'?'ใช้โควต้า AI ที่ได้รับฟรี':step.reward==='fleet'?'เลือกกลุ่มประชาชน แล้วกดอัปเกรด F1 ฟรีทุกแบบ':'ตรวจตำแหน่ง แล้วกดยืนยัน';if(!inlineHint?.isConnected){inlineHint=document.createElement('div');inlineHint.className='lesson-inline-hint';inlineHint.textContent=msg;modal.prepend(inlineHint);window.SMCityLanguage?.refresh(inlineHint);}}
+   if(target&&modal){const msg=step.reward==='ai'?'ใช้โควต้า AI ที่ได้รับฟรี':'ตรวจตำแหน่ง แล้วกดยืนยัน';if(!inlineHint?.isConnected){inlineHint=document.createElement('div');inlineHint.className='lesson-inline-hint';inlineHint.textContent=msg;modal.prepend(inlineHint);window.SMCityLanguage?.refresh(inlineHint);}}
    else{inlineHint?.remove();inlineHint=null;}return;
   }
   inlineHint?.remove();inlineHint=null;

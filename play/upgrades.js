@@ -13,12 +13,34 @@ export function fleet(d){
  const owned=d.vehicles??=traits.map(empty);
  const counts=traits.map(empty);
  let unassigned=0;
- function offer(c){
-  if(c.tourist||c.tech||!unassigned)return;
-  const t=c.profile.trait;
-  for(const {key} of techs)if(counts[t][key]<owned[t][key]){
-   counts[t][key]++;c.tech=key;unassigned--;return;
+ const techKeys=techs.map(t=>t.key);
+ // The starter gift is one car per type, including tutorial claims in older cities.
+ // Only unclaimed credits are converted. An assigned or paid car stays with its driver.
+ function starters(){
+  if(d.starterFleet===1)return;
+  const rewards=d.tutorialRewards??={};
+  const preferred=[2,3,1,0];
+  for(const [i,key] of techKeys.entries()){
+   const granted=key==='speed'?rewards.speed:rewards.fleet;
+   const unused=key==='speed'?d.tutorialSpeedCredit:d.tutorialFleetCredits?.[key];
+   if(granted&&unused!==1&&owned.some(row=>row[key]>0))continue;
+   owned[preferred[i]][key]++;d.cars++;
   }
+  d.tutorialFleetCredits={smart:0,fly:0,warp:0};d.tutorialSpeedCredit=0;
+  rewards.fleet=rewards.speed=true;d.starterFleet=1;
+ }
+ function offer(c,overflow=true){
+  if(c.tourist||c.retiring||c.tech||!unassigned)return;
+  const t=c.profile.trait;
+  function assign(src,key){
+   if(counts[src][key]>=owned[src][key])return false;
+   if(src!==t){owned[src][key]--;owned[t][key]++;}
+   counts[t][key]++;c.tech=key;unassigned--;return true;
+  }
+  for(const key of techKeys)if(assign(t,key))return;
+  if(!overflow)return;
+  // An idle car may move groups. Never take an active driver's car.
+  for(const key of techKeys)for(let i=0;i<4;i++)if(assign(i,key))return;
  }
  function release(c){
   if(c.tech){counts[c.profile.trait][c.tech]--;unassigned++;delete c.tech;}
@@ -27,8 +49,15 @@ export function fleet(d){
   for(const row of counts)Object.assign(row,empty());
   for(const c of d.people.values())if(c.tech&&!c.tourist)counts[c.profile.trait][c.tech]++;
   unassigned=0;
-  for(let i=0;i<4;i++)for(const {key} of techs)unassigned+=Math.max(0,owned[i][key]-counts[i][key]);
-  if(unassigned)for(const c of d.people.values())offer(c);
+  for(let i=0;i<4;i++)for(const key of techKeys)unassigned+=Math.max(0,owned[i][key]-counts[i][key]);
+  // Honor the selected group before distributing its unused cars elsewhere.
+  for(const overflow of [false,true]){
+   if(!unassigned)break;
+   for(const c of d.people.values()){
+    if(!unassigned)break;
+    offer(c,overflow);
+   }
+  }
  }
  function grant(workers=false){
   const free=[0,0,0,0];
@@ -43,7 +72,9 @@ export function fleet(d){
   const t=techs.find(t=>t.key===key);
   if(!t||!Number.isInteger(trait)||!owned[trait])return 'เลือกกลุ่มประชากรและรถก่อน';
   if(payment==='tutorial'){if(key==='speed'){if(d.tutorialSpeedCredit!==1)return 'ไม่มีสิทธิ์อัปเกรดรถฟรี';d.tutorialSpeedCredit=0;}else{if(d.tutorialFleetCredits?.[key]!==1)return 'ไม่มีสิทธิ์อัปเกรดรถฟรี';d.tutorialFleetCredits[key]=0;}}
-  else{if(d.money<t.cost)return 'เงินเมืองไม่พอ';d.money-=t.cost;d.current.spent+=t.cost;}
+  else{if(payment!=='cash'&&payment!=null)return 'เลือกกลุ่มประชากรและรถก่อน';
+   if(![...d.people.values()].some(c=>!c.tourist&&!c.retiring&&!c.tech&&c.profile.trait===trait))return 'กลุ่มนี้ไม่มีคนขับว่าง';
+   if(d.money<t.cost)return 'เงินเมืองไม่พอ';d.money-=t.cost;d.current.spent+=t.cost;}
   owned[trait][key]++;d.cars++;sync();
   return 'ซื้อ'+t.name+'ให้กลุ่ม'+traits[trait]+'แล้ว';
  }
@@ -52,7 +83,7 @@ export function fleet(d){
  if(prior&&!owned.some(row=>Object.values(row).some(Boolean))){
   for(let i=0;i<prior;i++)owned[i%4][techs[i%4].key]++;
  }
- sync();
+ starters();sync();
  return {offer,release,grant,purchase,sync,counts,owned};
 }
 

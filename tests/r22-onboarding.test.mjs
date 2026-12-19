@@ -32,9 +32,9 @@ test('R23 tutorial places factory next to the suggested home on the same local r
  assert.equal(Math.hypot(f.lot.x-h.lot.x,f.lot.y-h.lot.y),3);
  assert.equal(lessonTarget(m,d,'factory_starter'),null);
 });
-test('R23 language first screen, free tutorial actions and empty hand are wired to existing UI',()=>{
+test('R23 language first screen, automatic starter fleet and empty hand are wired to existing UI',()=>{
  const html=read('index.html');assert.match(html,/id="handTool"[^>]*>[\s\S]*?<\/button><span id="day">/);
- assert.match(read('sm1/ui.js'),/\$\('handTool'\)\.onclick=deselect/);assert.match(read('sm1/ui.js'),/payment:free\?'tutorial':'cash'/);
+ assert.match(read('sm1/ui.js'),/\$\('handTool'\)\.onclick=deselect/);assert.match(read('sm1/ui.js'),/data-f1-driver/);
  assert.match(read('sm1/i18n.js'),/class="language-options"/);assert.match(read('sm1/i18n.js'),/data-lang="th"/);assert.match(read('sm1/i18n.js'),/data-lang="en"/);
- assert.equal(LESSON_STEPS.find(s=>s.kind==='junction').reward,'ai');assert.ok(LESSON_STEPS.some(s=>s.reward==='fleet'));
+ assert.equal(LESSON_STEPS.find(s=>s.kind==='junction').reward,'ai');assert.ok(LESSON_STEPS.some(s=>s.message.includes('ติดตาม')&&s.selector?.includes('vehicleUpgrade')));assert.ok(!LESSON_STEPS.some(s=>s.reward==='fleet'));
 });

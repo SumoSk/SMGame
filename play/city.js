@@ -4,12 +4,13 @@ import {nextDrawTime,overlayDpr,panAnchor} from './frame-pacing.js';
 import {hasDecoration,decorationPoint,strokePoints,cellKey,MAX_DECORATIONS,MAX_HIDDEN_CELLS} from '../sm1/decoration.js';
 import {icon,labeled} from './legacy-icons.js?v=1';
 import {floatPlacement} from './ui-layout.js?v=1';
+import {focusPoint,followCenter,drawFleet} from './f1-view.js?v=r33.3';
 import {createMoodOverlay} from './mood-overlay.js?v=r33.2';
 import {createEffects} from '../sm1/effects.js?v=r33.1';
 import {setupCloud} from '../sm1/account.js?v=r33';
 import {creatorActivity} from '../sm1/creator.js?v=r24-saves1';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r33';
-import {cityPanel} from '../sm1/ui.js?v=r33.1';
+import {cityPanel} from '../sm1/ui.js?v=r33.3';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r26-mayor';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=r27-graphics';
@@ -322,7 +323,42 @@ function fail(message) {
 }
 
 
-const engine = createCoreBridge(new URL('./city-worker.js?v=r33.1', import.meta.url), {
+let watchId=0,watchTarget=null,watchPoint=null,landingFx=[];
+const watchBar=get('f1-follow'),watchLabel=get('f1-id'),watchState=get('f1-status');
+function followF1(id=0){
+ if(!id&&!watchId)return;
+ watchId=id;watchTarget=watchPoint=null;watchBar.hidden=true;
+ if(id){setMode('');scale=Math.min(76,Math.max(scale,46));}
+ engine.send({type:'followF1',id});
+}
+function readFollow(m){
+ if(!watchId||m.followId!==watchId)return;
+ if(!m.target){followF1();notifySave('รถคันนี้ไม่มีคนขับแล้ว');return;}
+ watchTarget=m.target;
+ watchLabel.textContent='F1 #'+watchId;
+ watchLabel.style.color=({speed:'#ff839b',smart:'#71dcff',fly:'#ffe600',warp:'#4effa0'})[watchTarget.key];
+ watchBar.hidden=false;
+}
+function moveFollow(){
+ if(!watchTarget)return;
+ const t=watchTarget;
+ watchPoint=focusPoint(t,nextPos,lotCars);
+ if(!watchPoint)return;
+ const p=watchPoint;
+ if(t.agent&&nextPos.has(t.agent)){
+  const a=nextPos.get(t.agent),smooth=pose(t.agent,a.x,a.y,a.angle,a.kind,a.color,performance.now());
+  p.x=smooth.x;p.y=smooth.y;
+ }
+ center=followCenter(p,topDown?1:tilt,topDown?0:yaw);
+ const label=t.next?'เริ่มใช้เที่ยวหน้า':t.state==='parked'?'จอดอยู่':t.state==='queued'?'รอออก':p.air?.air==='warp'?'ชาร์จวาร์ป':p.air?.air==='fly'?'กำลังบิน':'กำลังเดินทาง';
+ if(watchState.dataset.source!==label){
+  watchState.dataset.source=label;
+  watchState.textContent=label;window.SMCityLanguage?.refresh(watchState);
+ }
+}
+get('f1-stop').onclick=()=>followF1();
+document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
+const engine = createCoreBridge(new URL('./city-worker.js?v=r33.3', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -352,11 +388,19 @@ const engine = createCoreBridge(new URL('./city-worker.js?v=r33.1', import.meta.
     refreshState(frame.state);seconds = frame.lab.simSeconds;readParking(frame.lab);
     if(skipping)resetMotion();
     receivePoses(f,u,count,frame.roadIds,frame.lab);roadIds=frame.roadIds;
+    readFollow(frame);
+    if(frame.warpLandings&&!skipping){
+      const at=performance.now();
+      for(const p of frame.warpLandings)landingFx.push({...p,at});
+      if(landingFx.length>48)landingFx.splice(0,landingFx.length-48);
+    }
     pending = false;
     if(frame.payouts&&!skipping)effects.fly(frame.payouts,view(),moodVisible);
   },
   onError: fail,
   async onMessage(message) {
+    if(message.type==='f1Target'){readFollow(message);return;}
+    if(message.type==='playRestored'){followF1();landingFx=[];}
     if(message.type==='cloudReady'||message.type==='cloudError'){
       if(cloudRequest&&message.requestId===cloudRequest.requestId){
         clearTimeout(cloudRequest.timer);
@@ -437,6 +481,7 @@ function render(now) {
   const clockLabel=['จันทร์','อังคาร','พุธ','พฤหัส','ศุกร์','เสาร์','อาทิตย์'][Math.floor(minute/1440)%7]+' · วันที่ '+(Math.floor(minute/1440)+1)+' · '+formatClock(minute);
   if(cityClock.textContent!==formatClock(minute))cityClock.textContent=formatClock(minute);const dayLabel=clockLabel.split(' · ').slice(0,2).join(' · '),dayEl=get('day');if(window.SMCityLanguage?.setSourceText)window.SMCityLanguage.setSourceText(dayEl,dayLabel);else if(dayEl.textContent!==dayLabel)dayEl.textContent=dayLabel;
   if (!scale) scale=cityStartScale(w,h);
+  moveFollow();
   const v=view(),{tilt,yaw}=v;
   effects.paint(v,dpr,now);
   if(building&&anchor&&hover){
@@ -467,6 +512,8 @@ function render(now) {
     islandView.present();
     graphicsStatus.hidden=true;
   }catch(error){graphicsFailed(error);return;}
+  if(landingFx.length)landingFx=landingFx.filter(p=>now-p.at<640);
+  if(!landMode)drawFleet(ctx,v,dpr,cars,watchPoint,landingFx,now);
   if(heatVisible)drawTrafficHeat(v,dpr);
   drawSignalOutline(v,dpr);
   if(lotMode&&lotPreview?.rect)drawLotGuide(v,dpr);
@@ -650,6 +697,7 @@ query('#lanes').addEventListener('change',()=>{
   preview=null;
 });
 function setMode(mode) {
+  if(mode)followF1();
   if(mode&&(!ready||staged||skipping))return;
   clearSignalHover();clearDecor();
   movingLot=null;lotKey=null;pendingBuildingInspect=null;get('cancelMoveBuilding').hidden=true;labeled(get('lot-confirm-yes'),'check','สร้าง');
@@ -695,6 +743,7 @@ function zoomAt(f,x,y) {
   center.x+=fixed.x-after.x;center.y+=fixed.y-after.y;
 }
 function fitIsland(){
+  followF1();
   const outline=[...coast,[195,-42]];
   const xs=outline.map(p=>p[0]),ys=outline.map(p=>p[1]);
   center={x:(Math.min(...xs)+Math.max(...xs))/2,y:(Math.min(...ys)+Math.max(...ys))/2};
@@ -832,6 +881,7 @@ function moveTouchOrbit(){
   }
 }
 canvas.onpointerdown=e=>{
+  followF1();
   if((skipping&&e.button!==2)||(e.button!==0&&e.button!==2&&e.button!==1)||pointers.size>=2)return;
   clearSignalHover();
   if(!pointers.size){dragged=false;multiGesture=false;pinch=null;mouseChord=false;}
@@ -984,7 +1034,7 @@ function collectCars(v,now){
   const draw=(x,y,a,color,id=0,kind=0,air=null)=>{
     if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(a))return;
     const p=pose(id,x,y,a,kind,color,now);
-    if(inView(p.x,p.y))cars.push({x:p.x,y:p.y,angle:p.angle,color:vehicleDisplayColor(color),air,id});
+    if(air||inView(p.x,p.y))cars.push({x:p.x,y:p.y,angle:p.angle,color:vehicleDisplayColor(color),air,id});
   };
   for(const l of map.lots){
     const p=parkingViews.get(l.id);if(!p||!inView(l.x,l.y,Math.hypot(CATALOG[l.key].plotWidth,CATALOG[l.key].plotHeight)/2+2))continue;
@@ -1000,6 +1050,7 @@ function collectCars(v,now){
 
 // UI boundary. Only worker owns traffic, parking, topology and simulation.
 office.connect({
+ followF1,
  decorSnap(s){decorSnap=!!s;},
  decorTool(t,k,s){if(!ready||staged||skipping||!hasDecoration(k))return false;setMode('');decorTool=t;decorKind=k;decorSnap=!!s;hint.hidden=false;hint.textContent=t==='landscapeSelect'?'แตะของตกแต่งเพื่อเลือก · หมุน ย้าย หรือลบ':t==='eraseTree'?'แตะต้นไม้หรือของตกแต่งเพื่อลบ':t.startsWith('tree:')?'แตะเพื่อวาง · R หมุน 90°':'ลากเพื่อปลูกต้นไม้';return true;},
  trafficHeat(visible){heatVisible=!!visible;heatEdges.clear();engine.send({type:"trafficHeat",visible:heatVisible});return true;},

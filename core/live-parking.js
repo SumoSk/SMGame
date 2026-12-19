@@ -1,5 +1,5 @@
 import {createTravelLedger} from './travel-ledger.js?v=r33';
-import {TOURIST_TAXI_COLOR} from './vehicle-visuals.js';
+import {TOURIST_TAXI_COLOR,F1_COLORS,vehicleVisualKind} from './vehicle-visuals.js?v=r33.3';
 import {buildBays} from './plots.js?v=gw4ghost';
 import {CATALOG} from './catalog.js';
 import {dailyPlan,activityTargets,DAY_START} from './daily-routine.js?v=drive1';
@@ -147,7 +147,8 @@ export function createLiveParking(intel,journeyResult=null){
    const tech=resident?.tech;
    if(resident?.gateEntry)travel.begin(t);
    if(resident?.tourist)t.colorRGBA=TOURIST_TAXI_COLOR;
-   else if(tech)t.colorRGBA=({speed:0xff1744ff,smart:0x00bfffff,fly:0xffe600ff,warp:0xb34affff})[tech]||t.colorRGBA;
+   else if(tech)t.colorRGBA=F1_COLORS[tech]||t.colorRGBA;
+   else if(resident&&vehicleVisualKind(t.colorRGBA)===2)t.colorRGBA=initialColor(src.id,bay);
    if(tech==='fly'||tech==='warp')takeOff(t,src,dst,path);
    else{claimed.add(key(src.id,bay));departures.get(src.id).push(t);}
    issued++;done++;
@@ -446,5 +447,10 @@ export function createLiveParking(intel,journeyResult=null){
    running,daily,elapsed,returned,nextStart,homeCursor}=s);
   travel.restore(s);
  }
- return {capture,restore,travelReport:travel.report,setTravelOffset:travel.setOffset,setElapsed:v=>{elapsed=Math.max(0,Number(v)||0);nextStart=elapsed;},setCommute:(v,mode=false)=>{running=!!v;daily=!!mode;for(const f of lots.values())f.parallelExit=daily&&!!f.plot;},rests,mgr,lots,trips,plugin,add,remove,removeMany,dispatch,snapshot,moving};
+ function paintBay(id,bay,tech){
+  const f=lots.get(id);if(!f||f.bayState[bay]!==BAY_STATE.OCCUPIED||claimed.has(key(id,bay)))return;
+  if(F1_COLORS[tech])f.bayColors[bay]=F1_COLORS[tech];
+  else if(!f.bayColors[bay]||vehicleVisualKind(f.bayColors[bay])===2)f.bayColors[bay]=initialColor(id,bay);
+ }
+ return {capture,restore,paintBay,travelReport:travel.report,setTravelOffset:travel.setOffset,setElapsed:v=>{elapsed=Math.max(0,Number(v)||0);nextStart=elapsed;},setCommute:(v,mode=false)=>{running=!!v;daily=!!mode;for(const f of lots.values())f.parallelExit=daily&&!!f.plot;},rests,mgr,lots,trips,plugin,add,remove,removeMany,dispatch,snapshot,moving};
 }
