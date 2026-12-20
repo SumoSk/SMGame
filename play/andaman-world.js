@@ -7,6 +7,7 @@ import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js'
 // SM CITY II · world-space scenery. All coordinates remain in simulation units.
 import {CATALOG} from '../core/catalog.js';
 import {halfRoad,gates} from '../core/plots.js?v=gw4ghost';
+import {buildArcTable,evalCurve} from '../core/math-curves.js?v=gw4ghost';
 import {coast} from './phuket-coast.js?v=island4';
 
 const TAU=Math.PI*2,cos=Math.cos,sin=Math.sin;
@@ -764,6 +765,31 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
  for(const edge of map.edges){
    const a=nodes.get(edge.startNodeId),b=nodes.get(edge.endNodeId);if(!a||!b)continue;
    const width=halfRoad(edge.roadType)*2+.32;
+   if(map.roadLab&&((a.elevation||0)!==0||(b.elevation||0)!==0))continue;
+   if(map.roadLab&&edge.controlPoints){
+     const p=edge.controlPoints,c=buildArcTable(a.x,a.y,p.c1x,p.c1y,p.c2x,p.c2y,b.x,b.y,64);
+     const n=Math.max(1,Math.ceil(c.length/1.5));
+     let prev=evalCurve(c,0,{});
+     for(let k=1;k<=n;k++){
+       const q=evalCurve(c,c.length*k/n,{});
+       reserve((prev.x+q.x)/2,(prev.y+q.y)/2,Math.abs(q.x-prev.x)+width,Math.abs(q.y-prev.y)+width);
+       prev=q;
+     }
+     if(radius<225)for(let i=2.5;i<c.length-2;i+=4.3){
+       const q=evalCurve(c,i,{});if(!near(q.x,q.y,1))continue;
+       m.at(q.x,q.y,Math.atan2(q.dy,q.dx));
+       for(const j of [-1,1]){
+         if(edge.roadType==='small'&&j===(Math.round((i-2.5)/4.3)%2?1:-1))continue;
+         const y=j*(width*.5-.09);
+         if(inOpening(q.x-y*m.s,q.y+y*m.c))continue;
+         const h=edge.roadType==='small'?.693:1.29;
+         m.box(0,y,0,.034,.034,h,0x454f52);
+         m.box(0,y,h,.092,.074,.055,0xffebc2,11);
+         m.light(0,y*.56,2.49,0,.82);
+       }
+     }
+     continue;
+   }
    reserve((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(a.x-b.x)+width,Math.abs(a.y-b.y)+width);
    if(radius<225){
      m.at(a.x,a.y,Math.atan2(b.y-a.y,b.x-a.x));
@@ -794,7 +820,8 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
  for(const l of map.lots){
    const t=CATALOG[l.key];if(!t||!near(l.x,l.y,24))continue;
    const w=t.plotWidth,h=t.plotHeight,turn=Math.abs(sin(l.angle))>.5;
-   reserve(l.x,l.y,turn?h:w,turn?w:h);
+   if(map.roadLab)reserve(l.x,l.y,Math.abs(cos(l.angle))*w+Math.abs(sin(l.angle))*h,Math.abs(sin(l.angle))*w+Math.abs(cos(l.angle))*h);
+   else reserve(l.x,l.y,turn?h:w,turn?w:h);
    // Reserve first. Allow room for the castle and the projected sky show.
    if(venues.has(t.kind)&&!near(l.x,l.y,.5*Math.hypot(w,h)+(isFestival(t)?14:isHighStreet(t)&&t.modelTier===3?8:6)))continue;
    // Keep tall residential silhouettes visible even at shallow tilt.
