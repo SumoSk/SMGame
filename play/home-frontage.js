@@ -22,13 +22,15 @@ export function frontageRuns(edges,nodes){
 }
 export function homeAccess(lot,t,e,nodes,run,extent){
  const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);if(!run)return null;
+ // Only the left curb of a forward-only road has a usable traffic lane.
+ if(e.roadType==='oneway'&&!run.curved&&Math.cos(lot.angle)*(b.x-a.x)+Math.sin(lot.angle)*(b.y-a.y)<=0)return null;
  if(run.curved){
   const cp=e.controlPoints,c=buildArcTable(a.x,a.y,cp.c1x,cp.c1y,cp.c2x,cp.c2y,b.x,b.y,64),ux=Math.cos(lot.angle),uy=Math.sin(lot.angle),nx=-uy,ny=ux,half=t.plotWidth/2;
   const entry=t.frontageEntranceU-half,exit=t.frontageExitU-half;
   const gate=u=>{const x=lot.x+ux*u+nx*t.plotHeight/2,y=lot.y+uy*u+ny*t.plotHeight/2,p=projectPointOnCurve(c,x,y,96);const side=Math.sign((x-p.x)*p.dy-(y-p.y)*p.dx),r=halfRoad(e.roadType)+.35;
    if(!side||p.s<extent(a.id,e)+.36||p.s>c.length-extent(b.id,e)-.36||Math.abs(p.dist-r)>1.2)return null;
    return {s:p.s,side,x:p.x+p.dy*side*r,y:p.y-p.dx*side*r};};
-  const g=gate(entry),h=gate(exit);if(!g||!h||g.side!==h.side||Math.abs(g.s-h.s)<1)return null;
+  const g=gate(entry),h=gate(exit);if(!g||!h||g.side!==h.side||Math.abs(g.s-h.s)<1||e.roadType==='oneway'&&g.side<0)return null;
   return {...lot,edge:e.id,curbEntry:entry,curbExit:exit,labGates:{entry:{x:g.x,y:g.y},exit:{x:h.x,y:h.y}}};
  }
  if(run.diagonal){const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),ux=dx/len,uy=dy/len,center=(lot.x-a.x)*ux+(lot.y-a.y)*uy,half=t.plotWidth/2;
