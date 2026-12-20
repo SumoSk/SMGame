@@ -1,4 +1,4 @@
-import {homeAccess} from './home-frontage.js?v=roadlab16';
+import {homeAccess} from './home-frontage.js?v=roadlab18';
 import {CATALOG} from '../core/catalog.js';
 import {gates} from '../core/plots.js?v=gw4ghost';
 import {roadFootprints,plotTouchesRoad} from './grid.js?v=roadlab5';
