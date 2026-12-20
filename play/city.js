@@ -10,7 +10,7 @@ import {createMoodOverlay} from './mood-overlay.js?v=r33.2';
 import {createEffects} from '../sm1/effects.js?v=r42';
 import {setupCloud,creatorActivity,verifyRoadLab} from '../sm1/account.js?v=roadlab2';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r37';
-import {cityPanel} from '../sm1/ui.js?v=r42.4';
+import {cityPanel} from '../sm1/ui.js?v=roadlab2';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=roadlab2';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=r37';
@@ -50,7 +50,7 @@ try{if(!roadLab&&!freshCity)incoming=await takeCloudSave();}catch(e){loadProblem
 // Only restore a save explicitly staged by the online menu or backup importer.
 // Leave any legacy local snapshots untouched; do not automatically load them.
 savedCity=incoming||null;
-let map = savedCity?.map||starterCity();if(roadLab)map={...map,roadLab:true};
+let map = savedCity?.map||starterCity();if(roadLab)map={...map,roadLab:true};else if(map.roadLab){map={...map};delete map.roadLab;}
 // Old saves can contain an arbitrary number of construction seams. Show
 // the compact geometry immediately. Preserve an active simulation byte for
 // byte until the next edit, which already needs a network rebuild.
