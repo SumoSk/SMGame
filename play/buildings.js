@@ -2,11 +2,11 @@ import {buildArcTable,projectPointOnCurve,evalCurve} from '../core/math-curves.j
 import {homeAccess,frontageRuns} from './home-frontage.js?v=roadlab18';
 import {CATALOG} from '../core/catalog.js';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
-import {roadFootprints,plotTouchesRoad,frontageRow} from './grid.js?v=roadlab5';
-import {onIsland} from './roads.js?v=roadlab20';
+import {roadFootprints,plotTouchesRoad,frontageRow} from './grid.js?v=roadlab28';
+import {onIsland} from './roads.js?v=roadlab28';
 
-import {lotRect,lotPortal,lotCorners,lotRoadOverlap,lotsOverlap} from './lot-access.js?v=roadlab18';
-export {lotRect,lotPortal,roadEditLotError} from './lot-access.js?v=roadlab18';
+import {lotRect,lotPortal,lotCorners,lotRoadOverlap,lotsOverlap} from './lot-access.js?v=roadlab28';
+export {lotRect,lotPortal,roadEditLotError} from './lot-access.js?v=roadlab28';
 const overlap=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
 export function planBuilding(map,key,p,footprints=roadFootprints(map),moving=null){
  const t=CATALOG[key];if(!t)return {error:'เลือกอาคารก่อน'};
@@ -39,7 +39,7 @@ export function planBuilding(map,key,p,footprints=roadFootprints(map),moving=nul
    for(const side of [-1,1]){
     const nx=q.dy*side,ny=-q.dx*side,angle=Math.atan2(q.dy*side,q.dx*side);
     if((p.x-q.x)*nx+(p.y-q.y)*ny<0)continue;
-    for(let gap=0;gap<=1.01;gap+=.25){
+    for(let gap=0;gap<=1.26;gap+=.125){
      const row=frontageRow(e.roadType)+gap,depth=row+t.plotHeight/2,x=q.x+nx*depth,y=q.y+ny*depth,score=Math.hypot(p.x-x,p.y-y);
      if(score>Math.max(4,t.plotHeight/2+2))continue;
      const lot={id,key,x,y,angle,edge:e.id,capacity:t.parkingCapacity,parked:t.kind==='home'?Math.min(t.parkingCapacity,t.residents||0):0,frontageGap:row-halfRoad(e.roadType),portalGap:.35};

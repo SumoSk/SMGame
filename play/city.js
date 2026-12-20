@@ -18,19 +18,19 @@ import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,citySta
 import {coast} from './phuket-coast.js?v=island4';
 import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
-import { markDirty } from '../render/district.js?v=r37';
+import { markDirty } from '../render/district.js?v=roadlab28';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab20';
-import {demolitionTarget,planDemolition} from './demolition.js?v=roadlab20';
-import {lotRect,lotCorners} from './lot-access.js?v=roadlab18';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab28';
+import {demolitionTarget,planDemolition} from './demolition.js?v=roadlab28';
+import {lotRect,lotCorners} from './lot-access.js?v=roadlab28';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
 import {buildStraightCurve,evalCurve} from '../core/math-curves.js?v=gw4ghost';
-import {signalSites,junctionArt} from '../render/road-art.js?v=r18';
+import {signalSites,junctionArt} from '../render/road-art.js?v=roadlab28';
 
 import {CATALOG,lotSlots} from '../core/catalog.js';
 import {point} from '../core/plots.js?v=gw4ghost';
-import {roadFootprints} from './grid.js?v=roadlab5';
-import {planBuilding,lotPortal} from './buildings.js?v=roadlab18';
+import {roadFootprints} from './grid.js?v=roadlab28';
+import {planBuilding,lotPortal} from './buildings.js?v=roadlab28';
 import {takeCloudSave} from './local-save.js?v=roadlab8';
 import {unpackCity} from './cloud-codec.js?v=r15';
 function labStorage(mode,blob){
@@ -214,7 +214,7 @@ function graphicsFailed(error){
   graphicsMessage.textContent='Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2 หรือโหลดใหม่';
   graphicsRetry.hidden=false;graphicsStatus.hidden=false;const el=get('engine-error');el.hidden=false;el.textContent=graphicsMessage.textContent;
 }
-import('./andaman.js?v=roadlab25').then(({andaman})=>{
+import('./andaman.js?v=roadlab28').then(({andaman})=>{
   islandView=andaman(canvas);
   if(!islandView)throw Error('WebGL 2 unavailable');
   islandView.setQuality(graphicQuality);

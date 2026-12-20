@@ -1,10 +1,10 @@
-import {paintParkingLot} from './parking-lot.js?v=r37';
+import {paintParkingLot,parkingLayout} from './parking-lot.js?v=r37';
 import {CATALOG,lotSlots} from '../core/catalog.js';
 import {point,halfRoad,inside} from '../core/plots.js?v=gw4ghost';
 import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=gw4ghost';
 import {architecture} from './architecture.js?v=lab-render1';
 import {FIXED_LIGHT} from './light-clock.js?v=light1';
-import {junctionArt,bendGuide,laneMarkOffsets,terminalArc,junctionBorders,bendLaneMarks} from './road-art.js?v=r18';
+import {curvedAprons,junctionArt,bendGuide,laneMarkOffsets,terminalArc,junctionBorders,bendLaneMarks} from './road-art.js?v=roadlab28';
 
 // The perspective texture is filtered twice (atlas and screen). Use brighter
 // paint here while keeping the flat map's existing, softer colours.
@@ -136,7 +136,7 @@ export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,y
  // their compact crossing, so opposite stop bars cannot reach each other.
  const crossings=new Set();
  if(sm&&roadClarity)for(const layout of roadArt.layouts.values()){
-  if(!layout.orthogonal)continue;
+  if(!layout.orthogonal&&!layout.oblique)continue;
   for(const port of layout.ports){
    const range=trims.get(port.curve);
    if(range[1]-range[0]<.68)continue;
@@ -186,9 +186,9 @@ export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,y
   if(layout.ports.length>2)for(const p of layout.ports){
    c.save();c.translate(p.x,p.y);c.rotate(Math.atan2(p.dy,p.dx));c.fillStyle=ink('#b0aca0');
    // Zebra and inbound stop bar at the approach, not floating in the junction.
-   const wide=crossings.has(p),zebraStart=layout.orthogonal?-.15:-.40;
-   const zebraLength=wide?.30:layout.orthogonal?.13:.30;
-   const stopX=wide?.225:layout.orthogonal?.04:.10;
+   const wide=crossings.has(p),zebraStart=layout.orthogonal||layout.oblique?-.15:-.40;
+   const zebraLength=wide?.30:layout.orthogonal||layout.oblique?.13:.30;
+   const stopX=wide?.225:layout.orthogonal||layout.oblique?.04:.10;
    for(let j=-p.r+.09;j<p.r-.04;j+=.23)c.fillRect(zebraStart,j,zebraLength,Math.min(.115,p.r-.04-j));
    if(p.incoming)c.fillRect(stopX,p.edge.roadType==='oneway'?-p.r+.06:.06,.065,p.edge.roadType==='oneway'?2*p.r-.12:p.r-.12);
    c.restore();
@@ -202,12 +202,23 @@ export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,y
   if(arm.edge.roadType!=='oneway')for(const offset of laneMarkOffsets(arm.edge.roadType))
     paintGuide(terminalArc(n,arm,offset),laneDash,true);
  }
+ const hosts=map.roadLab?new Map(map.edges.map(e=>[e.id,e])):null;
  if(visible)for(const l of map.lots){
   if(!l.key)continue;
   const t=CATALOG[l.key],W=t.plotWidth,H=t.plotHeight;if(!on(l.x,l.y,Math.hypot(W,H)/2+1))continue;
   c.save();c.translate(l.x,l.y);c.rotate(l.angle);c.translate(-W/2,-H/2);
+  const host=hosts?.get(l.edge),curve=host?.controlPoints&&curves.get(l.edge);
+  if(curve){c.save();c.beginPath();c.rect(0,0,W,H);c.clip();}
   c.fillStyle='#778d70';c.fillRect(-.035,-.035,W+.07,H+.07);
   paintParkingLot(c,t,lotSlots(l),l.frontageGap??.35,scale*dpr);
+  if(curve){
+   c.restore();
+   const {gates}=parkingLayout(t,l.frontageGap??.35);
+   for(const outline of curvedAprons(l,W,H,gates,curve,halfRoad(host.roadType))){
+    polygon(outline,'#414241');
+    for(const side of [outline.slice(0,2),outline.slice(-2)])paintGuide(side,'#f3ead4',false,.03);
+   }
+  }
   // Only the legacy flat view needs a footprint if its building layer fails.
   // The 3D view already draws its own foundation above this road texture.
   if(drawBuildings&&!renderModels){

@@ -199,6 +199,9 @@ test('oblique junction art and signal positions use finite actual road tangents'
  const nodes=new Map(map.nodes.map(n=>[n.id,n])),curves=new Map(map.edges.map(e=>[e.id,edgeCurve(e,nodes.get(e.startNodeId),nodes.get(e.endNodeId))]));
  const art=junctionArt(map,curves),layout=art.layouts.get(2);
  assert.equal(layout.ports.length,3);
+ assert.ok(layout.oblique&&!layout.orthogonal);
+ assert.ok(layout.ports.find(p=>p.edge.id===3).extent>2);
+ assert.ok(layout.curb.length>6);
  for(const poly of [layout.asphalt,layout.curb]){assert.ok(poly.length>=3);assert.ok(poly.flat().every(Number.isFinite));}
  const sites=signalSites(map,curves,art).get(2);
  assert.equal(sites.length,3);assert.ok(sites.every(p=>[p.x,p.y,p.dx,p.dy].every(Number.isFinite)));
@@ -405,5 +408,37 @@ test('height-aware road picking inverts camera projection at all seven levels',a
   const p=perspectiveProject(12,-8,h,...args);
   const q=perspectiveUnprojectHeight(p.x,p.y,h,...args);
   assert.ok(Math.hypot(q.x-12,q.y+8)<1e-8);
+ }
+});
+
+test('inner and outer lots clear the sampled curb and each apron follows the road',async()=>{
+ const {planBuilding}=await import('../play/buildings.js');
+ const {edgeCurve}=await import('../play/roads.js');
+ const {curvedAprons}=await import('../render/road-art.js');
+ const {parkingLayout}=await import('../render/parking-lot.js');
+ const {CATALOG}=await import('../core/catalog.js');
+ const {halfRoad}=await import('../core/plots.js');
+ const {evalCurve,projectPointOnCurve}=await import('../core/math-curves.js');
+ const a={x:195,y:55},b={x:195,y:95};
+ for(const bend of [.3,-.3]){
+  const {map}=planLabCurve({...starterCity(),roadLab:true},a,b,'small',bend);
+  const edge=map.edges.find(e=>e.controlPoints),curve=edgeCurve(edge,a,b),r=halfRoad('small');
+  for(const side of [-1,1])for(const key of ['home_starter','mall_small']){
+   const x=195-20*bend+side*4;
+   const {lot:l,error}=planBuilding(map,key,{x,y:75});
+   assert.ok(l?.labGates,error);
+   const t=CATALOG[key],{W,H,gates}=parkingLayout(t,l.frontageGap),c=Math.cos(l.angle),s=Math.sin(l.angle);
+   for(let i=0;i<=500;i++){
+    const p=evalCurve(curve,curve.length*i/500,{}),dx=p.x-l.x,dy=p.y-l.y;
+    const d=Math.hypot(Math.max(0,Math.abs(dx*c+dy*s)-W/2),Math.max(0,Math.abs(dy*c-dx*s)-H/2));
+    assert.ok(d>=r+.21,key+' '+d);
+   }
+   for(const apron of curvedAprons(l,W,H,gates,curve,r)){
+    for(const [u,v] of apron.slice(1,-1)){
+     const q=projectPointOnCurve(curve,l.x+(u-W/2)*c-(v-H/2)*s,l.y+(u-W/2)*s+(v-H/2)*c,512);
+     assert.ok(Math.abs(q.dist-r+.045)<.003);
+    }
+   }
+  }
  }
 });
