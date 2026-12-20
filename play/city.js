@@ -20,7 +20,7 @@ import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
 import { markDirty } from '../render/district.js?v=r37';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab12';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab13';
 import {demolitionTarget,planDemolition} from './demolition.js?v=roadlab6';
 import {lotRect,lotCorners} from './lot-access.js?v=roadlab5';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
@@ -54,7 +54,7 @@ if(roadLab){
  document.body.append(exit);
  const bend=document.createElement('button');bend.type='button';bend.textContent='ถนน: อิสระ';
  bend.style.cssText=exit.style.cssText+';top:calc(env(safe-area-inset-top,0px) + 40px);';
- bend.onclick=()=>{labBend=labBend===0?.3:labBend>0?-.3:0;bend.textContent=labBend===0?'ถนน: อิสระ':labBend>0?'ถนน: โค้งซ้าย':'ถนน: โค้งขวา';preview=null;};
+ bend.onclick=()=>{labBend=labBend===0?.3:labBend===.3?-.3:labBend===-.3?2:0;bend.textContent=labBend===2?'วงเวียน: ลากกำหนดรัศมี':labBend===0?'ถนน: อิสระ':labBend>0?'ถนน: โค้งซ้าย':'ถนน: โค้งขวา';preview=null;};
  document.body.append(bend);
  const direction=document.createElement('button');direction.type='button';direction.textContent='ถนนสองทาง';direction.style.cssText=exit.style.cssText+';top:calc(env(safe-area-inset-top,0px) + 120px);';
  direction.onclick=()=>{if(staged||confirmation)return;labOneWay=!labOneWay;direction.textContent=labOneWay?'วันเวย์ 2 เลน →':'ถนนสองทาง';direction.setAttribute('aria-pressed',String(labOneWay));preview=null;};document.body.append(direction);
@@ -589,7 +589,7 @@ function rebuildRoads() {
   preview=null;markDirty();const art=junctionArt(map,curves);sites=signalSites(map,curves,art);signalBounds=junctionBounds(art);
 }
 function project(p,v) {if(topDown)return {...projectGround(p.x,p.y,v.ox,v.oy,v.scale,v.tilt,v.yaw),depth:1};return perspectiveProject(p.x,p.y,0,v.w,v.h,v.ox,v.oy,v.scale,v.tilt,v.yaw);}
-function laneType(){return roadLab&&labOneWay?'oneway':readLane();}
+function laneType(){return roadLab&&(labOneWay||labBend===2)?'oneway':readLane();}
 function worldLine(a,b,v,color,width=1){
   const p=project(a,v),q=project(b,v);if(p.depth<=0||q.depth<=0)return;
   ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
@@ -633,7 +633,11 @@ function ghost(a,b,type,v,color,real=false){
   ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();ctx.setLineDash([]);
 }
 function labGhost(a,b,type,v,color){
-  const c=edgeCurve({controlPoints:labBend?labCurveControls(a,b,labBend):null},a,b);
+  if(labBend===2){for(const arc of labRoundaboutArcs(a,b))labGhostArc(arc.a,arc.b,arc.controlPoints,type,v,color);return;}
+  labGhostArc(a,b,labBend?labCurveControls(a,b,labBend):null,type,v,color);
+}
+function labGhostArc(a,b,controlPoints,type,v,color){
+  const c=edgeCurve({controlPoints},a,b);
   if(!Number.isFinite(c.length)||c.length<.001)return;
   const r=halfRoad(type)+.19,n=Math.max(8,Math.min(96,Math.ceil(c.length))),left=[],right=[];
   for(let i=0;i<=n;i++){const p=evalCurve(c,c.length*i/n,{});left.push({x:p.x-p.dy*r,y:p.y+p.dx*r});right.push({x:p.x+p.dy*r,y:p.y-p.dx*r});}
@@ -694,7 +698,7 @@ function drawGuide(v,dpr) {
 function roadPreviewKey(a,b,type){return [a.x,a.y,b.x,b.y,type,labBend,b.terminalJoin?.edgeId,b.terminalJoin?.nodeId,b.sourceJoin?.edgeId,b.sourceJoin?.nodeId,b.sourceJoin?.x,b.sourceJoin?.y,b.hitNode].join('/');}
 function roadAction(plan,a,b,type){return {a:plan.start||a,b:plan.end||b,type,length:plan.addedLength,...(plan.extraRoad?{extra:plan.extraRoad}:{})};}
 function makePreview(key,a,b,type){
-  const plan=roadLab?(labBend?planLabCurve(map,a,b,type,labBend):planLabRoad(map,a,b,type)):planSnappedRoad(map,a,b,type);
+  const plan=roadLab?(labBend===2?planLabRoundabout(map,a,b):labBend?planLabCurve(map,a,b,type,labBend):planLabRoad(map,a,b,type)):planSnappedRoad(map,a,b,type);
   if(plan.error)return {key,plan};
   const nodes=new Map(plan.map.nodes.map(n=>[n.id,n])),cs=new Map();
   for(const e of plan.map.edges){
@@ -827,7 +831,7 @@ canvas.addEventListener('wheel',e=>{
 
 function target(x,y) {
   const p=world(x,y),radius=Math.min(4,12/scale);
-  return roadLab?snapLabRoad(map,p):anchor?snapRoadTarget(map,anchor,p,radius):snap(map,p,radius);
+  return roadLab?(labBend===2?{x:Math.round(p.x*64)/64,y:Math.round(p.y*64)/64}:snapLabRoad(map,p)):anchor?snapRoadTarget(map,anchor,p,radius):snap(map,p,radius);
 }
 function clearSignalHover(){
  if(hoveredSignal!==null){hoveredSignal=null;canvas.style.removeProperty('cursor');}
