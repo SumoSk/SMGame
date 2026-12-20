@@ -106,7 +106,10 @@ test('split and extend a lot frontage, refusing actual collisions and preserving
  t.edit(planBuilding(t.map,'home_starter',xy(205.5,39)));
  t.edit(road(t.map,222,43,227,43));
  for(const x of [204,205,206,207])assert.ok(road(t.map,x,33,x,56,'small').error);
- assert.ok(road(t.map,209,33,209,56,'large').error);
+ // Current 8-lane curb is 1.94 units from center: x=209 clears the
+ // house's right edge at x=207 by .06; x=208 actually overlaps it.
+ assert.ok(road(t.map,208,33,208,56,'large').error);
+ assert.ok(road(t.map,209,33,209,56,'large').map);
  t.edit(road(t.map,209,33,209,56,'small'));
  assert.ok(planRemoveRoad(t.map,t.map.lots[0].edge).error);
 });
