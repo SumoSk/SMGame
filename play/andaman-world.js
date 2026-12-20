@@ -770,7 +770,7 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
    if(!a||!b||a.elevation||b.elevation)return [];
    const p=e.controlPoints||{c1x:a.x+(b.x-a.x)/3,c1y:a.y+(b.y-a.y)/3,c2x:a.x+2*(b.x-a.x)/3,c2y:a.y+2*(b.y-a.y)/3};
    const pad=halfRoad(e.roadType)+.35;
-   return [{edge,curve:buildArcTable(a.x,a.y,p.c1x,p.c1y,p.c2x,p.c2y,b.x,b.y,64),pad,minX:Math.min(a.x,b.x,p.c1x,p.c2x)-pad,maxX:Math.max(a.x,b.x,p.c1x,p.c2x)+pad,minY:Math.min(a.y,b.y,p.c1y,p.c2y)-pad,maxY:Math.max(a.y,b.y,p.c1y,p.c2y)+pad}];
+   return [{edge:e,curve:buildArcTable(a.x,a.y,p.c1x,p.c1y,p.c2x,p.c2y,b.x,b.y,64),pad,minX:Math.min(a.x,b.x,p.c1x,p.c2x)-pad,maxX:Math.max(a.x,b.x,p.c1x,p.c2x)+pad,minY:Math.min(a.y,b.y,p.c1y,p.c2y)-pad,maxY:Math.max(a.y,b.y,p.c1y,p.c2y)+pad}];
  }):[];
  // Use the same pavement cuts as the ground atlas, including skew junctions.
  const cuts=new Map();
