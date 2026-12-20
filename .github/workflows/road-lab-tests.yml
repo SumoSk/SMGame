@@ -16,3 +16,13 @@ jobs:
           node-version: '22'
       - run: node --check play/city.js && node --check sm1/account.js
       - run: npm test
+  baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 92a3e61cd00da163a2f3adb4b8d632e4ca69c870
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
