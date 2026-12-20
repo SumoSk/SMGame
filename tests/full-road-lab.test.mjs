@@ -74,3 +74,31 @@ test('curved roadside home binds both driveway gates to a real traffic lane',asy
  assert.equal(portal.entryLaneId,portal.exitLaneId);
  assert.ok(Math.abs(portal.entryS-portal.exitS)>=.9);
 });
+
+test('live traffic dispatches along a curved road and survives snapshot round trip',async()=>{
+ const {planBuilding,lotPortal}=await import('../play/buildings.js');
+ const {createCoreRuntime}=await import('../core/worker-runtime.js');
+ const {createLiveIntelligence}=await import('../core/live-intelligence.js');
+ const {createLiveParking}=await import('../core/live-parking.js');
+ const {mapOps}=await import('../render/scenarios.js');
+ const {packCity,unpackCity}=await import('../play/cloud-codec.js');
+ const road=planLabCurve({...starterCity(),roadLab:true},{x:195,y:55},{x:195,y:115},'small',.3);
+ assert.ok(road.map,road.error);
+ const home=planBuilding(road.map,'home_starter',{x:181,y:80});
+ assert.ok(home.map,home.error);
+ const shop=planBuilding(home.map,'shop_starter',{x:181,y:100});
+ assert.ok(shop.map,shop.error);
+ const map=shop.map,intel=createLiveIntelligence(),parking=createLiveParking(intel),r=createCoreRuntime([intel,parking.plugin]);
+ r.handleMessage({type:'editBatch',ops:[...mapOps({...map,lots:[]}),...map.lots.map(lotPortal)]},()=>{});
+ parking.setCommute(false,true);for(const l of map.lots)parking.add(l);
+ assert.ok(parking.dispatch(1,home.lot.id,shop.lot.id)>0);
+ r.handleMessage({type:'step',steps:120,simDt:1/30},m=>{if(m.type==='frame')r.handleMessage({type:'returnBuffer',buffer:m.buffer},()=>{});});
+ assert.ok(r.soa.activeCount>0);
+ const saved=await unpackCity(await packCity({map,traffic:r.captureTraffic(),parking:parking.capture(),intelligence:intel.capture(),management:newLedger(map)}));
+ assert.deepEqual(saved.map,map);
+ assert.equal(saved.management.roadLab,true);
+ const i2=createLiveIntelligence(),p2=createLiveParking(i2),r2=createCoreRuntime([i2,p2.plugin]);
+ r2.restoreTraffic(saved.traffic);i2.restore(saved.intelligence);p2.restore(saved.parking);
+ assert.equal(r2.soa.activeCount,r.soa.activeCount);
+ assert.ok(r2.getNet().edges.get(map.edges.find(e=>e.controlPoints).id));
+});
