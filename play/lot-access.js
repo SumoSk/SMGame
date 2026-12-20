@@ -34,6 +34,7 @@ function curbGates(l){
  return {entry:at(l.curbEntry),exit:at(l.curbExit)};
 }
 export function lotPortal(l){
+ if(l.labGates)return {op:'addPortal',id:l.id,buildingId:l.id,x:l.labGates.entry.x,y:l.labGates.entry.y,access:{exit:l.labGates.exit,edge:l.edge}};
  const g=curbGates(l),d=l.frontageGap-l.portalGap,dx=-Math.sin(l.angle)*d,dy=Math.cos(l.angle)*d;
  const shift=p=>({x:p.x+dx,y:p.y+dy});
  const entry=shift(g.entry);
@@ -70,7 +71,7 @@ export function rebindFrontages(lots,splits,nodes,extent=()=>2.26,runs=null,reta
    const cost=l=>Math.abs(l.curbEntry)+Math.abs(l.curbExit);
    const bound=options.sort((a,b)=>cost(a)-cost(b))[0];
    if(!bound)return {error:'ไม่มีช่วงถนนสำหรับทางเข้าออกอาคาร'};
-   if(unchanged&&lot.curbEntry===bound.curbEntry&&lot.curbExit===bound.curbExit)updated.push(lot);
+   if(unchanged&&lot.curbEntry===bound.curbEntry&&lot.curbExit===bound.curbExit&&JSON.stringify(lot.labGates)===JSON.stringify(bound.labGates))updated.push(lot);
    else {updated.push(bound);ops.push(lotPortal(bound));}
    continue;
   }
