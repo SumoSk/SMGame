@@ -32,7 +32,9 @@ export async function verifyRoadLab(){
  const token=localStorage.getItem(sessionKey)||'';
  if(!token)return false;
  const result=await account(token,'me');
- return localStorage.getItem(sessionKey)===token&&await creatorAllowed(result.user,token);
+ if(localStorage.getItem(sessionKey)!==token)return false;
+ const allowed=await creatorAllowed(result.user,token);
+ return allowed&&localStorage.getItem(sessionKey)===token;
 }
 export function setupCloud(capture){
  const gate=$('memberGate'),form=$('memberForm'),note=$('memberNotice'),dialog=$('dialog'),content=$('dialogContent');
