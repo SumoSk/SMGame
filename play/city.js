@@ -12,7 +12,7 @@ import {setupCloud,creatorActivity,verifyRoadLab} from '../sm1/account.js?v=road
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r37';
 import {cityPanel} from '../sm1/ui.js?v=r42.4';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
-import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r26-mayor';
+import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=roadlab2';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=r37';
 import {coast} from './phuket-coast.js?v=island4';
 import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
@@ -50,7 +50,7 @@ try{if(!roadLab&&!freshCity)incoming=await takeCloudSave();}catch(e){loadProblem
 // Only restore a save explicitly staged by the online menu or backup importer.
 // Leave any legacy local snapshots untouched; do not automatically load them.
 savedCity=incoming||null;
-let map = savedCity?.map||starterCity();
+let map = savedCity?.map||starterCity();if(roadLab)map={...map,roadLab:true};
 // Old saves can contain an arbitrary number of construction seams. Show
 // the compact geometry immediately. Preserve an active simulation byte for
 // byte until the next edit, which already needs a network rebuild.
@@ -370,7 +370,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=junction-lots-2', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=roadlab2', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
