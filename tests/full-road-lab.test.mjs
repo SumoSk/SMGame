@@ -318,3 +318,21 @@ test('ground building access never binds to an elevated deck, tunnel or ramp',as
  const nodes=new Map([[1,{id:1,x:0,y:0}],[2,{id:2,x:30,y:0}]]);
  assert.ok(homeAccess(lot,t,edge,nodes,frontageRuns([edge],nodes).get(1),()=>0));
 });
+
+test('stacked roads snap and select only at the requested elevation',async()=>{
+ const {snapLabRoad,roadAt,planLabElevatedRoad}=await import('../play/roads.js');
+ const a={x:220,y:85},b={x:250,y:85},p={x:235,y:85.1};
+ const ground=planLabRoad({...starterCity(),roadLab:true},a,b,'small');
+ assert.ok(ground.map,ground.error);
+ const deck=planLabElevatedRoad(ground.map,a,b,'small',1);
+ assert.ok(deck.map,deck.error);
+ const tunnel=planLabElevatedRoad(deck.map,a,b,'small',-1);
+ assert.ok(tunnel.map,tunnel.error);
+ const nodes=new Map(tunnel.map.nodes.map(n=>[n.id,n]));
+ for(const z of [-5,0,5]){
+  const q=snapLabRoad(tunnel.map,p,z),edge=roadAt(tunnel.map,p,.2,z);
+  assert.equal(q.y,85);assert.equal(q.elevation||0,z);
+  assert.ok(edge);assert.equal(nodes.get(edge.startNodeId).elevation||0,z);
+ }
+ assert.equal(roadAt(tunnel.map,p,.2,10),null);
+});
