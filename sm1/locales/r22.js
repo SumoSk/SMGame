@@ -1,4 +1,7 @@
 export const R22_EN={
+"สังเกตป้ายไอคอนสีแดงเหนืออาคาร เช่น 💼 งาน 🍴 ร้านอาหาร 🛍️ ห้าง 🌳 สวน 🎵 ผับ ตัวเลขติดลบคือจำนวนที่ขาด ให้สร้างอาคารประเภทนั้นเพิ่ม หากไม่เห็นป้าย ให้เปิดสถานะอีโมจิและซูมเข้า แถบเหนือปุ่มสร้างแสดงความจุ สีเขียวคือที่เหลือ สีแดงคือที่ขาด แตะไอคอนเพื่อเลือกอาคาร":"Icons above buildings show shortages. The strip above Build shows capacity and spare places (+) or shortages (−). Tap an icon to build. Turn on statuses and zoom in if the icons are hidden.",
+"เปิดเมนูแล้วแตะนายกและภารกิจเพื่อดูสถานะและคะแนนของคุณ แล้วกดบริหารเพื่อดูงานประจำวัน ทุกวันในเกมจะมีปัญหาและงานใหม่ให้เลือกแก้ไข อ่านรายละเอียดแล้วเลือกวิธีจัดการ ไม่รับงานไม่เสียคะแนน เมื่อพร้อมแล้วก็เริ่มบริหารเมืองของคุณได้เลยค่ะ":"Open the menu and choose Mayor & missions. Check your scores or open Tasks to review daily issues. You can skip any task without penalty.",
+ 'แตะสร้างเพื่อเปิดเครื่องมือ แล้วแตะยกเลิกเพื่อกลับมาเลื่อนกล้อง บนคอมพิวเตอร์ใช้คลิกขวาหรือ Esc ได้เช่นกัน':'Tap Build to open construction tools. Tap Exit to return to the map, or right-click or press Esc on desktop.',
  "ติดตามรถ F1 ทั้ง 4 แบบ": "Track all four F1 types",
  "เมืองได้รับรถเร็ว รถฉลาด รถบิน และรถวาร์ปฟรีแบบละ 1 คัน ระบบจัดคนขับให้เอง เปิดโรงรถแล้วแตะติดตามเพื่อดูรถแต่ละคัน ถ้าคนขับไม่พอ รถจะรอคนย้ายเข้า": "One Speed, Smart, Fly and Warp car is included. Open the garage and tap Track to locate each car. Spare cars wait for new residents.",
  "ติดตาม": "Track",

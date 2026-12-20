@@ -63,8 +63,20 @@ jobs:
                 const {query}=await import('/sm1/engine-controls.js?v=r26-mayor');
                 return query('#build')&&!query('#build').disabled;
               },null,{timeout:60000});
-              await page.getByText('ถนน: อิสระ',{exact:true}).click();
-              await page.getByText('ถนน: โค้งซ้าย',{exact:true}).waitFor();
+              assert.equal(await page.locator('#lab-road-tools').isVisible(),false);
+              await page.locator('#hudBuild').click();
+              await page.locator('#subcategories [data-category="roads"]').click();
+              await page.locator('#tools [data-tool="small"]').click();
+              await page.locator('#lab-road-tools').waitFor({state:'visible'});
+              await page.locator('#lab-road-left').click();
+              assert.equal(await page.locator('#lab-road-left').getAttribute('aria-pressed'),'true');
+              await page.locator('#lab-road-ring').click();
+              assert.equal(await page.locator('#lab-road-ring').getAttribute('aria-pressed'),'true');
+              await page.locator('#lab-road-two').click();
+              assert.equal(await page.locator('#lab-road-free').getAttribute('aria-pressed'),'true');
+              await page.screenshot({path:'roadlab-tools-'+(config.isMobile?'mobile':'desktop')+'.png'});
+              await page.locator('#hudExit').click();
+              await page.locator('#lab-road-tools').waitFor({state:'hidden'});
               assert.equal(await page.locator('#engine-error').isVisible(),false);
               await page.getByText('บันทึกห้องทดลอง',{exact:true}).click();
               await page.waitForFunction(()=>new Promise(resolve=>{

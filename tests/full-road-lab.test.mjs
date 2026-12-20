@@ -225,3 +225,124 @@ test('one-way frontage refuses the curb without a traffic lane',async()=>{
  assert.ok(homeAccess({x:15,y:-3,angle:0},t,e,nodes,run,()=>0));
  assert.equal(homeAccess({x:15,y:3,angle:Math.PI},t,e,nodes,run,()=>0),null);
 });
+
+test('roundabout creates an atomic clockwise ring with real forward-only lanes',async()=>{
+ const {planLabRoundabout}=await import('../play/roads.js');
+ const {createRoadNetwork,addNode,addEdge,rebuildNetwork}=await import('../core/road-network.js');
+ const map={...starterCity(),roadLab:true},center={x:220,y:85},rim={x:230,y:85};
+ const result=planLabRoundabout(map,center,rim);
+ assert.ok(result.map,result.error);assert.equal(map.edges.length,1);
+ const ring=result.map.edges.filter(e=>e.roadType==='oneway');assert.equal(ring.length,4);
+ assert.ok(Math.abs(result.addedLength-2*Math.PI*10)<.1);
+ const nodes=new Map(result.map.nodes.map(n=>[n.id,n]));
+ for(const e of ring){const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);assert.ok((a.x-center.x)*(b.y-center.y)-(a.y-center.y)*(b.x-center.x)>0);assert.ok(ring.some(f=>f.startNodeId===e.endNodeId));}
+ const net=createRoadNetwork();
+ for(const n of result.map.nodes)addNode(net,n.x,n.y,0,null,n.id);
+ for(const e of result.map.edges)addEdge(net,e.startNodeId,e.endNodeId,e.roadType,e.controlPoints??null,e.id);
+ rebuildNetwork(net);
+ for(const e of ring){assert.ok(net.edges.get(e.id).forwardGroupId>=0);assert.equal(net.edges.get(e.id).backwardGroupId,-1);}
+ const approach=planLabRoad(result.map,{x:230,y:85},{x:245,y:85},'small');
+ assert.ok(approach.map,approach.error);
+});
+test('roundabout rejects small radius and overlap without modifying existing city',async()=>{
+ const {planLabRoundabout}=await import('../play/roads.js');
+ const map={...starterCity(),roadLab:true},before=JSON.stringify(map);
+ assert.ok(planLabRoundabout(map,{x:220,y:85},{x:222,y:85}).error);
+ assert.ok(planLabRoundabout(map,{x:195,y:45},{x:205,y:45}).error);
+ assert.equal(JSON.stringify(map),before);
+});
+
+test('elevated and underground crossings retain independent graph nodes and lanes',async()=>{
+ const {planLabElevatedRoad}=await import('../play/roads.js');
+ const {createRoadNetwork,addNode,addEdge,rebuildNetwork}=await import('../core/road-network.js');
+ const ground=planLabRoad({...starterCity(),roadLab:true},{x:195,y:55},{x:195,y:115},'large');
+ assert.ok(ground.map,ground.error);
+ const bridge=planLabElevatedRoad(ground.map,{x:180,y:85},{x:210,y:85},'small',1);
+ assert.ok(bridge.map,bridge.error);
+ const tunnel=planLabElevatedRoad(bridge.map,{x:180,y:85},{x:210,y:85},'small',-1);
+ assert.ok(tunnel.map,tunnel.error);
+ assert.equal(tunnel.map.edges.length,ground.map.edges.length+2);
+ assert.equal(tunnel.map.nodes.filter(n=>n.x===180&&n.y===85).length,2);
+ const net=createRoadNetwork();
+ for(const n of tunnel.map.nodes)addNode(net,n.x,n.y,n.elevation||0,null,n.id);
+ for(const e of tunnel.map.edges)addEdge(net,e.startNodeId,e.endNodeId,e.roadType,e.controlPoints??null,e.id);
+ rebuildNetwork(net);
+ assert.ok(!net.junctions.some(j=>j.x===195&&j.y===85));
+ const raised=[...net.edges.values()].filter(e=>e.elevation!==0);
+ assert.deepEqual(raised.map(e=>e.elevation).sort((a,b)=>a-b),[-5,5]);
+});
+test('elevation planner rejects excessive ramp grade and preserves ramp endpoints',async()=>{
+ const {planLabElevatedRoad}=await import('../play/roads.js');
+ const map={...starterCity(),roadLab:true};
+ assert.ok(planLabElevatedRoad(map,{x:220,y:85},{x:225,y:85},'small',0,1).error);
+ const ramp=planLabElevatedRoad(map,{x:220,y:85},{x:240,y:85},'small',0,1);
+ assert.ok(ramp.map,ramp.error);
+ assert.ok(ramp.map.nodes.some(n=>n.x===240&&n.elevation===5));
+ const deck=planLabElevatedRoad(ramp.map,{x:240,y:85},{x:260,y:85},'small',1);
+ assert.ok(deck.map,deck.error);
+ assert.equal(deck.map.edges.length,3);
+});
+
+test('lab rejects overlapping acute junction arms but accepts perpendicular approaches',()=>{
+ const base=planLabRoad({...starterCity(),roadLab:true},{x:195,y:55},{x:195,y:115},'large');
+ assert.ok(base.map,base.error);
+ const before=JSON.stringify(base.map);
+ const acute=planLabRoad(base.map,{x:195,y:85},{x:201,y:110},'small');
+ assert.match(acute.error,/มุมทางแยกแคบ|ถนนซ้อน/);
+ assert.equal(JSON.stringify(base.map),before);
+ const right=planLabRoad(base.map,{x:195,y:85},{x:215,y:85},'small');
+ assert.ok(right.map,right.error);
+});
+test('lab rejects nonfinite coordinates and excessive drag before sampling',()=>{
+ const map={...starterCity(),roadLab:true};
+ assert.ok(planLabRoad(map,{x:195,y:55},{x:Infinity,y:80},'small').error);
+ assert.match(planLabRoad(map,{x:195,y:55},{x:195,y:355},'small').error,/240/);
+});
+test('lab rejects same-level duplicate pavement but permits separated decks',async()=>{
+ const {planLabElevatedRoad}=await import('../play/roads.js');
+ const a={x:220,y:85},b={x:250,y:85},map={...starterCity(),roadLab:true};
+ const ground=planLabRoad(map,a,b,'small');assert.ok(ground.map,ground.error);
+ assert.ok(planLabRoad(ground.map,a,b,'small').error);
+ const deck=planLabElevatedRoad(ground.map,a,b,'small',1);assert.ok(deck.map,deck.error);
+ assert.ok(planLabElevatedRoad(deck.map,a,b,'small',1).error);
+});
+
+test('ground building access never binds to an elevated deck, tunnel or ramp',async()=>{
+ const {homeAccess,frontageRuns}=await import('../play/home-frontage.js');
+ const edge={id:1,startNodeId:1,endNodeId:2,roadType:'small'},lot={x:15,y:-3,angle:0},t={plotWidth:4,plotHeight:4,frontageEntranceU:1,frontageExitU:3};
+ for(const [z1,z2] of [[5,5],[-5,-5],[0,5],[-5,0]]){
+  const nodes=new Map([[1,{id:1,x:0,y:0,elevation:z1}],[2,{id:2,x:30,y:0,elevation:z2}]]);
+  assert.equal(frontageRuns([edge],nodes).has(1),false);
+  assert.equal(homeAccess(lot,t,edge,nodes,{axis:'x',lo:0,hi:30,start:0,end:30},()=>0),null);
+ }
+ const nodes=new Map([[1,{id:1,x:0,y:0}],[2,{id:2,x:30,y:0}]]);
+ assert.ok(homeAccess(lot,t,edge,nodes,frontageRuns([edge],nodes).get(1),()=>0));
+});
+
+test('stacked roads snap and select only at the requested elevation',async()=>{
+ const {snapLabRoad,roadAt,planLabElevatedRoad}=await import('../play/roads.js');
+ const a={x:220,y:85},b={x:250,y:85},p={x:235,y:85.1};
+ const ground=planLabRoad({...starterCity(),roadLab:true},a,b,'small');
+ assert.ok(ground.map,ground.error);
+ const deck=planLabElevatedRoad(ground.map,a,b,'small',1);
+ assert.ok(deck.map,deck.error);
+ const tunnel=planLabElevatedRoad(deck.map,a,b,'small',-1);
+ assert.ok(tunnel.map,tunnel.error);
+ const nodes=new Map(tunnel.map.nodes.map(n=>[n.id,n]));
+ for(const z of [-5,0,5]){
+  const q=snapLabRoad(tunnel.map,p,z),edge=roadAt(tunnel.map,p,.2,z);
+  assert.equal(q.y,85);assert.equal(q.elevation||0,z);
+  assert.ok(edge);assert.equal(nodes.get(edge.startNodeId).elevation||0,z);
+ }
+ assert.equal(roadAt(tunnel.map,p,.2,10),null);
+});
+
+test('opposite one-way directions cannot share a continuous building frontage',async()=>{
+ const {frontageRuns}=await import('../play/home-frontage.js');
+ const nodes=new Map([[1,{id:1,x:0,y:0}],[2,{id:2,x:10,y:0}],[3,{id:3,x:20,y:0}]]);
+ const a={id:1,startNodeId:1,endNodeId:2,roadType:'oneway'},b={id:2,startNodeId:3,endNodeId:2,roadType:'oneway'};
+ const runs=frontageRuns([a,b],nodes);
+ assert.equal(runs.get(1).end,10);assert.equal(runs.get(2).start,10);
+ const same=frontageRuns([a,{...b,startNodeId:2,endNodeId:3}],nodes);
+ assert.equal(same.get(1).end,20);
+});
