@@ -3,7 +3,7 @@ import {homeAccess,frontageRuns} from './home-frontage.js?v=roadlab18';
 import {CATALOG} from '../core/catalog.js';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
 import {roadFootprints,plotTouchesRoad,frontageRow} from './grid.js?v=roadlab5';
-import {onIsland} from './roads.js?v=roadlab18';
+import {onIsland} from './roads.js?v=roadlab20';
 
 import {lotRect,lotPortal,lotCorners,lotRoadOverlap,lotsOverlap} from './lot-access.js?v=roadlab18';
 export {lotRect,lotPortal,roadEditLotError} from './lot-access.js?v=roadlab18';
