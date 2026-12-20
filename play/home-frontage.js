@@ -6,6 +6,7 @@ export function frontageRuns(edges,nodes){
  const runs=new Map(),byStart=new Map();
  for(const edge of edges){
   const a=nodes.get(edge.startNodeId),b=nodes.get(edge.endNodeId);
+  if((a.elevation||0)!==0||(b.elevation||0)!==0)continue;
   if(edge.controlPoints||a.x!==b.x&&a.y!==b.y){runs.set(edge.id,{diagonal:true,curved:!!edge.controlPoints});continue;}
   const axis=a.x===b.x?'y':'x',lo=Math.min(a[axis],b[axis]),hi=Math.max(a[axis],b[axis]);
   const key=axis+':'+a[axis==='x'?'y':'x']+':'+edge.roadType+':';
@@ -22,6 +23,7 @@ export function frontageRuns(edges,nodes){
 }
 export function homeAccess(lot,t,e,nodes,run,extent){
  const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);if(!run)return null;
+ if((a.elevation||0)!==0||(b.elevation||0)!==0)return null;
  // Only the left curb of a forward-only road has a usable traffic lane.
  if(e.roadType==='oneway'&&!run.curved&&Math.cos(lot.angle)*(b.x-a.x)+Math.sin(lot.angle)*(b.y-a.y)<=0)return null;
  if(run.curved){
