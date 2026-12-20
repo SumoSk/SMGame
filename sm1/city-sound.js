@@ -186,9 +186,9 @@ export function sound(name,weight=.5){
   fx.render(ctx,gain,ctx.currentTime,{pitch:pitchRatio(fx.jitter||0),weight:clamp(weight),seed:Math.random()});
  }catch(error){console.warn('City effect unavailable',name,error)}
 }
-document.addEventListener('visibilitychange',sync);
-window.addEventListener('pageshow',sync);
-for(const event of ['pointerdown','keydown','touchend'])document.addEventListener(event,unlock,{capture:true,passive:true});
+globalThis.document?.addEventListener('visibilitychange',sync);
+globalThis.window?.addEventListener('pageshow',sync);
+for(const event of ['pointerdown','keydown','touchend'])globalThis.document?.addEventListener(event,unlock,{capture:true,passive:true});
 // One sound per physical press, even when a HUD button forwards a .click().
 const pressed=new WeakMap();
 function press(event){
@@ -206,5 +206,5 @@ function press(event){
  else if(b.hasAttribute('aria-pressed')||b.type==='checkbox')sound(b.getAttribute('aria-pressed')==='true'||b.checked?'toggleOff':'toggleOn');
  else sound('tap');
 }
-document.addEventListener('pointerdown',press,{capture:true,passive:true});
-document.addEventListener('click',press,true);
+globalThis.document?.addEventListener('pointerdown',press,{capture:true,passive:true});
+globalThis.document?.addEventListener('click',press,true);
