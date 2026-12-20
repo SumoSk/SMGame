@@ -1,3 +1,4 @@
+import {buildArcTable,projectPointOnCurve,evalCurve} from '../core/math-curves.js?v=gw4ghost';
 import {homeAccess,frontageRuns} from './home-frontage.js?v=roadlab4';
 import {CATALOG} from '../core/catalog.js';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
@@ -29,7 +30,24 @@ export function planBuilding(map,key,p,footprints=roadFootprints(map),moving=nul
  for(const e of map.edges){
   const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
   const bounds=roadBounds.get(e.id);
-  const run=runs.get(e.id);if(!run||run.curved)continue;
+  const run=runs.get(e.id);if(!run)continue;
+  if(run.curved){
+   if(!map.roadLab)continue;
+   const cp=e.controlPoints,c=buildArcTable(a.x,a.y,cp.c1x,cp.c1y,cp.c2x,cp.c2y,b.x,b.y,64),raw=projectPointOnCurve(c,p.x,p.y,64),half=t.plotWidth/2;
+   if(c.length<t.plotWidth)continue;
+   const q=evalCurve(c,Math.max(half,Math.min(c.length-half,raw.s)),{});
+   for(const side of [-1,1]){
+    const nx=q.dy*side,ny=-q.dx*side,angle=Math.atan2(q.dy*side,q.dx*side);
+    if((p.x-q.x)*nx+(p.y-q.y)*ny<0)continue;
+    for(let gap=0;gap<=1.01;gap+=.25){
+     const row=frontageRow(e.roadType)+gap,depth=row+t.plotHeight/2,x=q.x+nx*depth,y=q.y+ny*depth,score=Math.hypot(p.x-x,p.y-y);
+     if(score>Math.max(4,t.plotHeight/2+2))continue;
+     const lot={id,key,x,y,angle,edge:e.id,capacity:t.parkingCapacity,parked:t.kind==='home'?Math.min(t.parkingCapacity,t.residents||0):0,frontageGap:row-halfRoad(e.roadType),portalGap:.35};
+     const bound=homeAccess(lot,t,e,nodes,run,id=>(id===a.id?bounds?.startTrim:bounds?.endTrim)||0);
+     if(bound&&!lotRoadOverlap(bound,footprints)){candidates.push({lot:bound,rect:lotRect(bound),score});break;}
+    }
+   }continue;
+  }
   if(run.diagonal){
    if(!map.roadLab||len<t.plotWidth)continue;
    const ux=dx/len,uy=dy/len,row=frontageRow(e.roadType),depth=row+t.plotHeight/2,raw=(p.x-a.x)*ux+(p.y-a.y)*uy;
