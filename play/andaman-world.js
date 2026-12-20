@@ -765,7 +765,28 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
  for(const edge of map.edges){
    const a=nodes.get(edge.startNodeId),b=nodes.get(edge.endNodeId);if(!a||!b)continue;
    const width=halfRoad(edge.roadType)*2+.32;
-   if(map.roadLab&&((a.elevation||0)!==0||(b.elevation||0)!==0))continue;
+   if(map.roadLab&&((a.elevation||0)!==0||(b.elevation||0)!==0)){
+     const z0=(a.elevation||0)/8,z1=(b.elevation||0)/8;
+     if(Math.max(z0,z1)<=0)continue;
+     const p=edge.controlPoints||{c1x:a.x+(b.x-a.x)/3,c1y:a.y+(b.y-a.y)/3,c2x:a.x+2*(b.x-a.x)/3,c2y:a.y+2*(b.y-a.y)/3};
+     const c=buildArcTable(a.x,a.y,p.c1x,p.c1y,p.c2x,p.c2y,b.x,b.y,64),n=Math.max(1,Math.ceil(c.length/1.5));
+     const half=width*.5-.12;
+     m.at(0,0);
+     const section=t=>{const q=evalCurve(c,c.length*t,{}),z=z0+(z1-z0)*t;return {q,z,L:[q.x-q.dy*half,q.y+q.dx*half,z],R:[q.x+q.dy*half,q.y-q.dx*half,z]};};
+     for(let k=0;k<n;k++){
+       const u=section(k/n),v=section((k+1)/n);
+       if(Math.min(u.z,v.z)<0||!near((u.q.x+v.q.x)/2,(u.q.y+v.q.y)/2,2))continue;
+       m.quad(u.R,v.R,v.L,u.L,[0,0,1],0x45494c);
+       for(const side of ['L','R']){
+         const A=u[side],B=v[side],d=side==='L'?1:-1;
+         m.quad(A,B,[B[0],B[1],B[2]-.10],[A[0],A[1],A[2]-.10],[-u.q.dy*d,u.q.dx*d,0],0x8a9094);
+       }
+     }
+     for(let d=4;d<c.length-2;d+=6){
+       const t=section(d/c.length);if(t.z>.35&&near(t.q.x,t.q.y,1))m.box(t.q.x,t.q.y,0,.20,.20,t.z-.10,0x969b9e);
+     }
+     continue;
+   }
    if(map.roadLab&&edge.controlPoints){
      const p=edge.controlPoints,c=buildArcTable(a.x,a.y,p.c1x,p.c1y,p.c2x,p.c2y,b.x,b.y,64);
      const n=Math.max(1,Math.ceil(c.length/1.5));
