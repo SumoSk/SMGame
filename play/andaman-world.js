@@ -7,7 +7,8 @@ import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js'
 // SM CITY II · world-space scenery. All coordinates remain in simulation units.
 import {CATALOG} from '../core/catalog.js';
 import {halfRoad,gates} from '../core/plots.js?v=gw4ghost';
-import {buildArcTable,evalCurve} from '../core/math-curves.js?v=gw4ghost';
+import {laneMarkOffsets} from '../render/road-art.js?v=roadlab25';
+import {buildArcTable,evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=gw4ghost';
 import {coast} from './phuket-coast.js?v=island4';
 
 const TAU=Math.PI*2,cos=Math.cos,sin=Math.sin;
@@ -761,6 +762,19 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
  function inOpening(x,y){
   return openings.get(id(Math.floor(x),Math.floor(y)))?.some(p=>(x-p.x)**2+(y-p.y)**2<.76**2);
  }
+ // Ground obstacles are indexed once per scenery rebuild, not per frame.
+ const groundObstacles=map.roadLab?map.edges.flatMap(e=>{
+   const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);
+   if(!a||!b||a.elevation||b.elevation)return [];
+   const p=e.controlPoints||{c1x:a.x+(b.x-a.x)/3,c1y:a.y+(b.y-a.y)/3,c2x:a.x+2*(b.x-a.x)/3,c2y:a.y+2*(b.y-a.y)/3};
+   const pad=halfRoad(e.roadType)+.35;
+   return [{curve:buildArcTable(a.x,a.y,p.c1x,p.c1y,p.c2x,p.c2y,b.x,b.y,64),pad,minX:Math.min(a.x,b.x,p.c1x,p.c2x)-pad,maxX:Math.max(a.x,b.x,p.c1x,p.c2x)+pad,minY:Math.min(a.y,b.y,p.c1y,p.c2y)-pad,maxY:Math.max(a.y,b.y,p.c1y,p.c2y)+pad}];
+ }):[];
+ const pierBlocked=(x,y)=>groundObstacles.some(o=>x>=o.minX&&x<=o.maxX&&y>=o.minY&&y<=o.maxY&&projectPointOnCurve(o.curve,x,y,32).dist<o.pad)||map.lots.some(l=>{
+   const t=CATALOG[l.key];if(!t)return false;
+   const dx=x-l.x,dy=y-l.y,c=cos(l.angle),s=sin(l.angle);
+   return Math.abs(dx*c+dy*s)<t.plotWidth/2+.2&&Math.abs(-dx*s+dy*c)<t.plotHeight/2+.2;
+ });
  if(!map.naturalOnly&&near(195,10,14))bridge(m);
  for(const edge of map.edges){
    const a=nodes.get(edge.startNodeId),b=nodes.get(edge.endNodeId);if(!a||!b)continue;
@@ -782,8 +796,22 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
          m.quad(A,B,[B[0],B[1],B[2]-.10],[A[0],A[1],A[2]-.10],[-u.q.dy*d,u.q.dx*d,0],0x8a9094);
        }
      }
+     // Continuous edge lines and dashed lane dividers follow the same arc as the deck.
+     const stripe=(from,to,offset,w,col)=>{
+       const u=section(from/c.length),v=section(to/c.length);
+       if(Math.min(u.z,v.z)<0||!near((u.q.x+v.q.x)/2,(u.q.y+v.q.y)/2,2))return;
+       const point=(t,o)=>[t.q.x-t.q.dy*o,t.q.y+t.q.dx*o,t.z+.012];
+       m.quad(point(u,offset-w/2),point(v,offset-w/2),point(v,offset+w/2),point(u,offset+w/2),[0,0,1],col);
+     };
+     for(let k=0;k<n;k++){
+       const from=c.length*k/n,to=c.length*(k+1)/n;
+       for(const side of [-1,1])stripe(from,to,side*(half-.065),.025,0xe3e7e7);
+       if(edge.roadType!=='oneway')stripe(from,to,0,.035,0xd5b963);
+     }
+     const offsets=laneMarkOffsets(edge.roadType).flatMap(o=>o===0?[0]:[-o,o]);
+     for(let d=.65;d<c.length-.3;d+=1.6)for(const o of offsets)stripe(d,Math.min(d+.75,c.length-.1),o,.026,0xe3e7e7);
      for(let d=4;d<c.length-2;d+=6){
-       const t=section(d/c.length);if(t.z>.35&&near(t.q.x,t.q.y,1))m.box(t.q.x,t.q.y,0,.20,.20,t.z-.10,0x969b9e);
+       const t=section(d/c.length);if(t.z>.35&&near(t.q.x,t.q.y,1)&&!pierBlocked(t.q.x,t.q.y))m.box(t.q.x,t.q.y,0,.20,.20,t.z-.10,0x969b9e);
      }
      continue;
    }
