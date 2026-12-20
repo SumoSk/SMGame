@@ -1,6 +1,6 @@
 // A plot cell spans [x,x+1] × [y,y+1]. Roads run along its boundaries.
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
-import {buildStraightCurve} from '../core/math-curves.js?v=gw4ghost';
+import {buildStraightCurve,buildArcTable,evalCurve} from '../core/math-curves.js?v=gw4ghost';
 import {junctionArt,terminalArc} from '../render/road-art.js?v=r17';
 
 export function gridPoint(p) {
@@ -29,7 +29,7 @@ export function roadFootprints(map) {
   for(const e of map.edges){
     const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);
     if(!a||!b)continue;
-    curves.set(e.id,buildStraightCurve(a.x,a.y,b.x,b.y));
+    const p=e.controlPoints;curves.set(e.id,p?buildArcTable(a.x,a.y,p.c1x,p.c1y,p.c2x,p.c2y,b.x,b.y,64):buildStraightCurve(a.x,a.y,b.x,b.y));
   }
   const art=junctionArt(map,curves),trims=new Map();
   for(const layout of art.layouts.values())for(const port of layout.ports){
@@ -40,8 +40,8 @@ export function roadFootprints(map) {
   for(const e of map.edges){
     const c=curves.get(e.id);if(!c||c.length<EPS)continue;
     const [lo,hi]=trims.get(e.id)||[0,c.length],r=halfRoad(e.roadType)+CURB;
-    const at=(d,o)=>[c.ax+c.dx*d-c.dy*o,c.ay+c.dy*d+c.dx*o];
-    if(hi>lo)result.push({...footprintPolygon([at(lo,r),at(hi,r),at(hi,-r),at(lo,-r)],e.id),startTrim:lo,endTrim:c.length-hi});
+    const at=(d,o)=>{const p=evalCurve(c,d,{});return [p.x-p.dy*o,p.y+p.dx*o];};
+    if(hi>lo){const n=c.kind==='straight'?1:Math.max(8,Math.min(128,Math.ceil((hi-lo)/.5)));const points=[];for(let i=0;i<=n;i++)points.push(at(lo+(hi-lo)*i/n,r));for(let i=n;i>=0;i--)points.push(at(lo+(hi-lo)*i/n,-r));result.push({...footprintPolygon(points,e.id),startTrim:lo,endTrim:c.length-hi});}
   }
   for(const n of map.nodes){
     const layout=art.layouts.get(n.id),arms=art.arms.get(n.id)||[];

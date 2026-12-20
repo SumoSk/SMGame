@@ -8,45 +8,75 @@ import {floatPlacement} from './ui-layout.js?v=1';
 import {focusPoint,followCenter,drawFleet} from './f1-view.js?v=r33.3';
 import {createMoodOverlay} from './mood-overlay.js?v=r33.2';
 import {createEffects} from '../sm1/effects.js?v=r42';
-import {setupCloud,creatorActivity} from '../sm1/account.js?v=roadlab1';
+import {setupCloud,creatorActivity} from '../sm1/account.js?v=roadlab6';
+import {verifyRoadLab} from '../sm1/account.js?v=roadlab6';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r37';
-import {cityPanel} from '../sm1/ui.js?v=r42.4';
+import {cityPanel} from '../sm1/ui.js?v=roadlab2';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
-import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r26-mayor';
+import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=roadlab2';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=r37';
 import {coast} from './phuket-coast.js?v=island4';
 import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
 import { markDirty } from '../render/district.js?v=r37';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, onIsland, compactRoads} from './roads.js?v=junction-lots-2';
-import {demolitionTarget,planDemolition} from './demolition.js?v=junction-lots-2';
-import {lotRect} from './lot-access.js?v=junction-lots-2';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab5';
+import {demolitionTarget,planDemolition} from './demolition.js?v=roadlab6';
+import {lotRect,lotCorners} from './lot-access.js?v=roadlab5';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
-import {buildStraightCurve} from '../core/math-curves.js?v=gw4ghost';
+import {buildStraightCurve,evalCurve} from '../core/math-curves.js?v=gw4ghost';
 import {signalSites,junctionArt} from '../render/road-art.js?v=r18';
 
 import {CATALOG,lotSlots} from '../core/catalog.js';
 import {point} from '../core/plots.js?v=gw4ghost';
-import {roadFootprints} from './grid.js?v=r17';
-import {planBuilding,lotPortal} from './buildings.js?v=curb-snap-3';
-import {takeCloudSave} from './local-save.js?v=junction-lots-2';
+import {roadFootprints} from './grid.js?v=roadlab5';
+import {planBuilding,lotPortal} from './buildings.js?v=roadlab5';
+import {takeCloudSave} from './local-save.js?v=roadlab8';
+import {unpackCity} from './cloud-codec.js?v=r15';
+function labStorage(mode,blob){
+ return new Promise((resolve,reject)=>{
+  const request=indexedDB.open('smcity-creator-roadlab-v1',1);
+  request.onupgradeneeded=()=>request.result.createObjectStore('saves');
+  request.onerror=()=>reject(request.error);
+  request.onsuccess=()=>{const db=request.result,tx=db.transaction('saves',mode==='get'?'readonly':'readwrite'),store=tx.objectStore('saves');
+   const q=mode==='get'?store.get('sumoskb'):mode==='delete'?store.delete('sumoskb'):store.put(blob,'sumoskb');
+   tx.oncomplete=()=>{db.close();resolve(q.result);};tx.onerror=tx.onabort=()=>{db.close();reject(tx.error||Error('เซฟห้องทดลองไม่ได้'));};
+  };
+ });
+}
+const roadLab=new URLSearchParams(location.search).get('roadlab')==='1';
+if(roadLab&&!await verifyRoadLab())throw Error('ห้องทดลองสำหรับบัญชีผู้สร้างเท่านั้น');
+let labBend=0;
+if(roadLab){
+ const exit=document.createElement('button');exit.textContent='ROAD LAB · กลับเกมหลัก';exit.style.cssText='position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);z-index:10000;background:#6d4218;color:white;border:1px solid #ffc36a;border-radius:8px;padding:8px;font:inherit';
+ const leave=()=>{const u=new URL(location.href);u.searchParams.delete('roadlab');location.replace(u.href);};
+ exit.onclick=()=>{if(confirm('ออกจากห้องทดลอง? การเปลี่ยนแปลงหลังเซฟล่าสุดจะหายไป'))leave();};
+ document.body.append(exit);
+ const bend=document.createElement('button');bend.type='button';bend.textContent='ถนน: อิสระ';
+ bend.style.cssText=exit.style.cssText+';top:calc(env(safe-area-inset-top,0px) + 40px);';
+ bend.onclick=()=>{labBend=labBend===0?.3:labBend>0?-.3:0;bend.textContent=labBend===0?'ถนน: อิสระ':labBend>0?'ถนน: โค้งซ้าย':'ถนน: โค้งขวา';preview=null;};
+ document.body.append(bend);
+ const save=document.createElement('button');save.type='button';save.textContent='บันทึกห้องทดลอง';save.style.cssText=exit.style.cssText+';top:calc(env(safe-area-inset-top,0px) + 80px);';
+ save.onclick=async()=>{save.disabled=true;try{await openCloud();}finally{save.disabled=false;}};document.body.append(save);
+ window.addEventListener('storage',e=>{if(e.key==='smcity2.session.v1'||e.key===null)leave();});
+}
 const gameBootKey=Symbol.for('smcity2.active-game');
 if(globalThis[gameBootKey])throw Error('SM City is already running in this page');
 globalThis[gameBootKey]=true;
 let savedCity,loadProblem='';
 let incoming=null,freshCity=false;
-try{freshCity=sessionStorage.getItem('smcity2.fresh-once')==='1';sessionStorage.removeItem('smcity2.fresh-once');}catch{}
-try{if(!freshCity)incoming=await takeCloudSave();}catch(e){loadProblem='เปิดเมืองออนไลน์ไม่ได้ · '+e.message;}
+try{if(!roadLab){freshCity=sessionStorage.getItem('smcity2.fresh-once')==='1';sessionStorage.removeItem('smcity2.fresh-once');}}catch{}
+try{if(!roadLab&&!freshCity)incoming=await takeCloudSave();}catch(e){loadProblem='เปิดเมืองออนไลน์ไม่ได้ · '+e.message;}
 // Only restore a save explicitly staged by the online menu or backup importer.
 // Leave any legacy local snapshots untouched; do not automatically load them.
+if(roadLab){try{const blob=await labStorage('get');if(blob){const data=await unpackCity(blob);if(data.version!==2||data.map?.roadLab!==true||data.management?.roadLab!==true)throw Error('เซฟไม่ใช่ของห้องทดลอง');incoming=data;}}catch(e){loadProblem='เปิดเซฟห้องทดลองไม่ได้ · '+e.message;}}
 savedCity=incoming||null;
-let map = savedCity?.map||starterCity();
+let map = savedCity?.map||starterCity();if(roadLab)map={...map,roadLab:true};else if(map.roadLab){map={...map};delete map.roadLab;}
 // Old saves can contain an arbitrary number of construction seams. Show
 // the compact geometry immediately. Preserve an active simulation byte for
 // byte until the next edit, which already needs a network rebuild.
 let deferredRoads=null;
-if(savedCity){
+if(savedCity&&!roadLab){
   const compact=compactRoads(map);
   if(compact.ops?.length){
     if(savedCity.version===2)deferredRoads={map,ops:compact.ops};
@@ -250,7 +280,7 @@ const captureBackup=()=>new Promise((resolve,reject)=>{
   cloudRequest={resolve,reject,timer,requestId};
   engine.send({type:'savePlay',cloud:true,requestId,city:{map:deferredRoads?.map??map,camera:{center,scale,yaw,tilt},speed:simulationSpeed}});
 });
-const openCloud=setupCloud(captureBackup);
+const openCloud=roadLab?async()=>{try{await labStorage('put',await captureBackup());notifySave('บันทึกห้องทดลองในเครื่องแล้ว');}catch(e){notifySave(e.message);}}:setupCloud(captureBackup);
 function openCloudMenu(mode='saves'){
  if(!ready||staged||skipping)return notifySave('รอให้เกมพร้อมก่อน');
  if(cloud.open)return;
@@ -312,7 +342,7 @@ function refreshState(state,receipt=null){
  if(receipt?.gift||receipt?.land!=null)sound('register');
  else if(previous&&state.level>previous.level)sound('upgrade');
  office.update(state);effects.update(state,receipt);
- creatorActivity(state);
+ if(!roadLab)creatorActivity(state);
  if(lotMode&&!movingLot&&state.opened&&previous)refreshCatalog();
 }
 function fail(message) {
@@ -361,7 +391,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=junction-lots-2', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=roadlab2', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -544,7 +574,7 @@ function rebuildRoads() {
   curves.clear();
   for (const e of map.edges) {
     const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);
-    curves.set(e.id,buildStraightCurve(a.x,a.y,b.x,b.y));
+    curves.set(e.id,edgeCurve(e,a,b));
   }
   lotFootprints=roadFootprints(map);
   heatGeometry=map.edges.map(e=>{const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId),len=Math.hypot(b.x-a.x,b.y-a.y)||1,r=halfRoad(e.roadType)*.80,dx=(b.x-a.x)/len*r,dy=(b.y-a.y)/len*r;return {id:e.id,points:[{x:a.x-dy,y:a.y+dx},{x:b.x-dy,y:b.y+dx},{x:b.x+dy,y:b.y-dx},{x:a.x+dy,y:a.y-dx}]};});
@@ -601,10 +631,14 @@ function drawGuide(v,dpr) {
       if(!confirmation&&(preview?.point!==hover||preview?.scale!==scale))
         preview={point:hover,scale,target:demolitionTarget(map,hover,Math.min(1,7/scale))};
       const {edge,range,error,lots}=confirmation?.plan.target||preview.target;
-      if(edge)ghost(range.a,range.b,edge.roadType,v,error?'#e5ad42':'#d84949');
+      if(edge?.controlPoints&&!range.bridge){
+        const c=edgeCurve(edge,range.a,range.b),r=halfRoad(edge.roadType)+.19,n=Math.max(8,Math.min(96,Math.ceil(c.length))),points=[];
+        for(const side of [1,-1])for(let i=0;i<=n;i++){const p=evalCurve(c,c.length*(side===1?i:n-i)/n,{});points.push({x:p.x-p.dy*r*side,y:p.y+p.dx*r*side});}
+        worldPolygon(points,v,error?'#e5ad4266':'#e64b4b66',error?'#e5ad42':'#d84949');
+      }else if(edge)ghost(range.a,range.b,edge.roadType,v,error?'#e5ad42':'#d84949');
       for(const lot of lots||[]){
         const {x,y,width:w,height:h}=lotRect(lot);
-        worldPolygon([{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}],v,'#e64b4b66','#d84949');
+        worldPolygon(roadLab?lotCorners(lot).map(([x,y])=>({x,y})):[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}],v,'#e64b4b66','#d84949');
       }
     }
     ctx.restore();return;
@@ -643,15 +677,15 @@ function drawGuide(v,dpr) {
   }
   ctx.restore();
 }
-function roadPreviewKey(a,b,type){return [a.x,a.y,b.x,b.y,type,b.terminalJoin?.edgeId,b.terminalJoin?.nodeId,b.sourceJoin?.edgeId,b.sourceJoin?.nodeId,b.sourceJoin?.x,b.sourceJoin?.y,b.hitNode].join('/');}
+function roadPreviewKey(a,b,type){return [a.x,a.y,b.x,b.y,type,labBend,b.terminalJoin?.edgeId,b.terminalJoin?.nodeId,b.sourceJoin?.edgeId,b.sourceJoin?.nodeId,b.sourceJoin?.x,b.sourceJoin?.y,b.hitNode].join('/');}
 function roadAction(plan,a,b,type){return {a:plan.start||a,b:plan.end||b,type,length:plan.addedLength,...(plan.extraRoad?{extra:plan.extraRoad}:{})};}
 function makePreview(key,a,b,type){
-  const plan=planSnappedRoad(map,a,b,type);
+  const plan=roadLab?(labBend?planLabCurve(map,a,b,type,labBend):planLabRoad(map,a,b,type)):planSnappedRoad(map,a,b,type);
   if(plan.error)return {key,plan};
   const nodes=new Map(plan.map.nodes.map(n=>[n.id,n])),cs=new Map();
   for(const e of plan.map.edges){
     const u=nodes.get(e.startNodeId),v=nodes.get(e.endNodeId);
-    cs.set(e.id,curves.get(e.id)||buildStraightCurve(u.x,u.y,v.x,v.y));
+    cs.set(e.id,curves.get(e.id)||edgeCurve(e,u,v));
   }
   const q=office.data?quote({road:roadAction(plan,a,b,type)},office.data):{};
   return {key,plan,curves:cs,quoteError:q.error};
@@ -779,7 +813,7 @@ canvas.addEventListener('wheel',e=>{
 
 function target(x,y) {
   const p=world(x,y),radius=Math.min(4,12/scale);
-  return anchor?snapRoadTarget(map,anchor,p,radius):snap(map,p,radius);
+  return roadLab?snapLabRoad(map,p):anchor?snapRoadTarget(map,anchor,p,radius):snap(map,p,radius);
 }
 function clearSignalHover(){
  if(hoveredSignal!==null){hoveredSignal=null;canvas.style.removeProperty('cursor');}
@@ -906,7 +940,7 @@ canvas.onpointerdown=e=>{
   if(e.button===0&&!e.shiftKey&&['treeRow','treeBrush'].includes(decorTool)&&!staged){sound('penDown');decorDrag={id:e.pointerId,start:world(e.clientX,e.clientY)};}
   if(e.button===0&&!e.shiftKey&&lotMode&&lotKey&&!staged){sound('equip');lotDrag=e.pointerId;lotLocked=false;lotConfirm.hidden=true;previewLot(e.clientX,e.clientY);}
   if(e.button===0&&!e.shiftKey&&building&&ready&&!staged&&!confirmation){
-    const start=snap(map,world(e.clientX,e.clientY),Math.min(4,12/scale)),origin=anchor||start;
+    const start=roadLab?snapLabRoad(map,world(e.clientX,e.clientY)):snap(map,world(e.clientX,e.clientY),Math.min(4,12/scale)),origin=anchor||start;
     if(onIsland(origin)){sound('penDown');roadDrag={id:e.pointerId,start,previous:anchor};anchor=origin;hover=roadDrag.previous?target(e.clientX,e.clientY):null;preview=null;}
   }
 };
@@ -1070,9 +1104,9 @@ office.connect({
  select(t){if(t!=='hand'&&(!ready||staged||skipping))return false;if(['small','medium','large'].includes(t)){selectLane(t);setMode('build');return true;}if(CATALOG[t]&&!retiredKind(CATALOG[t].kind)){setMode('lot');lotKey=t;hint.textContent=CATALOG[t].name+' · แตะพื้นที่ริมถนน';return true;}if(t==='erase'||t==='eraseRoad'){setMode('erase');return true;}if(t==='hand'){setMode('');return true;}return false;},
  moveBuilding(id){const l=map.lots.find(b=>b.id===id);if(!l||retiredKind(CATALOG[l.key]?.kind)||!ready||staged||skipping)return;showQuick({lots:[l]}, {x:l.x,y:l.y});quickMove.click();get('inspector').classList.add('hidden');},
  demolishBuilding(id){const l=map.lots.find(b=>b.id===id);if(!l||!ready||staged||skipping)return;get('inspector').classList.add('hidden');setMode('erase');requestDemolition({x:l.x,y:l.y});},
- newCity(){try{sessionStorage.setItem('smcity2.fresh-once','1');location.reload();}catch{notifySave('เริ่มเมืองใหม่ไม่ได้ในเบราว์เซอร์นี้');}},
- async exportBackup(){downloadBackup(await captureBackup());},
- async importBackup(file){if(!ready||staged||skipping||cloudRequest)throw Error('รอให้เกมพร้อมก่อน');await openBackup(file);location.reload();},
+ newCity(){if(roadLab){if(confirm('ลบเซฟห้องทดลองและเริ่มใหม่?'))labStorage('delete').then(()=>location.reload()).catch(e=>notifySave(e.message));return;}try{sessionStorage.setItem('smcity2.fresh-once','1');location.reload();}catch{notifySave('เริ่มเมืองใหม่ไม่ได้ในเบราว์เซอร์นี้');}},
+ async exportBackup(){if(roadLab){await openCloud();return;}downloadBackup(await captureBackup());},
+ async importBackup(file){if(roadLab)throw Error('ห้องทดลองไม่โหลดเซฟเมืองจริง');if(!ready||staged||skipping||cloudRequest)throw Error('รอให้เกมพร้อมก่อน');await openBackup(file);location.reload();},
  account:()=>openCloudMenu('account'),cloud:()=>openCloudMenu('saves'),land:()=>setMode(landMode?'':'land'),
  nudge(dir){if(dir==='left')yaw+=.10;else if(dir==='right')yaw-=.10;else if(dir==='up')tilt=clampElevation(Math.asin(tilt)+.06);else if(dir==='down')tilt=clampElevation(Math.asin(tilt)-.06);else{yaw=CITY_YAW;tilt=CITY_TILT;}},
  reducedLights:()=>reduceLights,

@@ -1,5 +1,5 @@
 import {unpackCity} from '../play/cloud-codec.js?v=r15';
-import {stageCloudSave} from '../play/local-save.js?v=r37';
+import {stageCloudSave} from '../play/local-save.js?v=roadlab8';
 import {creatorAllowed,openCreator,creatorActivity,endActivity} from './creator.js?v=r37.1';
 export {creatorActivity};
 
@@ -28,6 +28,14 @@ async function account(token,action,fields={}){
 
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export async function verifyRoadLab(){
+ const token=localStorage.getItem(sessionKey)||'';
+ if(!token)return false;
+ const result=await account(token,'me');
+ if(localStorage.getItem(sessionKey)!==token)return false;
+ const allowed=await creatorAllowed(result.user,token);
+ return allowed&&localStorage.getItem(sessionKey)===token;
+}
 export function setupCloud(capture){
  const gate=$('memberGate'),form=$('memberForm'),note=$('memberNotice'),dialog=$('dialog'),content=$('dialogContent');
  let token='',user=null,busy=false,mode='account',revision=0;
@@ -78,7 +86,7 @@ export function setupCloud(capture){
   if(String(creatorUser?.username||'').trim().toLowerCase()==='sumoskb'){
    const lab=document.createElement('button');lab.type='button';lab.textContent=label('ห้องทดลองถนน','Road laboratory');lab.hidden=true;lab.disabled=true;$('accountClose').before(lab);
    void creatorAllowed(creatorUser,creatorToken).then(ok=>{if(ok&&active(r)&&token===creatorToken){
-    lab.hidden=false;lab.disabled=false;lab.onclick=async()=>{lab.disabled=true;try{if(active(r)&&token===creatorToken){const {openRoadLab}=await import('./road-lab.js?v=lab1');if(active(r)&&token===creatorToken)await openRoadLab(creatorUser,creatorToken);}}catch(e){alert(e.message);}finally{lab.disabled=false;}};
+    lab.hidden=false;lab.disabled=false;lab.onclick=async()=>{lab.disabled=true;try{if(active(r)&&token===creatorToken){if(!await creatorAllowed(creatorUser,creatorToken))throw Error('ไม่ได้รับอนุญาต');if(active(r)&&token===creatorToken){const url=new URL(location.href);url.searchParams.set('roadlab','1');location.assign(url.href);}}}catch(e){alert(e.message);}finally{lab.disabled=false;}};
    }}).catch(()=>{});
   }
   $('accountChangePassword').onclick=async()=>{const old=$('accountOldPassword').value,next=$('accountNewPassword').value,repeat=$('accountConfirmPassword').value,notice=$('accountChangeNotice'),button=$('accountChangePassword');if(!old||!next){notice.textContent='กรุณากรอกรหัสผ่านปัจจุบันและรหัสผ่านใหม่';return;}if(next!==repeat){notice.textContent='ยืนยันรหัสผ่านใหม่ไม่ตรงกันค่ะ';return;}if(old===next){notice.textContent='กรุณาตั้งรหัสผ่านใหม่ที่ต่างจากเดิมค่ะ';return;}button.disabled=true;notice.textContent='กำลังเปลี่ยนรหัสผ่าน…';try{await account(token,'change-password',{oldPassword:old,newPassword:next});if(active(r)&&$('accountChangeNotice')===notice){for(const id of ['accountOldPassword','accountNewPassword','accountConfirmPassword'])$(id).value='';notice.textContent='เปลี่ยนรหัสผ่านสำเร็จแล้วค่ะ';}}catch(e){notice.textContent='เปลี่ยนรหัสผ่านไม่สำเร็จ: '+e.message;}finally{button.disabled=false;}};

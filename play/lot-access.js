@@ -1,10 +1,27 @@
-import {homeAccess} from './home-frontage.js';
+import {homeAccess} from './home-frontage.js?v=roadlab5';
 import {CATALOG} from '../core/catalog.js';
 import {gates} from '../core/plots.js?v=gw4ghost';
-import {roadFootprints,plotTouchesRoad} from './grid.js?v=r17';
+import {roadFootprints,plotTouchesRoad} from './grid.js?v=roadlab5';
 
+export function lotCorners(l){
+ const t=CATALOG[l.key],c=Math.cos(l.angle),s=Math.sin(l.angle),w=t.plotWidth/2,h=t.plotHeight/2;
+ return [[-w,-h],[w,-h],[w,h],[-w,h]].map(([u,v])=>[l.x+c*u-s*v,l.y+s*u+c*v]);
+}
+export function lotRoadOverlap(l,fp){
+ const t=CATALOG[l.key],c=Math.cos(l.angle),s=Math.sin(l.angle);
+ const local=fp.map(f=>{const points=f.points.map(([x,y])=>[(x-l.x)*c+(y-l.y)*s,-(x-l.x)*s+(y-l.y)*c]);return {...f,points,left:Math.min(...points.map(p=>p[0])),right:Math.max(...points.map(p=>p[0])),top:Math.min(...points.map(p=>p[1])),bottom:Math.max(...points.map(p=>p[1]))};});
+ return plotTouchesRoad(-t.plotWidth/2,-t.plotHeight/2,t.plotWidth,t.plotHeight,local);
+}
+export function lotsOverlap(a,b){
+ const p=lotCorners(a),q=lotCorners(b);
+ for(const angle of [a.angle,a.angle+Math.PI/2,b.angle,b.angle+Math.PI/2]){
+  const x=Math.cos(angle),y=Math.sin(angle),u=p.map(v=>v[0]*x+v[1]*y),v=q.map(v=>v[0]*x+v[1]*y);
+  if(Math.max(...u)<=Math.min(...v)+1e-7||Math.max(...v)<=Math.min(...u)+1e-7)return false;
+ }return true;
+}
 export function lotRect(l){
  const t=CATALOG[l.key],turn=Math.round(l.angle/(Math.PI/2));
+ if(Math.abs(l.angle-turn*Math.PI/2)>1e-7){const p=lotCorners(l),x=Math.min(...p.map(v=>v[0])),y=Math.min(...p.map(v=>v[1]));return {x,y,width:Math.max(...p.map(v=>v[0]))-x,height:Math.max(...p.map(v=>v[1]))-y,centerX:l.x,centerY:l.y,angle:l.angle};}
  const vertical=Math.abs(turn)%2===1,width=vertical?t.plotHeight:t.plotWidth,height=vertical?t.plotWidth:t.plotHeight;
  // Use the actual saved center. Rounding it would move the collision box
  // away from the model, and would invalidate existing offset frontages.
@@ -17,6 +34,7 @@ function curbGates(l){
  return {entry:at(l.curbEntry),exit:at(l.curbExit)};
 }
 export function lotPortal(l){
+ if(l.labGates)return {op:'addPortal',id:l.id,buildingId:l.id,x:l.labGates.entry.x,y:l.labGates.entry.y,access:{exit:l.labGates.exit,edge:l.edge}};
  const g=curbGates(l),d=l.frontageGap-l.portalGap,dx=-Math.sin(l.angle)*d,dy=Math.cos(l.angle)*d;
  const shift=p=>({x:p.x+dx,y:p.y+dy});
  const entry=shift(g.entry);
@@ -28,11 +46,11 @@ export function roadEditLotError(before,after,geometry=null){
  for(const l of after.lots){
   if(!ids.has(l.edge))return 'ถนนนี้เชื่อมกับอาคารอยู่ · เว้นจุดเชื่อมหน้าอาคาร';
   const r=lotRect(l);
-  if(plotTouchesRoad(r.x,r.y,r.width,r.height,fp))return 'ถนนทับพื้นที่อาคาร';
+  if(after.roadLab?lotRoadOverlap(l,fp):plotTouchesRoad(r.x,r.y,r.width,r.height,fp))return 'ถนนทับพื้นที่อาคาร';
   // Protect the driveway corridor against a separate road; host is permitted.
   const g=curbGates(l),n={x:-Math.sin(l.angle),y:Math.cos(l.angle)};
-  for(const p of Object.values(g)){
-   const q={x:p.x+n.x*l.frontageGap,y:p.y+n.y*l.frontageGap};
+  for(const [key,p] of Object.entries(g)){
+   const q=l.labGates?.[key]??{x:p.x+n.x*l.frontageGap,y:p.y+n.y*l.frontageGap};
    if(plotTouchesRoad(Math.min(p.x,q.x)-.30,Math.min(p.y,q.y)-.30,Math.abs(p.x-q.x)+.60,Math.abs(p.y-q.y)+.60,fp,l.edge))return 'ถนนทับทางเข้าออกอาคาร';
   }
  }
@@ -53,7 +71,7 @@ export function rebindFrontages(lots,splits,nodes,extent=()=>2.26,runs=null,reta
    const cost=l=>Math.abs(l.curbEntry)+Math.abs(l.curbExit);
    const bound=options.sort((a,b)=>cost(a)-cost(b))[0];
    if(!bound)return {error:'ไม่มีช่วงถนนสำหรับทางเข้าออกอาคาร'};
-   if(unchanged&&lot.curbEntry===bound.curbEntry&&lot.curbExit===bound.curbExit)updated.push(lot);
+   if(unchanged&&lot.curbEntry===bound.curbEntry&&lot.curbExit===bound.curbExit&&JSON.stringify(lot.labGates)===JSON.stringify(bound.labGates))updated.push(lot);
    else {updated.push(bound);ops.push(lotPortal(bound));}
    continue;
   }

@@ -1,0 +1,132 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {starterCity,planLabRoad,planLabCurve} from '../play/roads.js';
+import {newLedger,quote} from '../play/city-rules.js';
+test('lab rules accept diagonal roads without changing normal rules',()=>{
+ const map=starterCity(),a={x:195,y:55},b={x:205,y:65},road={a,b,type:'small',length:Math.hypot(10,10)};
+ assert.ok(quote({road},newLedger(map)).error);
+ assert.equal(quote({road},newLedger({...map,roadLab:true})).cost,0);
+});
+test('free angle edit preserves original map and connects starter endpoint',()=>{
+ const map=starterCity(),result=planLabRoad(map,{x:195,y:55},{x:205,y:65},'small');
+ assert.equal(result.error,undefined);assert.equal(map.edges.length,1);
+ assert.ok(result.map.edges.some(e=>e.startNodeId===2||e.endNodeId===2));
+});
+
+test('curved road uses one native Bezier edge',()=>{
+ const map={...starterCity(),roadLab:true};
+ const result=planLabCurve(map,{x:195,y:55},{x:195,y:95},'small',.3);
+ assert.equal(result.error,undefined);
+ assert.equal(result.map.edges.length,2);
+ assert.ok(result.map.edges.some(e=>e.controlPoints));
+ const finalIds=new Set(result.map.edges.map(e=>e.id));
+ assert.ok(result.ops.filter(o=>o.op==='addEdge').every(o=>finalIds.has(o.id)));
+ assert.equal(map.edges.length,1);
+});
+
+test('native curve is accepted by the traffic network and has a curved footprint',async()=>{
+ const {createRoadNetwork,addNode,addEdge,rebuildNetwork}=await import('../core/road-network.js');
+ const {roadFootprints}=await import('../play/grid.js');
+ const result=planLabCurve({...starterCity(),roadLab:true},{x:195,y:55},{x:195,y:95},'small',.3);
+ assert.equal(result.error,undefined);
+ const net=createRoadNetwork();
+ for(const n of result.map.nodes)addNode(net,n.x,n.y,0,null,n.id);
+ for(const e of result.map.edges)addEdge(net,e.startNodeId,e.endNodeId,e.roadType,e.controlPoints??null,e.id);
+ rebuildNetwork(net);
+ assert.ok(net.edgeGroups.length>=4);
+ const edge=result.map.edges.find(e=>e.controlPoints);
+ assert.ok(roadFootprints(result.map).find(f=>f.edgeId===edge.id).points.length>4);
+});
+test('diagonal street supports rotated home with two curb gates',async()=>{
+ const {planBuilding}=await import('../play/buildings.js');
+ const r=planLabRoad({...starterCity(),roadLab:true},{x:195,y:55},{x:225,y:85},'small');
+ assert.equal(r.error,undefined);
+ const b=planBuilding(r.map,'home_starter',{x:213,y:67});
+ assert.equal(b.error,undefined);
+ assert.ok(Math.abs(Math.sin(2*b.lot.angle))>.5);
+ assert.ok(b.lot.curbExit-b.lot.curbEntry>=1-1e-7);
+});
+
+test('straight crossing splits native curve into two cubic edges',()=>{
+ const r=planLabCurve({...starterCity(),roadLab:true},{x:195,y:55},{x:195,y:95},'small',.3);
+ assert.equal(r.error,undefined);
+ const q=planLabRoad(r.map,{x:175,y:75},{x:210,y:75},'small');
+ assert.equal(q.error,undefined);
+ assert.equal(q.map.edges.filter(e=>e.controlPoints).length,2);
+ assert.ok(q.map.nodes.some(n=>q.map.edges.filter(e=>e.startNodeId===n.id||e.endNodeId===n.id).length===4));
+});
+
+test('curved roadside home binds both driveway gates to a real traffic lane',async()=>{
+ const {planBuilding}=await import('../play/buildings.js');
+ const {createRoadNetwork,addNode,addEdge,addBuildingPortal,rebuildNetwork}=await import('../core/road-network.js');
+ const r=planLabCurve({...starterCity(),roadLab:true},{x:195,y:55},{x:195,y:95},'small',.3);
+ assert.equal(r.error,undefined);
+ const b=planBuilding(r.map,'home_starter',{x:185,y:75});
+ assert.equal(b.error,undefined);
+ assert.ok(b.lot.labGates);
+ const net=createRoadNetwork();
+ for(const n of r.map.nodes)addNode(net,n.x,n.y,0,null,n.id);
+ for(const e of r.map.edges)addEdge(net,e.startNodeId,e.endNodeId,e.roadType,e.controlPoints??null,e.id);
+ const p=b.op;addBuildingPortal(net,p.buildingId,p.x,p.y,0,p.id,p.access);
+ rebuildNetwork(net);
+ const portal=net.portals.get(p.id);
+ assert.ok(portal.entryLaneId>=0);
+ assert.equal(portal.entryLaneId,portal.exitLaneId);
+ assert.ok(Math.abs(portal.entryS-portal.exitS)>=.9);
+});
+
+test('live traffic dispatches along a curved road and survives snapshot round trip',async()=>{
+ const {planBuilding,lotPortal}=await import('../play/buildings.js');
+ const {createCoreRuntime}=await import('../core/worker-runtime.js');
+ const {createLiveIntelligence}=await import('../core/live-intelligence.js');
+ const {createLiveParking}=await import('../core/live-parking.js');
+ const {mapOps}=await import('../render/scenarios.js');
+ const {packCity,unpackCity}=await import('../play/cloud-codec.js');
+ const road=planLabCurve({...starterCity(),roadLab:true},{x:195,y:55},{x:195,y:115},'small',.3);
+ assert.ok(road.map,road.error);
+ const home=planBuilding(road.map,'home_starter',{x:181,y:80});
+ assert.ok(home.map,home.error);
+ const shop=planBuilding(home.map,'shop_starter',{x:181,y:100});
+ assert.ok(shop.map,shop.error);
+ const map=shop.map,intel=createLiveIntelligence(),parking=createLiveParking(intel),r=createCoreRuntime([intel,parking.plugin]);
+ r.handleMessage({type:'editBatch',ops:[...mapOps({...map,lots:[]}),...map.lots.map(lotPortal)]},()=>{});
+ parking.setCommute(false,true);for(const l of map.lots)parking.add(l);
+ assert.ok(parking.dispatch(1,home.lot.id,shop.lot.id)>0);
+ r.handleMessage({type:'step',steps:120,simDt:1/30},m=>{if(m.type==='frame')r.handleMessage({type:'returnBuffer',buffer:m.buffer},()=>{});});
+ assert.ok(r.soa.activeCount>0);
+ const saved=await unpackCity(await packCity({map,traffic:r.captureTraffic(),parking:parking.capture(),intelligence:intel.capture(),management:newLedger(map)}));
+ assert.deepEqual(saved.map,map);
+ assert.equal(saved.management.roadLab,true);
+ const i2=createLiveIntelligence(),p2=createLiveParking(i2),r2=createCoreRuntime([i2,p2.plugin]);
+ r2.restoreTraffic(saved.traffic);i2.restore(saved.intelligence);p2.restore(saved.parking);
+ assert.equal(r2.soa.activeCount,r.soa.activeCount);
+ assert.ok(r2.getNet().edges.get(map.edges.find(e=>e.controlPoints).id));
+});
+
+test('curved road demolition selects actual pavement, protects bridge and removes attached portals atomically',async()=>{
+ const {planBuilding}=await import('../play/buildings.js');
+ const {demolitionTarget,planDemolition}=await import('../play/demolition.js');
+ const {edgeCurve}=await import('../play/roads.js');
+ const {evalCurve}=await import('../core/math-curves.js');
+ const r=planLabCurve({...starterCity(),roadLab:true},{x:195,y:55},{x:195,y:95},'small',.3);
+ assert.ok(r.map,r.error);
+ const b=planBuilding(r.map,'home_starter',{x:185,y:75});assert.ok(b.map,b.error);
+ const e=b.map.edges.find(e=>e.controlPoints),nodes=new Map(b.map.nodes.map(n=>[n.id,n]));
+ const c=edgeCurve(e,nodes.get(e.startNodeId),nodes.get(e.endNodeId)),p=evalCurve(c,c.length/2,{});
+ assert.equal(demolitionTarget(b.map,p).edge.id,e.id);
+ assert.ok(planDemolition(b.map,{x:195,y:0}).error);
+ const d=planDemolition(b.map,p);
+ assert.ok(d.map,d.error);assert.equal(d.map.lots.length,0);
+ assert.equal(d.map.edges.length,1);assert.ok(d.removed.has(b.lot.id));
+ assert.ok(d.ops.some(o=>o.op==='removePortal'&&o.portalId===b.lot.id));
+ assert.equal(b.map.lots.length,1);
+});
+
+test('production save validator refuses lab-only markers even on an orthogonal starter map',async()=>{
+ const {validateCitySave}=await import('../play/local-save.js');
+ const map=starterCity(),v={version:1,seconds:0,speed:1,map,camera:{center:{x:195,y:55},scale:1,yaw:0,tilt:.7}};
+ assert.equal(validateCitySave(v),true);
+ assert.equal(validateCitySave({...v,map:{...map,roadLab:true}}),false);
+ assert.equal(validateCitySave({...v,management:{roadLab:true}}),false);
+ assert.equal(validateCitySave({...v,map:{...map,edges:map.edges.map(e=>({...e,controlPoints:{c1x:195,c1y:0,c2x:195,c2y:30}}))}}),false);
+});
