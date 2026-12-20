@@ -14,7 +14,7 @@ import {downloadBackup,openBackup} from '../sm1/backup.js?v=r37';
 import {cityPanel} from '../sm1/ui.js?v=roadlab18';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=roadlab12';
-import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=r37';
+import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveUnprojectHeight,perspectiveSource} from '../render/camera.js?v=roadlab26';
 import {coast} from './phuket-coast.js?v=island4';
 import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
@@ -664,12 +664,24 @@ function labGhostArc(a,b,controlPoints,type,v,color){
 }
 function drawGuide(v,dpr) {
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.lineWidth=2;
+  if(roadLab&&(labStartLevel<0||labEndLevel<0)){
+    const level=(deleting||!anchor?labStartLevel:labEndLevel)*5;
+    if(level<0){
+      const nodes=new Map(map.nodes.map(n=>[n.id,n]));
+      for(const e of map.edges){
+        const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);
+        if(!a||!b||Math.min(a.elevation||0,b.elevation||0)>level||Math.max(a.elevation||0,b.elevation||0)<level)continue;
+        labGhostArc(a,b,e.controlPoints,e.roadType,v,'#389cdd');
+      }
+    }
+  }
   if(deleting){
     if(hover&&!staged){
       if(!confirmation&&(preview?.point!==hover||preview?.scale!==scale))
         preview={point:hover,scale,target:demolitionTarget(map,hover,Math.min(1,7/scale))};
       const {edge,range,error,lots}=confirmation?.plan.target||preview.target;
-      if(edge?.controlPoints&&!range.bridge){
+      if(roadLab&&edge&&!range.bridge){labGhostArc(range.a,range.b,edge.controlPoints,edge.roadType,v,error?'#e5ad42':'#d84949');}
+      else if(edge?.controlPoints&&!range.bridge){
         const c=edgeCurve(edge,range.a,range.b),r=halfRoad(edge.roadType)+.19,n=Math.max(8,Math.min(96,Math.ceil(c.length))),points=[];
         for(const side of [1,-1])for(let i=0;i<=n;i++){const p=evalCurve(c,c.length*(side===1?i:n-i)/n,{});points.push({x:p.x-p.dy*r*side,y:p.y+p.dx*r*side});}
         worldPolygon(points,v,error?'#e5ad4266':'#e64b4b66',error?'#e5ad42':'#d84949');
@@ -684,6 +696,7 @@ function drawGuide(v,dpr) {
   const guide=anchor&&hover&&preview?.plan.map||map;
   ctx.strokeStyle='#165746';ctx.fillStyle='#fff9df';
   for (const p of guide.nodes) {
+    if(roadLab&&(p.elevation||0)!==(anchor?labEndLevel:labStartLevel)*5)continue;
     const q=project(p,v);if(q.depth<=0) continue;
     ctx.beginPath();ctx.arc(q.x,q.y,4,0,Math.PI*2);ctx.fill();ctx.stroke();
   }
@@ -816,8 +829,8 @@ measureDeck();
 lotButton.onclick=()=>setMode(lotMode?'':'lot');
 let refreshCatalog=initCatalog();
 document.addEventListener('keydown',e=>{if(e.defaultPrevented||office.open||effects.open||cloud.open)return;if(decorTool&&(e.key==='r'||e.key==='R')){decorRotate();return;}if(decorTool&&e.key==='Escape'){office.deselect();return;}if(e.key==='Escape'&&landMode){setMode('');return;}if(e.key==='Escape'&&lotMode){if(lotLocked)clearLot();else setMode('');return;}if(e.key==='Escape'&&(building||deleting)){if(confirmation||anchor){cancelConfirmation();roadDrag=null;hint.textContent=deleting?eraseHint:'ลากถนน หรือแตะจุดเริ่มและปลายถนน';}else setMode('');}});
-function world(x,y) {
-  const v=view();if(topDown){const c=Math.cos(v.yaw),s=Math.sin(v.yaw),u=(x-v.ox)/v.scale,z=(y-v.oy)/(v.scale*v.tilt);return {x:c*u+s*z,y:-s*u+c*z};}return perspectiveUnproject(x,y,v.w,v.h,v.ox,v.oy,v.scale,v.tilt,v.yaw);
+function world(x,y,elevation=0) {
+  const v=view();if(topDown){const c=Math.cos(v.yaw),s=Math.sin(v.yaw),u=(x-v.ox)/v.scale,z=(y-v.oy)/(v.scale*v.tilt);return {x:c*u+s*z,y:-s*u+c*z};}return perspectiveUnprojectHeight(x,y,elevation/8,v.w,v.h,v.ox,v.oy,v.scale,v.tilt,v.yaw);
 }
 function zoomAt(f,x,y) {
   const fixed=world(x,y);
@@ -852,7 +865,7 @@ canvas.addEventListener('wheel',e=>{
 },{passive:false});
 
 function target(x,y) {
-  const p=world(x,y),radius=Math.min(4,12/scale);
+  const p=world(x,y,roadLab?(anchor?labEndLevel:labStartLevel)*5:0),radius=Math.min(4,12/scale);
   return roadLab?(labBend===2?{x:Math.round(p.x*64)/64,y:Math.round(p.y*64)/64,elevation:(anchor?labEndLevel:labStartLevel)*5}:snapLabRoad(map,p,(anchor?labEndLevel:labStartLevel)*5)):anchor?snapRoadTarget(map,anchor,p,radius):snap(map,p,radius);
 }
 function clearSignalHover(){
@@ -904,7 +917,7 @@ function place(x,y) {
    return;
   }
   if ((!building&&!deleting) || !ready || staged || confirmation) return;
-  if(deleting){requestDemolition({...world(x,y),...(roadLab?{elevation:labStartLevel*5}:{})});return;}
+  if(deleting){requestDemolition({...world(x,y,roadLab?labStartLevel*5:0),...(roadLab?{elevation:labStartLevel*5}:{})});return;}
   const p=target(x,y);
   if (!onIsland(p)) {hint.textContent="เลือกจุดบนเกาะภูเก็ต";return;}
   if (!anchor) {anchor=p;hint.textContent='แตะปลายถนน';return;}
@@ -980,7 +993,7 @@ canvas.onpointerdown=e=>{
   if(e.button===0&&!e.shiftKey&&['treeRow','treeBrush'].includes(decorTool)&&!staged){sound('penDown');decorDrag={id:e.pointerId,start:world(e.clientX,e.clientY)};}
   if(e.button===0&&!e.shiftKey&&lotMode&&lotKey&&!staged){sound('equip');lotDrag=e.pointerId;lotLocked=false;lotConfirm.hidden=true;previewLot(e.clientX,e.clientY);}
   if(e.button===0&&!e.shiftKey&&building&&ready&&!staged&&!confirmation){
-    const start=roadLab?snapLabRoad(map,world(e.clientX,e.clientY),labStartLevel*5):snap(map,world(e.clientX,e.clientY),Math.min(4,12/scale)),origin=anchor||start;
+    const start=roadLab?snapLabRoad(map,world(e.clientX,e.clientY,labStartLevel*5),labStartLevel*5):snap(map,world(e.clientX,e.clientY),Math.min(4,12/scale)),origin=anchor||start;
     if(onIsland(origin)){sound('penDown');roadDrag={id:e.pointerId,start,previous:anchor};anchor=origin;hover=roadDrag.previous?target(e.clientX,e.clientY):null;preview=null;}
   }
 };
@@ -990,7 +1003,7 @@ canvas.onpointermove=e=>{
     if(e.pointerType!=='touch')updateSignalHover(e.clientX,e.clientY);
     if(!confirmation&&!staged){
       if(lotMode&&lotKey&&!lotLocked)previewLot(e.clientX,e.clientY);
-      if(deleting)hover={...world(e.clientX,e.clientY),...(roadLab?{elevation:labStartLevel*5}:{})};
+      if(deleting)hover={...world(e.clientX,e.clientY,roadLab?labStartLevel*5:0),...(roadLab?{elevation:labStartLevel*5}:{})};
       else if(building&&anchor)hover=target(e.clientX,e.clientY);
     }
     return;
