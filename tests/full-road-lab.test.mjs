@@ -203,3 +203,25 @@ test('oblique junction art and signal positions use finite actual road tangents'
  const sites=signalSites(map,curves,art).get(2);
  assert.equal(sites.length,3);assert.ok(sites.every(p=>[p.x,p.y,p.dx,p.dy].every(Number.isFinite)));
 });
+
+test('one-way lab road retains drag direction across successive extensions',async()=>{
+ const {createRoadNetwork,addNode,addEdge,rebuildNetwork}=await import('../core/road-network.js');
+ const a=planLabRoad({...starterCity(),roadLab:true},{x:195,y:55},{x:215,y:55},'oneway');
+ assert.ok(a.map,a.error);
+ const b=planLabRoad(a.map,{x:215,y:55},{x:235,y:55},'oneway');
+ assert.ok(b.map,b.error);
+ const nodes=new Map(b.map.nodes.map(n=>[n.id,n])),edges=b.map.edges.filter(e=>e.roadType==='oneway');
+ assert.equal(edges.length,2);
+ assert.ok(edges.every(e=>nodes.get(e.endNodeId).x>nodes.get(e.startNodeId).x));
+ const net=createRoadNetwork();
+ for(const n of b.map.nodes)addNode(net,n.x,n.y,0,null,n.id);
+ for(const e of b.map.edges)addEdge(net,e.startNodeId,e.endNodeId,e.roadType,e.controlPoints??null,e.id);
+ rebuildNetwork(net);
+ for(const e of edges){const live=net.edges.get(e.id);assert.ok(live.forwardGroupId>=0);assert.equal(live.backwardGroupId,-1);}
+});
+test('one-way frontage refuses the curb without a traffic lane',async()=>{
+ const {homeAccess,frontageRuns}=await import('../play/home-frontage.js');
+ const e={id:1,startNodeId:1,endNodeId:2,roadType:'oneway'},nodes=new Map([[1,{id:1,x:0,y:0}],[2,{id:2,x:30,y:0}]]),run=frontageRuns([e],nodes).get(1),t={plotWidth:4,plotHeight:4,frontageEntranceU:1,frontageExitU:3};
+ assert.ok(homeAccess({x:15,y:-3,angle:0},t,e,nodes,run,()=>0));
+ assert.equal(homeAccess({x:15,y:3,angle:Math.PI},t,e,nodes,run,()=>0),null);
+});
