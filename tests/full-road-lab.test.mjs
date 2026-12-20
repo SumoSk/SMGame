@@ -346,3 +346,23 @@ test('opposite one-way directions cannot share a continuous building frontage',a
  const same=frontageRuns([a,{...b,startNodeId:2,endNodeId:3}],nodes);
  assert.equal(same.get(1).end,20);
 });
+
+test('curved elevated road preserves native cubic and correct grade scale',async()=>{
+ const {planLabElevatedRoad}=await import('../play/roads.js');
+ const map={...starterCity(),roadLab:true};
+ const a={x:220,y:85},b={x:250,y:85};
+ const deck=planLabElevatedRoad(map,a,b,'small',1,1,8,.3);
+ assert.ok(deck.map,deck.error);
+ const nodes=new Map(deck.map.nodes.map(n=>[n.id,n]));
+ assert.ok(deck.map.edges.some(e=>e.controlPoints&&nodes.get(e.startNodeId).elevation===5&&nodes.get(e.endNodeId).elevation===5));
+ const ramp=planLabElevatedRoad(map,a,b,'small',0,1,8,.3);
+ assert.ok(ramp.map,ramp.error);
+ assert.ok(planLabElevatedRoad(map,a,{x:225,y:85},'small',0,1).error);
+});
+test('elevated demolition selection ignores ground buildings beneath deck',async()=>{
+ const {demolitionTarget}=await import('../play/demolition.js');
+ const map={roadLab:true,lots:[{id:1,key:'home_starter',x:15,y:0,angle:0}],nodes:[{id:1,x:0,y:0,elevation:5},{id:2,x:30,y:0,elevation:5}],edges:[{id:1,startNodeId:1,endNodeId:2,roadType:'small'}]};
+ assert.equal(demolitionTarget(map,{x:15,y:0}).lots[0].id,1);
+ const target=demolitionTarget(map,{x:15,y:0,elevation:5});
+ assert.equal(target.edge?.id,1);assert.equal(target.lots.length,0);
+});
