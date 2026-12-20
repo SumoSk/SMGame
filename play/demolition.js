@@ -1,5 +1,5 @@
 import {CATALOG} from '../core/catalog.js';
-import {roadAt,removalRange,planRemoveRoad} from './roads.js?v=roadlab5';
+import {roadAt,removalRange,planRemoveRoad} from './roads.js?v=roadlab12';
 import {lotRect} from './lot-access.js?v=roadlab5';
 
 // Use the ground footprint before the road's extra touch tolerance.
