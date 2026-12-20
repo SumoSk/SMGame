@@ -206,7 +206,7 @@ function graphicsFailed(error){
   graphicsMessage.textContent='Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2 หรือโหลดใหม่';
   graphicsRetry.hidden=false;graphicsStatus.hidden=false;const el=get('engine-error');el.hidden=false;el.textContent=graphicsMessage.textContent;
 }
-import('./andaman.js?v=roadlab19').then(({andaman})=>{
+import('./andaman.js?v=roadlab22').then(({andaman})=>{
   islandView=andaman(canvas);
   if(!islandView)throw Error('WebGL 2 unavailable');
   islandView.setQuality(graphicQuality);
@@ -404,7 +404,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=roadlab12', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=roadlab22', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -1108,10 +1108,10 @@ function collectCars(v,now){
   const cars=[];
   const cs=Math.cos(v.yaw),sn=Math.sin(v.yaw);
   const inView=(x,y,m=2)=>{const u=v.ox+(cs*x-sn*y)*v.scale,z=v.oy+(sn*x+cs*y)*v.scale*v.tilt;return u>=-m*v.scale&&u<=v.w+m*v.scale&&z>=-m*v.scale&&z<=v.h+m*v.scale;};
-  const draw=(x,y,a,color,id=0,kind=0,air=null)=>{
+  const draw=(x,y,a,color,id=0,kind=0,air=null,roadHeight=0)=>{
     if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(a))return;
     const p=pose(id,x,y,a,kind,color,now);
-    if(air||inView(p.x,p.y))cars.push({x:p.x,y:p.y,angle:p.angle,color:vehicleDisplayColor(color),air,id});
+    if(air||inView(p.x,p.y))cars.push({x:p.x,y:p.y,angle:p.angle,color:vehicleDisplayColor(color),air,id,roadHeight});
   };
   for(const l of map.lots){
     const p=parkingViews.get(l.id);if(!p||!inView(l.x,l.y,Math.hypot(CATALOG[l.key].plotWidth,CATALOG[l.key].plotHeight)/2+2))continue;
@@ -1120,7 +1120,7 @@ function collectCars(v,now){
   }
   for(const l of lotCars)draw(l.x,l.y,l.angle,l.colorRGBA,l.agent,vehicleMotionKind(l),l.air?l:null);
   const {f32,u32,count}=engine.getRenderViews();
-  for(let i=0;f32&&i<count;i++){const k=i*6;draw(f32[k],f32[k+1],f32[k+2],u32[k+5],roadIds?.[i],0);}
+  for(let i=0;f32&&i<count;i++){const k=i*6;draw(f32[k],f32[k+1],f32[k+2],u32[k+5],roadIds?.[i],0,null,roadLab?f32[k+3]:0);}
   return cars;
 }
 
