@@ -53,7 +53,7 @@ if(roadLab){
  exit.onclick=()=>{if(confirm('ออกจากห้องทดลอง? การเปลี่ยนแปลงหลังเซฟล่าสุดจะหายไป'))leave();};
  document.body.append(exit);
  labTools=document.createElement('section');labTools.id='lab-road-tools';labTools.className='hud-glass';labTools.dataset.noLocalize='';labTools.hidden=true;labTools.setAttribute('aria-label','เครื่องมือวาดถนน');
- labTools.style.cssText='display:none;align-items:center;justify-content:center;gap:4px;padding:5px;max-width:100%;overflow-x:auto;pointer-events:auto;';
+ labTools.style.cssText='display:none;align-items:center;justify-content:safe center;gap:4px;padding:5px;min-width:0;box-sizing:border-box;max-width:100%;overflow-x:auto;pointer-events:auto;';
  const buttons=[];
  const sync=()=>{for(const {button,active} of buttons){const on=active();button.setAttribute('aria-pressed',String(on));button.style.background=on?'#267a8b':'transparent';button.style.color=on?'white':'inherit';}};
  const tool=(id,label,svg,active,action)=>{
@@ -242,10 +242,11 @@ let prevPos=new Map(),nextPos=new Map(),poseAt=0,poseSpan=33,poseClock=-1,poseSi
 let previousPool=[],currentPool=[];
 const drawnPose={x:0,y:0,angle:0};let roadIds=null;
 function resetMotion(){roadIds=null;prevPos.clear();nextPos.clear();previousPool.length=currentPool.length=0;poseAt=0;poseClock=-1;poseSimSpan=1/30;}
-function recordPose(index,id,x,y,angle,color,kind){
+function recordPose(index,id,x,y,angle,color,kind,roadHeight=0){
   let item=currentPool[index];
   if(!item)currentPool[index]=item={x,y,angle,color,kind};
   else {item.x=x;item.y=y;item.angle=angle;item.color=color;item.kind=kind;}
+  item.roadHeight=roadHeight;
   nextPos.set(id,item);
 }
 function receivePoses(f,u,count,ids,s){
@@ -253,7 +254,7 @@ function receivePoses(f,u,count,ids,s){
   if(simClk<poseClock)resetMotion();
   // If the next worker frame arrives early, rebase on the actually displayed pose.
   // Reuse existing objects; no allocation or extra work for a completed frame.
-  if(poseAt&&now-poseAt<poseSpan)nextPos.forEach((n,id)=>pose(id,n.x,n.y,n.angle,n.kind,n.color,now,n));
+  if(poseAt&&now-poseAt<poseSpan)nextPos.forEach((n,id)=>pose(id,n.x,n.y,n.angle,n.kind,n.color,now,n,n.roadHeight));
   const rawSpan=poseAt?Math.max(16,Math.min(100,now-poseAt)):33;
   poseSpan=poseAt?poseSpan+(rawSpan-poseSpan)*0.35:33;
   poseSimSpan=poseClock>=0&&simClk>poseClock?Math.min(0.5,simClk-poseClock):1/30;
@@ -263,12 +264,12 @@ function receivePoses(f,u,count,ids,s){
   let index=0;
   if(ids?.length===count)for(let i=0;i<count;i++){
     const o=i*6,id=ids[i];
-    if(id)recordPose(index++,id,f[o],f[o+1],f[o+2],u[o+5],0);
+    if(id)recordPose(index++,id,f[o],f[o+1],f[o+2],u[o+5],0,roadLab?f[o+3]:0);
   }
   for(const v of s?.lotCars||[])if(v.agent)recordPose(index++,v.agent,v.x,v.y,v.angle,v.colorRGBA,vehicleMotionKind(v));
 }
-function pose(id,x,y,a,kind,color,t,out=drawnPose){
-  out.x=x;out.y=y;out.angle=a;
+function pose(id,x,y,a,kind,color,t,out=drawnPose,roadHeight=0){
+  out.x=x;out.y=y;out.angle=a;out.roadHeight=roadHeight;
   if(!id)return out;
   const p=prevPos.get(id),n=nextPos.get(id);
   if(!p||!n||p.color!==color||n.color!==color||kind===3||p.kind===3||n.kind===3)return out;
@@ -281,6 +282,7 @@ function pose(id,x,y,a,kind,color,t,out=drawnPose){
   if(Math.abs(da)>(same?2.0:1.2))return out;
   const q=Math.max(0,Math.min(1,(t-poseAt)/poseSpan));
   out.x=p.x+dx*q;out.y=p.y+dy*q;out.angle=p.angle+da*q;
+  if(roadLab)out.roadHeight=p.roadHeight+(roadHeight-p.roadHeight)*q;
   return out;
 }
 function readParking(stats){if(!stats)return;for(const id of stats.removedLots||[])parkingViews.delete(id);for(const l of stats.lots||[])parkingViews.set(l.id,l);lotCars=stats.lotCars||[];}
@@ -576,7 +578,7 @@ function render(now) {
   if(heatVisible)drawTrafficHeat(v,dpr);
   drawSignalOutline(v,dpr);
   if(lotMode&&lotPreview?.rect)drawLotGuide(v,dpr);
-  if(building||deleting)drawGuide(v,dpr);
+  if(building||deleting)drawGuide(v,dpr,cars);
   updateFloating(v);
   if(office.tutorialActive)office.drawTutorial(p=>project(p,v));
 }
@@ -662,7 +664,7 @@ function labGhostArc(a,b,controlPoints,type,v,color){
   for(let i=0;i<=n;i++){const p=evalCurve(c,c.length*i/n,{}),elevation=(a.elevation||0)+((b.elevation||0)-(a.elevation||0))*i/n;left.push({x:p.x-p.dy*r,y:p.y+p.dx*r,elevation});right.push({x:p.x+p.dy*r,y:p.y-p.dx*r,elevation});}
   worldPolygon(left.concat(right.reverse()),v,color+'66',color);
 }
-function drawGuide(v,dpr) {
+function drawGuide(v,dpr,cars) {
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.lineWidth=2;
   if(roadLab&&(labStartLevel<0||labEndLevel<0)){
     const level=(deleting||!anchor?labStartLevel:labEndLevel)*5;
@@ -672,6 +674,14 @@ function drawGuide(v,dpr) {
         const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);
         if(!a||!b||Math.min(a.elevation||0,b.elevation||0)>level||Math.max(a.elevation||0,b.elevation||0)<level)continue;
         labGhostArc(a,b,e.controlPoints,e.roadType,v,'#389cdd');
+      }
+      // The surface pass hides underground cars. Show only the selected 5 m band.
+      ctx.fillStyle='#d7faff';ctx.strokeStyle='#073953';ctx.lineWidth=1.25;
+      for(const car of cars){
+        if(!(car.roadHeight<0)||Math.round(-car.roadHeight*8/5)!==-level/5)continue;
+        const p=project({x:car.x,y:car.y,elevation:car.roadHeight*8},v);
+        if(p.depth<=0||!Number.isFinite(p.x+p.y))continue;
+        ctx.beginPath();ctx.arc(p.x,p.y,Math.min(5,Math.max(2,v.scale*.14)),0,Math.PI*2);ctx.fill();ctx.stroke();
       }
     }
   }
@@ -803,7 +813,9 @@ function setMode(mode) {
   }
   lotMode=mode==='lot';catalog.hidden=!lotMode;lotButton.setAttribute('aria-pressed',String(lotMode));
   building=mode==='build';deleting=mode==='erase';anchor=hover=preview=null;
-  if(labTools){labTools.hidden=!(building||deleting);labTools.style.display=building||deleting?'flex':'none';for(const b of labTools.querySelectorAll('button'))b.disabled=!building;}
+  if(labTools){labTools.hidden=!(building||deleting);labTools.style.display=building||deleting?'flex':'none';for(const b of labTools.querySelectorAll('button'))b.disabled=!building;
+    labTools.querySelector('#lab-level-end').disabled=deleting;
+    if(deleting)labTools.scrollLeft=labTools.scrollWidth;else labTools.scrollLeft=0;}
   build.setAttribute('aria-pressed',String(building));erase.setAttribute('aria-pressed',String(deleting));
   get('erase-shortcut').setAttribute('aria-pressed',String(deleting));
   get('dock-idle').hidden=building||lotMode;
@@ -1133,8 +1145,8 @@ function collectCars(v,now){
   const inView=(x,y,m=2)=>{const u=v.ox+(cs*x-sn*y)*v.scale,z=v.oy+(sn*x+cs*y)*v.scale*v.tilt;return u>=-m*v.scale&&u<=v.w+m*v.scale&&z>=-m*v.scale&&z<=v.h+m*v.scale;};
   const draw=(x,y,a,color,id=0,kind=0,air=null,roadHeight=0)=>{
     if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(a))return;
-    const p=pose(id,x,y,a,kind,color,now);
-    if(air||inView(p.x,p.y))cars.push({x:p.x,y:p.y,angle:p.angle,color:vehicleDisplayColor(color),air,id,roadHeight});
+    const p=pose(id,x,y,a,kind,color,now,drawnPose,roadHeight);
+    if(air||inView(p.x,p.y))cars.push({x:p.x,y:p.y,angle:p.angle,color:vehicleDisplayColor(color),air,id,roadHeight:p.roadHeight});
   };
   for(const l of map.lots){
     const p=parkingViews.get(l.id);if(!p||!inView(l.x,l.y,Math.hypot(CATALOG[l.key].plotWidth,CATALOG[l.key].plotHeight)/2+2))continue;

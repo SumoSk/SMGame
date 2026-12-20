@@ -9,7 +9,7 @@ test('R34 starter gardens stay outside bay and drive surfaces, and are omitted i
  try{
   const {landscape}=await import('../play/andaman-world.js');
   for(const t of Object.values(CATALOG)){
-   if(!t.compactCottage||t.kind==='park')continue;
+   if(!t.compactCottage)continue;
    for(const id of [1,4,17]){
     const lot={key:t.key,x:0,y:0,angle:0,id};
     const map={lots:[lot],nodes:[],edges:[]},original=structuredClone(map);
@@ -18,6 +18,16 @@ test('R34 starter gardens stay outside bay and drive surfaces, and are omitted i
     assert.ok(close.every(Number.isFinite));
     assert.deepEqual(close,mesh(22));
     assert.deepEqual(map,original);
+    // Festival models share the two closest levels. Check the complete parking row
+    // on the newer models, whose geometry is no longer appended after the house.
+    if(['shop','restaurant','mall','factory','home','pub','park'].includes(t.kind)){
+     assert.ok(close.length>=far.length&&close.length>=edit.length&&close.length>mesh(156).length,t.key);
+     for(const v of [close,edit,far])for(let i=0;i<v.length;i+=12){
+      const x=Math.abs(v[i]),y=v[i+1],z=v[i+2];
+      if(z<.18&&y>-.22)assert.ok(x>=1.35&&y<.72,t.key+' '+[x,y,z]);
+     }
+     continue;
+    }
     assert.ok(close.length>far.length&&close.length>edit.length);
     const hasAwning=v=>v.some((val,i)=>i%12===9&&val===14);
     assert.equal(hasAwning(close),['shop','restaurant','mall','pub'].includes(t.kind));

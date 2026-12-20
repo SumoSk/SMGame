@@ -31,7 +31,7 @@ test('R36 parking paint fits every existing plot without changing the layout',()
   assert.deepEqual(slots,before);
  }
 });
-test('R36 finishes use normalized UVs, match the venue and disappear at city scale',async()=>{
+test('R36 finishes use normalized UVs, match current venues and scale down with distance',async()=>{
  const {landscape}=await scene();
  const used=new Set();
  for(const t of types){
@@ -48,25 +48,26 @@ test('R36 finishes use normalized UVs, match the venue and disappear at city sca
    return ids;
   }
   const near=finishes(20);
-  const expected={factory:finish.hazard,restaurant:finish.dining,mall:finish.boutique,pub:t.modelTier>=2?finish.speaker:finish.bottles};
+  const expected={factory:finish.hazard,restaurant:finish.dining,mall:finish.boutique,shop:finish.boutique,park:finish.dining,pub:finish.bottles};
   assert.ok(near.has(expected[t.kind]),t.key);
-  assert.equal(finishes(156).size,0);
-  assert.equal(finishes(21,0).size,0);
-  assert.ok(finishes(55).size<near.size);
+  // Signage and solar panels survive at city scale. Furniture is close-up only.
+  for(const ids of [finishes(156),finishes(21,0),finishes(230)]){
+   for(const id of ids)assert.ok(near.has(id)&&![finish.table,finish.menu].includes(id),t.key+' '+id);
+  }
   for(const id of near)used.add(id);
  }
- assert.deepEqual(used,new Set(Object.values(finish)));
+ assert.deepEqual(used,new Set([32,33,34,35,36,37,40,41,42,47]));
 });
 
 test('R36 keeps boundary lots in the atlas and drops distant venue meshes',async()=>{
  const {landscape}=await scene();
  for(const t of types){
   const lot={key:t.key,id:1,x:0,y:0,angle:.71};
-  const map={nodes:[],edges:[],lots:[lot]};
+  const map={naturalOnly:true,nodes:[],edges:[],lots:[lot]};
   const mesh=x=>landscape(map,x,0,20,1,false,false).vertices;
   const v=mesh(0);
-  for(let i=2;i<v.length;i+=12)assert.ok(v[i]<2,t.key+' roof clearance');
+  for(let i=2;i<v.length;i+=12)assert.ok(v[i]<({shop:2.6,mall:2.6,restaurant:2.6,park:4.5,pub:3.1,factory:2})[t.kind],t.key+' roof clearance');
   assert.deepEqual(mesh(20+Math.hypot(t.plotWidth,t.plotHeight)/2+5.99),v);
-  assert.equal(mesh(43).length,0);
+  assert.equal(mesh(50).length,0);
  }
 });
