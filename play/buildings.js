@@ -2,10 +2,10 @@ import {homeAccess,frontageRuns} from './home-frontage.js';
 import {CATALOG} from '../core/catalog.js';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
 import {roadFootprints,plotTouchesRoad,frontageRow} from './grid.js?v=r17';
-import {onIsland} from './roads.js?v=junction-home-1';
+import {onIsland} from './roads.js?v=junction-lots-2';
 
-import {lotRect,lotPortal} from './lot-access.js?v=junction-home-1';
-export {lotRect,lotPortal,roadEditLotError} from './lot-access.js?v=junction-home-1';
+import {lotRect,lotPortal} from './lot-access.js?v=junction-lots-2';
+export {lotRect,lotPortal,roadEditLotError} from './lot-access.js?v=junction-lots-2';
 const overlap=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
 export function planBuilding(map,key,p,footprints=roadFootprints(map),moving=null){
  const t=CATALOG[key];if(!t)return {error:'เลือกอาคารก่อน'};
@@ -16,18 +16,13 @@ export function planBuilding(map,key,p,footprints=roadFootprints(map),moving=nul
  const id=moving?.id??Math.max(maxId+1,Number.isSafeInteger(map.nextLotId)?map.nextLotId:1);
  if(id>=2147483001)return {error:'จำนวนรหัสอาคารเกินขีดจำกัด'};
  const roadBounds=new Map(footprints.filter(f=>f.edgeId!==null).map(f=>[f.edgeId,f]));
- const runs=t.kind==='home'?frontageRuns(map.edges,nodes):null;
+ const runs=frontageRuns(map.edges,nodes);
  for(const e of map.edges){
   const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
   const bounds=roadBounds.get(e.id);
-  const startMargin=Math.max(1,(bounds?.startTrim||0)+.62),endMargin=Math.max(1,(bounds?.endTrim||0)+.62);
-  let lo=t.plotWidth/2+startMargin,hi=len-t.plotWidth/2-endMargin;
-  const run=runs?.get(e.id);
-  if(run){
-   const forward=a[run.axis]<b[run.axis];
-   lo=Math.max(0,t.plotWidth/2-(forward?run.lo-run.start:run.end-run.hi));
-   hi=len-Math.max(0,t.plotWidth/2-(forward?run.end-run.hi:run.lo-run.start));
-  }
+  const run=runs.get(e.id),forward=a[run.axis]<b[run.axis];
+  const lo=Math.max(0,t.plotWidth/2-(forward?run.lo-run.start:run.end-run.hi));
+  const hi=len-Math.max(0,t.plotWidth/2-(forward?run.end-run.hi:run.lo-run.start));
   if(hi<lo||Math.abs(dx)>1e-8&&Math.abs(dy)>1e-8)continue;
   for(const side of [-1,1]){
    const angle=Math.atan2(dy*side,dx*side),turn=Math.round(angle/(Math.PI/2));
@@ -53,7 +48,7 @@ export function planBuilding(map,key,p,footprints=roadFootprints(map),moving=nul
    if(alongSnap<lo-1e-7||alongSnap>hi+1e-7)continue;
    const lot={id,key,x:rect.centerX,y:rect.centerY,angle:rect.angle,edge:e.id,capacity:t.parkingCapacity,
      parked:t.kind==='home'?Math.min(t.parkingCapacity,t.residents||0):0,frontageGap:row-halfRoad(e.roadType),portalGap:.35};
-   const bound=run?homeAccess(lot,t,e,nodes,run,id=>(id===a.id?bounds?.startTrim:bounds?.endTrim)||0):lot;
+   const bound=homeAccess(lot,t,e,nodes,run,id=>(id===a.id?bounds?.startTrim:bounds?.endTrim)||0);
    if(bound)candidates.push({lot:bound,rect,score});
   }
  }

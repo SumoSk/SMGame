@@ -8,7 +8,7 @@ import {createLiveIntelligence} from '../core/live-intelligence.js?v=r30-vehicle
 import {createLiveParking} from '../core/live-parking.js?v=junction-home-1';
 import {PHASE,PATH_STATE} from '../core/traffic-kernel.js?v=r21';
 import {removeBuildingPortal} from '../core/road-network.js?v=gw4ghost';
-import {writePlaySave} from './local-save.js?v=junction-home-1';
+import {writePlaySave} from './local-save.js?v=junction-lots-2';
 import {createManagement} from './management.js?v=r33.3';
 import {quote,purchase} from './city-rules.js?v=r25-guide';
 

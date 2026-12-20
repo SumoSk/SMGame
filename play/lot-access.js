@@ -11,7 +11,7 @@ export function lotRect(l){
  return {x:l.x-width/2,y:l.y-height/2,width,height,centerX:l.x,centerY:l.y,angle:((turn%4+4)%4)*Math.PI/2};
 }
 function curbGates(l){
- if(CATALOG[l.key].kind!=='home'||!Number.isFinite(l.curbEntry)||!Number.isFinite(l.curbExit))return gates(l);
+ if(!Number.isFinite(l.curbEntry)||!Number.isFinite(l.curbExit))return gates(l);
  const t=CATALOG[l.key],c=Math.cos(l.angle),s=Math.sin(l.angle);
  const at=u=>({x:l.x+c*u-s*t.plotHeight/2,y:l.y+s*u+c*t.plotHeight/2});
  return {entry:at(l.curbEntry),exit:at(l.curbExit)};
@@ -48,11 +48,11 @@ export function rebindFrontages(lots,splits,nodes,extent=()=>2.26,runs=null,reta
   const unchanged=retained?.has(lot.edge);
   if(!children||unchanged&&lot.curbEntry===undefined){updated.push(lot);continue;}
   const type=CATALOG[lot.key];
-  if(type.kind==='home'&&runs){
+  if(runs){
    const options=children.map(e=>homeAccess(lot,type,e,nodes,runs.get(e.id),extent)).filter(Boolean);
    const cost=l=>Math.abs(l.curbEntry)+Math.abs(l.curbExit);
    const bound=options.sort((a,b)=>cost(a)-cost(b))[0];
-   if(!bound)return {error:'ไม่มีช่วงถนนสำหรับทางเข้าออกบ้าน'};
+   if(!bound)return {error:'ไม่มีช่วงถนนสำหรับทางเข้าออกอาคาร'};
    if(unchanged&&lot.curbEntry===bound.curbEntry&&lot.curbExit===bound.curbExit)updated.push(lot);
    else {updated.push(bound);ops.push(lotPortal(bound));}
    continue;
