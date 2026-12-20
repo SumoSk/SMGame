@@ -445,3 +445,41 @@ export function planRemoveRoad(map,edgeId,p){
   }
   return g.finish();
 }
+
+ // Experimental free-angle road tool; production planner remains unchanged.
+ export function snapLabRoad(map,p){
+  const nodes=new Map(map.nodes.map(n=>[n.id,n]));let best=gridPoint(p),score=Infinity;
+  for(const e of map.edges){const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId),q=along(a,b,project(a,b,p)),d=distance(q,p);
+   if(d>halfRoad(e.roadType)+.25||d>=score)continue;score=d;
+   best=distance(p,a)<halfRoad(e.roadType)+.25?a:distance(p,b)<halfRoad(e.roadType)+.25?b:q;
+  }return best;
+ }
+ export function planLabRoad(map,a,b,roadType='small'){
+  if(!['small','medium','large'].includes(roadType))return {error:'เลือกขนาดถนน'};
+  const dx=b.x-a.x,dy=b.y-a.y,len=distance(a,b);
+  if(!Number.isFinite(len)||len<3)return {error:'ถนนต้องยาวอย่างน้อย 3 ช่อง'};
+  const pad=halfRoad(roadType)+.3;
+  for(let i=0;i<=Math.ceil(len);i++){const p=along(a,b,i/Math.ceil(len));
+   if(!onIsland({x:p.x-dy/len*pad,y:p.y+dx/len*pad})||!onIsland({x:p.x+dy/len*pad,y:p.y-dx/len*pad}))return {error:'สร้างถนนบนพื้นเกาะเท่านั้น'};
+  }
+  const g=editGraph(map),cuts=[{t:0,n:g.at(a)},{t:1,n:g.at(b)}];
+  for(const e of map.edges){
+   const u=g.nodes.get(e.startNodeId),v=g.nodes.get(e.endNodeId),ex=v.x-u.x,ey=v.y-u.y,qx=u.x-a.x,qy=u.y-a.y,det=cross(dx,dy,ex,ey);
+   if(Math.abs(det)<1e-8){
+    if(Math.abs(cross(qx,qy,dx,dy))<1e-7){
+     const t0=(qx*dx+qy*dy)/(len*len),t1=t0+(ex*dx+ey*dy)/(len*len);
+     if(Math.min(1,Math.max(t0,t1))-Math.max(0,Math.min(t0,t1))>1e-7)return {error:'ถนนซ้อนแนวเดิม'};
+    }g.keep(e);continue;
+   }
+   const t=cross(qx,qy,ex,ey)/det,k=cross(qx,qy,dx,dy)/det;
+   if(t< -1e-7||t>1+1e-7||k< -1e-7||k>1+1e-7){g.keep(e);continue;}
+   const n=k<1e-7?u:k>1-1e-7?v:t<1e-7?cuts[0].n:t>1-1e-7?cuts[1].n:g.at(along(a,b,t));
+   if(n.y<PROTECTED_LANDING_Y&&e.id===1)return {error:'ห้ามแก้สะพานทางเข้า'};
+   cuts.push({t:Math.max(0,Math.min(1,t)),n});
+   if(n.id===u.id||n.id===v.id)g.keep(e);else{g.part(u,n,e.roadType,e);g.part(n,v,e.roadType,e);}
+  }
+  cuts.sort((a,b)=>a.t-b.t);
+  const ordered=[];for(const c of cuts){if(ordered.length&&Math.abs(c.t-ordered.at(-1).t)<1e-7){ordered[ordered.length-1]=c;}else ordered.push(c);}
+  for(let i=1;i<ordered.length;i++)g.part(ordered[i-1].n,ordered[i].n,roadType);
+  const result=g.finish();return result.error?result:{...result,start:a,end:b,addedLength:len};
+ }
