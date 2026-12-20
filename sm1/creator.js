@@ -24,7 +24,7 @@ function getToken(){try{return localStorage.getItem(sessionKey)||'';}catch{retur
 const text=(tag,value)=>{const n=document.createElement(tag);n.textContent=String(value??'—');return n;};
 export async function openCreator(user,token){
  if(!await creatorAllowed(user,token))throw Error('เฉพาะบัญชีผู้สร้างที่ได้รับอนุญาต');
- if(getToken()!==token)throw Error('กรุณาเข้าสู่ระบบอีกครั้ง');
+ 
  if(document.getElementById('smcityCreator'))return;
  const d=document.createElement('dialog');d.id='smcityCreator';d.dataset.noLocalize='';d.setAttribute('aria-label','แดชบอร์ดผู้สร้าง');
  d.style.cssText='width:min(1260px,95vw);max-width:95vw;max-height:90dvh;overflow:auto;padding:0;border:1px solid #64748b;border-radius:16px;background:#171b22;color:#f1f5f9';
