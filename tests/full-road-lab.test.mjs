@@ -55,3 +55,22 @@ test('straight crossing splits native curve into two cubic edges',()=>{
  assert.equal(q.map.edges.filter(e=>e.controlPoints).length,2);
  assert.ok(q.map.nodes.some(n=>q.map.edges.filter(e=>e.startNodeId===n.id||e.endNodeId===n.id).length===4));
 });
+
+test('curved roadside home binds both driveway gates to a real traffic lane',async()=>{
+ const {planBuilding}=await import('../play/buildings.js');
+ const {createRoadNetwork,addNode,addEdge,addBuildingPortal,rebuildNetwork}=await import('../core/road-network.js');
+ const r=planLabCurve({...starterCity(),roadLab:true},{x:195,y:55},{x:195,y:95},'small',.3);
+ assert.equal(r.error,undefined);
+ const b=planBuilding(r.map,'home_starter',{x:185,y:75});
+ assert.equal(b.error,undefined);
+ assert.ok(b.lot.labGates);
+ const net=createRoadNetwork();
+ for(const n of r.map.nodes)addNode(net,n.x,n.y,0,null,n.id);
+ for(const e of r.map.edges)addEdge(net,e.startNodeId,e.endNodeId,e.roadType,e.controlPoints??null,e.id);
+ const p=b.op;addBuildingPortal(net,p.buildingId,p.x,p.y,0,p.id,p.access);
+ rebuildNetwork(net);
+ const portal=net.portals.get(p.id);
+ assert.ok(portal.entryLaneId>=0);
+ assert.equal(portal.entryLaneId,portal.exitLaneId);
+ assert.ok(Math.abs(portal.entryS-portal.exitS)>=.9);
+});
