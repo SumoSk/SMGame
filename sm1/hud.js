@@ -1,5 +1,5 @@
-import {audioEnabled,toggleAudio} from './city-sound.js?v=r42.3';
-// R42.3. The map, worker and existing dialogs continue to own game actions.
+import {audioEnabled,toggleAudio,getVolume,setVolume,sound as playSound} from './city-sound.js?v=r42.4';
+// R42.4. The map, worker and existing dialogs continue to own game actions.
 // Keep original controls wired (including shortcuts used by the tutorial).
 const byId=id=>document.getElementById(id);
 const paths={
@@ -90,7 +90,7 @@ export function mountHud({choose,deselect,openCategory}){
  }
  const restore=byId('hudRestore');
  restore.innerHTML=icon('eye');
- sheet.innerHTML='<header><strong></strong><button type="button" id="hudBrand">SMCITY R42.3</button>'+button('hudClose',icon('close'))+'</header><div id="hudOptions"></div>';
+ sheet.innerHTML='<header><strong></strong><button type="button" id="hudBrand">SMCITY R42.4</button>'+button('hudClose',icon('close'))+'</header><div id="hudOptions"></div>';
  const content=byId('hudOptions');
  const isBuild=()=>root.dataset.hud==='build';
  const showMode=mode=>{
@@ -162,13 +162,29 @@ export function mountHud({choose,deselect,openCategory}){
  function exit(){
   close();showMode('city');
  }
+ const levels=[
+  ['master','เสียงรวม','Master'],['music','เพลง','Music'],
+  ['effects','เอฟเฟกต์','Effects'],['ambience','บรรยากาศ','Ambience']
+ ];
+ const muteLabel=()=>audioEnabled()?tr('ปิดเสียงทั้งหมด','Mute all'):tr('เปิดเสียงทั้งหมด','Unmute all');
+ function mixer(){
+  const rows=levels.map(([id,th,en])=>{
+   const value=getVolume(id);
+   return '<label class="city-volume"><span>'+tr(th,en)+'</span>'+
+    '<input type="range" min="0" max="100" step="1" data-volume="'+id+'" value="'+value+'" aria-label="'+tr(th,en)+'" aria-valuetext="'+value+'%">'+
+    '<output>'+value+'%</output></label>';
+  });
+  return rows.join('')+'<button type="button" data-hud="mute">'+muteLabel()+'</button>'+tab('backMenu','กลับ','Back');
+ }
  const pages={
+  sound:['ปรับเสียง','Sound'],
   time:['เวลาและความเร็ว','Time and speed'],traffic:['การจราจร','Traffic'],
   menu:['เมืองของฉัน','My city'],needs:['ความจุ · เหลือ (+) / ขาด (−)','Capacity · Spare (+) / Short (−)'],
   mayor:['นายกและภารกิจ','Mayor and missions']
  };
  const anchors={time:'hudTime',traffic:'hudTraffic',menu:'hudMenu'};
  function options(key){
+  if(key==='sound')return mixer();
   if(key==='time'){
    const speeds=[...document.querySelectorAll('.playback [data-speed]')].filter(b=>!b.hidden&&b.style.display!=='none');
    return '<strong id="hudDate"></strong><div class="hud-speeds">'+speeds.map(b=>'<button data-speed-choice="'+b.dataset.speed+'" aria-pressed="'+pressed(b)+'">'+b.textContent+'</button>').join('')+'</div>'+tab('skip','ข้ามวัน','Skip day');
@@ -182,7 +198,7 @@ export function mountHud({choose,deselect,openCategory}){
    tab('view-2d','มุมมอง '+byId('view-2d').textContent,'View '+byId('view-2d').textContent)+
    tab('toggleCarDiamonds',pressed(byId('toggleCarDiamonds'))?'ซ่อนสถานะรถ':'แสดงสถานะรถ',pressed(byId('toggleCarDiamonds'))?'Hide statuses':'Show statuses')+
    tab('toggleEyeComfort',pressed(byId('toggleEyeComfort'))?'ธีมสว่าง':'ธีมมืด',pressed(byId('toggleEyeComfort'))?'Light theme':'Dark theme')+
-   tab('sound',audioEnabled()?'ปิดเสียง':'เปิดเสียง',audioEnabled()?'Mute sound':'Enable sound')+
+   tab('sound','ปรับเสียง','Sound')+
    tab('view','ชมเมือง','City view')+tab('menu','เมนูหลักและตั้งค่า','Menu & settings');
  }
  function open(key){
@@ -197,13 +213,24 @@ export function mountHud({choose,deselect,openCategory}){
   if(key==='time')playback();
   content.scrollTop=0;
  }
+ content.oninput=e=>{
+  const input=e.target,channel=input.dataset.volume;
+  if(!channel)return;
+  setVolume(channel,input.valueAsNumber);
+  input.nextElementSibling.textContent=input.value+'%';
+  input.setAttribute('aria-valuetext',input.value+'%');
+ };
+ content.onchange=e=>{
+  if(e.target.dataset.volume==='effects')playSound('tap');
+ };
  content.onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   const key=b.dataset.hud;
-  if(key==='sound'){
+  if(key==='sound')return open('sound');
+  if(key==='backMenu')return open('menu');
+  if(key==='mute'){
    toggleAudio();
-   b.querySelector('[lang=th]').textContent=audioEnabled()?'ปิดเสียง':'เปิดเสียง';
-   b.querySelector('[lang=en]').textContent=audioEnabled()?'Mute sound':'Enable sound';
+   b.textContent=muteLabel();
    return;
   }
   if(b.dataset.need)return enter(b.dataset.need);
@@ -232,6 +259,7 @@ export function mountHud({choose,deselect,openCategory}){
   if(panel&&!sheet.contains(e.target)&&!e.target.closest('#hudTime,#hudMenu,#hudTraffic'))close();
  },true);
  document.addEventListener('keydown',e=>{
+  if(panel==='sound'&&e.key==='Escape'&&sheet.contains(e.target)){close();e.preventDefault();return;}
   if(e.key!=='Escape'||document.querySelector('dialog[open]')||e.target.closest('input,textarea,[contenteditable]'))return;
   if(panel)close();else if(isBuild())deselect();else if(root.dataset.hud==='view')exit();else return;
   e.preventDefault();

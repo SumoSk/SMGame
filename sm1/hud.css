@@ -104,6 +104,19 @@
  #hudSheet header strong{flex:1;font-size:15px}
  #hudDeck #hudClose{width:40px;height:40px}
  #hudOptions{display:grid;grid-template-columns:1fr 1fr;gap:6px;overflow:auto;overscroll-behavior:contain}
+ #hudOptions .city-volume{
+  grid-column:1/-1;display:grid;grid-template-columns:6.5em minmax(0,1fr) 3.5em;
+  gap:8px;align-items:center;padding:0 6px;min-height:42px;font-size:13px;
+  color:var(--hud-ink);font-weight:600;
+ }
+ #hudOptions .city-volume input[type=range]{
+  display:block!important;appearance:auto!important;accent-color:var(--hud-accent);
+  min-width:0!important;width:100%!important;height:36px!important;
+  margin:0!important;padding:0!important;cursor:pointer;touch-action:pan-y;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+ }
+ #hudOptions .city-volume output{text-align:right;color:var(--hud-accent);font-variant-numeric:tabular-nums}
+ #hudOptions .city-volume:first-child{border-bottom:1px solid var(--hud-line);padding-bottom:5px}
  #hudOptions button{background:var(--hud-fill)!important;min-height:44px!important;padding:4px!important;font-size:13px!important}
  #hudOptions>button:last-child:nth-child(odd),#hudOptions [data-need],#hudDate,.hud-speeds,#hudOptions [data-hud=skip]{grid-column:1/-1}
  #hudOptions [data-need]{padding-inline:14px!important;justify-content:space-between!important}
