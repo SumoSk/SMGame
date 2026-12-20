@@ -263,6 +263,28 @@ function editGraph(map){
     for(const op of access.ops)ops.push(op);
     const next={...map,nodes:finalNodes,edges,lots:access.lots,...(map.roadLab?{labNextNode:nextNode,labNextEdge:nextEdge}:{})};
     for(const e of changed){touched.add(e.startNodeId);touched.add(e.endNodeId);}
+    // Only validate junctions touched by the current lab edit. Existing cities
+    // retain their topology. Tangents point outwards from the common node.
+    if(map.roadLab){
+      const finalArms=new Map();
+      for(const e of edges)for(const id of [e.startNodeId,e.endNodeId]){
+        if(!touched.has(id))continue;
+        if(!finalArms.has(id))finalArms.set(id,[]);
+        const c=edgeCurve(e,nodes.get(e.startNodeId),nodes.get(e.endNodeId));
+        const forward=id===e.startNodeId,p=evalCurve(c,forward?0:c.length,{});
+        finalArms.get(id).push({x:p.dx*(forward?1:-1),y:p.dy*(forward?1:-1),edge:e});
+      }
+      for(const list of finalArms.values()){
+        if(list.length>6)return {error:'ทางแยกเชื่อมได้ไม่เกิน 6 แขน · แยกจุดเชื่อมเพิ่ม'};
+        for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+          const a=list[i],b=list[j],dot=a.x*b.x+a.y*b.y;
+          // Wide roads need more angular separation. Dedicated merge ramps
+          // will use a separate lane-level tool, not this ordinary junction.
+          const minAngle=(a.edge.roadType==='large'||b.edge.roadType==='large'?30:20)*Math.PI/180;
+          if(dot>Math.cos(minAngle)+1e-8)return {error:'มุมทางแยกแคบเกินไป · เพิ่มมุมหรือใช้ทางเชื่อมเฉพาะ'};
+        }
+      }
+    }
     function need(id){
       if(radii.has(id))return radii.get(id);
       const list=arms.get(id);
@@ -533,7 +555,18 @@ function intersections(p,q,np,nq){
  return out;
 }
 function planLabPath(map,a,b,type,cp=null){
+ if(![a.x,a.y,b.x,b.y,...(cp?Object.values(cp):[])].every(Number.isFinite))return {error:'ตำแหน่งถนนไม่ถูกต้อง'};
  const curve=edgeCurve({controlPoints:cp},a,b),len=curve.length;
+ if(map.roadLab&&len>240)return {error:'สร้างถนนได้ไม่เกิน 240 ช่องต่อครั้ง · แบ่งเป็นช่วง'};
+ if(map.roadLab&&cp&&Number.isFinite(len)){
+   const n=Math.max(8,Math.min(256,Math.ceil(len/.25))),minRadius=halfRoad(type)*2+.5;
+   let last=evalCurve(curve,0,{});
+   for(let i=1;i<=n;i++){
+     const p=evalCurve(curve,len*i/n,{}),angle=Math.acos(Math.max(-1,Math.min(1,last.dx*p.dx+last.dy*p.dy)));
+     if(angle>1e-6&&(len/n)/angle<minRadius)return {error:'โค้งแคบเกินไปสำหรับความกว้างถนน'};
+     last=p;
+   }
+ }
  if(!['small','medium','large','oneway'].includes(type)||!Number.isFinite(len)||len<3)return {error:'ถนนต้องยาวอย่างน้อย 3 ช่อง'};
  const pad=halfRoad(type)+.3,n=Math.ceil(len);
  for(let i=0;i<=n;i++){const p=evalCurve(curve,len*i/n,{});if(!onIsland({x:p.x-p.dy*pad,y:p.y+p.dx*pad})||!onIsland({x:p.x+p.dy*pad,y:p.y-p.dx*pad}))return {error:'สร้างถนนบนพื้นเกาะเท่านั้น'};}
