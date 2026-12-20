@@ -1,5 +1,5 @@
-import {roadAt,removalRange,planRemoveRoad} from './roads.js?v=junction-home-1';
-import {lotRect} from './lot-access.js?v=junction-home-1';
+import {roadAt,removalRange,planRemoveRoad} from './roads.js?v=junction-lots-2';
+import {lotRect} from './lot-access.js?v=junction-lots-2';
 
 // Use the ground footprint before the road's extra touch tolerance.
 export function demolitionTarget(map,p,radius=.2){

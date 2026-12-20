@@ -55,7 +55,7 @@ export function validateCitySave(v){
   const lo=Math.min(a[along],b[along]),hi=Math.max(a[along],b[along]);
   if(l.curbEntry!==undefined||l.curbExit!==undefined){
    const sign=Math.round(vertical?Math.sin(l.angle):Math.cos(l.angle));
-   if(CATALOG[l.key].kind!=='home'||![l.curbEntry,l.curbExit].every(u=>Number.isFinite(u)&&
+   if(![l.curbEntry,l.curbExit].every(u=>Number.isFinite(u)&&
       l[along]+sign*u>=lo&&l[along]+sign*u<=hi)||l.curbExit-l.curbEntry<.9)return false;
   }
   if(l[along]-half<lo||l[along]+half>hi){
