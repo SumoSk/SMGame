@@ -508,6 +508,13 @@ function planLabPath(map,a,b,type,cp=null){
  const parts=(arr,poly,type,original,curved)=>{const ordered=unique(arr);for(let i=1;i<ordered.length;i++){const l=ordered[i-1],r=ordered[i],s=subC(poly,l.t,r.t);g.part(l.n,r.n,type,original,curved?{c1x:s[1].x,c1y:s[1].y,c2x:s[2].x,c2y:s[2].y}:null);}};
  for(const e of map.edges){
   const u=g.nodes.get(e.startNodeId),v=g.nodes.get(e.endNodeId),q=controls(u,v,e.controlPoints);
+  if(!cp&&!e.controlPoints){
+   const dx=b.x-a.x,dy=b.y-a.y,den=dx*dx+dy*dy;
+   if(Math.abs(cross(dx,dy,u.x-a.x,u.y-a.y))<1e-7&&Math.abs(cross(dx,dy,v.x-a.x,v.y-a.y))<1e-7){
+    const t=x=>((x.x-a.x)*dx+(x.y-a.y)*dy)/den;
+    if(Math.min(1,Math.max(t(u),t(v)))-Math.max(0,Math.min(t(u),t(v)))>1e-7)return {error:'ถนนซ้อนแนวเดิม'};
+   }
+  }
   const hits=intersections(p,q,cp?64:1,e.controlPoints?64:1),host=[{t:0,n:u},{t:1,n:v}];
   for(const h of hits){
    const point=atC(q,h.u),node=h.u<1e-6?u:h.u>1-1e-6?v:g.at(point);
