@@ -1,4 +1,5 @@
-// R42.2. The map, worker and existing dialogs continue to own game actions.
+import {audioEnabled,toggleAudio} from './city-sound.js?v=r42.3';
+// R42.3. The map, worker and existing dialogs continue to own game actions.
 // Keep original controls wired (including shortcuts used by the tutorial).
 const byId=id=>document.getElementById(id);
 const paths={
@@ -89,7 +90,7 @@ export function mountHud({choose,deselect,openCategory}){
  }
  const restore=byId('hudRestore');
  restore.innerHTML=icon('eye');
- sheet.innerHTML='<header><strong></strong><button type="button" id="hudBrand">SMCITY R42.2</button>'+button('hudClose',icon('close'))+'</header><div id="hudOptions"></div>';
+ sheet.innerHTML='<header><strong></strong><button type="button" id="hudBrand">SMCITY R42.3</button>'+button('hudClose',icon('close'))+'</header><div id="hudOptions"></div>';
  const content=byId('hudOptions');
  const isBuild=()=>root.dataset.hud==='build';
  const showMode=mode=>{
@@ -181,6 +182,7 @@ export function mountHud({choose,deselect,openCategory}){
    tab('view-2d','มุมมอง '+byId('view-2d').textContent,'View '+byId('view-2d').textContent)+
    tab('toggleCarDiamonds',pressed(byId('toggleCarDiamonds'))?'ซ่อนสถานะรถ':'แสดงสถานะรถ',pressed(byId('toggleCarDiamonds'))?'Hide statuses':'Show statuses')+
    tab('toggleEyeComfort',pressed(byId('toggleEyeComfort'))?'ธีมสว่าง':'ธีมมืด',pressed(byId('toggleEyeComfort'))?'Light theme':'Dark theme')+
+   tab('sound',audioEnabled()?'ปิดเสียง':'เปิดเสียง',audioEnabled()?'Mute sound':'Enable sound')+
    tab('view','ชมเมือง','City view')+tab('menu','เมนูหลักและตั้งค่า','Menu & settings');
  }
  function open(key){
@@ -198,6 +200,12 @@ export function mountHud({choose,deselect,openCategory}){
  content.onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   const key=b.dataset.hud;
+  if(key==='sound'){
+   toggleAudio();
+   b.querySelector('[lang=th]').textContent=audioEnabled()?'ปิดเสียง':'เปิดเสียง';
+   b.querySelector('[lang=en]').textContent=audioEnabled()?'Mute sound':'Enable sound';
+   return;
+  }
   if(b.dataset.need)return enter(b.dataset.need);
   if(key==='needs'||key==='mayor')return open(key);
   close();
