@@ -122,7 +122,7 @@ export function newLedger(map,start=360){
  if(map.roadLab===true)for(const id of landPlots())opened.add(id);
  return {version:1,roadLab:map.roadLab===true,money:map.roadLab===true?1000000000:500000,quota,opened,purchased:0,roadUpkeep:info.upkeep,
   freeTower:0,ai:0,cars:0,level:1,peak:0,gifts:[],start,now:start,official:100,factor:1,
-  current:{...newDay(start),openingMoney:500000},history:[],news:[],issues:new Map(),people:new Map(),nextId:1};
+  current:{...newDay(start),openingMoney:map.roadLab===true?1000000000:500000},history:[],news:[],issues:new Map(),people:new Map(),nextId:1};
 }
 export function newDay(t){
  return {day:dayAt(t),total:0,ontime:0,late:0,missed:0,unavailable:0,bonus:0,tourism:0,spent:0,visits:0,populationIn:0,populationOut:0,touristsIn:0,touristsOut:0,tripsStarted:0,tripsArrived:0,byKind:{},overdue:false,diagnostics:newDiagnostics()};
