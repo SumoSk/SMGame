@@ -366,3 +366,18 @@ test('elevated demolition selection ignores ground buildings beneath deck',async
  const target=demolitionTarget(map,{x:15,y:0,elevation:5});
  assert.equal(target.edge?.id,1);assert.equal(target.lots.length,0);
 });
+
+test('ramp lane elevation rises and falls with travel direction and connects continuously',async()=>{
+ const {createRoadNetwork,addNode,addEdge,rebuildNetwork,laneElevationAt}=await import('../core/road-network.js');
+ const net=createRoadNetwork();
+ addNode(net,0,0,0,null,1);addNode(net,30,0,5,null,2);addNode(net,60,0,5,null,3);
+ addEdge(net,1,2,'small',null,1);addEdge(net,2,3,'small',null,2);rebuildNetwork(net);
+ const ramp=net.edges.get(1),up=net.lanes[net.edgeGroups[ramp.forwardGroupId].lanes[0]],down=net.lanes[net.edgeGroups[ramp.backwardGroupId].lanes[0]];
+ assert.ok(laneElevationAt(up,0)<laneElevationAt(up,up.length));
+ assert.ok(laneElevationAt(down,0)>laneElevationAt(down,down.length));
+ assert.ok(Math.abs(laneElevationAt(up,up.length/2)-laneElevationAt(down,down.length/2))<.001);
+ for(const c of net.lanes.filter(l=>l.fromGroupId===up.groupId&&l.toGroupId===net.edges.get(2).forwardGroupId)){
+  assert.equal(laneElevationAt(c,0),laneElevationAt(up,up.length));
+  assert.equal(laneElevationAt(c,c.length),5);
+ }
+});
