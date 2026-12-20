@@ -74,6 +74,14 @@ jobs:
               assert.equal(await page.locator('#lab-road-ring').getAttribute('aria-pressed'),'true');
               await page.locator('#lab-road-two').click();
               assert.equal(await page.locator('#lab-road-free').getAttribute('aria-pressed'),'true');
+              for(const id of ['#lab-level-start','#lab-level-end']){
+                assert.equal(await page.locator(id+' option').count(),7);
+                await page.locator(id).selectOption('2');
+                assert.equal(await page.locator(id).inputValue(),'2');
+                await page.locator(id).selectOption('-3');
+                assert.equal(await page.locator(id).inputValue(),'-3');
+                await page.locator(id).selectOption('0');
+              }
               await page.screenshot({path:'roadlab-tools-'+(config.isMobile?'mobile':'desktop')+'.png'});
               await page.locator('#hudExit').click();
               await page.locator('#lab-road-tools').waitFor({state:'hidden'});

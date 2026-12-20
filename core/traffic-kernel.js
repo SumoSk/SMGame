@@ -3,7 +3,7 @@
 'use strict';
 
 import { evalCurve, projectPointOnCurve } from './math-curves.js?v=gw4ghost';
-import { LANE_KIND } from './road-network.js?v=r20';
+import { LANE_KIND, laneElevationAt } from './road-network.js?v=roadlab22';
 import { enqueuePathRequest } from './pathfinder.js?v=r20';
 import {createGuardedOccupancyPool,createBucketedLaneTable,insertOccBucketed,removeOccBucketed,updateOccSBucketed,findLeaderOccBucketed,getLaneTailOccBucketed,queryNeighborsAtSBucketed,isJunctionEmptyMultiWord,bitsetsIntersect} from './perf-index.js?v=wave1';
 
@@ -1612,7 +1612,8 @@ export function writeDualViewRenderBuffer(soa, net, arrayBuffer) {
     f32[base + 0] = _outPose.x;
     f32[base + 1] = _outPose.y;
     f32[base + 2] = _outPose.angle;
-    f32[base + 3] = soa.altitude[i];
+    // Render height in world units; keep the existing six-word buffer layout.
+    f32[base + 3] = soa.altitude[i] + laneElevationAt(net.lanes[soa.laneId[i]],soa.s[i])/8;
     u32[base + 4] = soa.metaFlags[i];
     u32[base + 5] = soa.colorRGBA[i];
     count++;

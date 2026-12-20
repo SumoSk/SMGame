@@ -7,6 +7,8 @@ import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js'
 // SM CITY II · world-space scenery. All coordinates remain in simulation units.
 import {CATALOG} from '../core/catalog.js';
 import {halfRoad,gates} from '../core/plots.js?v=gw4ghost';
+import {laneMarkOffsets,junctionArt} from '../render/road-art.js?v=roadlab28';
+import {buildArcTable,evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=gw4ghost';
 import {coast} from './phuket-coast.js?v=island4';
 
 const TAU=Math.PI*2,cos=Math.cos,sin=Math.sin;
@@ -76,6 +78,8 @@ class Mesh {
  }
  quad(A,B,C,D,N,col,mat=0,w=1,h=1){
    const c=this.c,s=this.s,k=this.n/12,t=rgb(col);
+   // Architectural finish atlas tiles cover one face, unlike repeating wall textures.
+   if(mat>=32&&mat<=47){w=1;h=1;}
    if(this.n+48>this.v.length){const b=new Float32Array(this.v.length*2);b.set(this.v);this.v=b}
    if(this.m+6>this.i.length){const b=new Uint32Array(this.i.length*2);b.set(this.i);this.i=b}
    const v=this.v,ix=this.i;
@@ -760,15 +764,105 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
  function inOpening(x,y){
   return openings.get(id(Math.floor(x),Math.floor(y)))?.some(p=>(x-p.x)**2+(y-p.y)**2<.76**2);
  }
+ // Ground obstacles are indexed once per scenery rebuild, not per frame.
+ const groundObstacles=map.roadLab?map.edges.flatMap(e=>{
+   const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);
+   if(!a||!b||a.elevation||b.elevation)return [];
+   const p=e.controlPoints||{c1x:a.x+(b.x-a.x)/3,c1y:a.y+(b.y-a.y)/3,c2x:a.x+2*(b.x-a.x)/3,c2y:a.y+2*(b.y-a.y)/3};
+   const pad=halfRoad(e.roadType)+.35;
+   return [{edge:e,curve:buildArcTable(a.x,a.y,p.c1x,p.c1y,p.c2x,p.c2y,b.x,b.y,64),pad,minX:Math.min(a.x,b.x,p.c1x,p.c2x)-pad,maxX:Math.max(a.x,b.x,p.c1x,p.c2x)+pad,minY:Math.min(a.y,b.y,p.c1y,p.c2y)-pad,maxY:Math.max(a.y,b.y,p.c1y,p.c2y)+pad}];
+ }):[];
+ // Use the same pavement cuts as the ground atlas, including skew junctions.
+ const cuts=new Map();
+ if(map.roadLab&&radius<225){
+  const curves=new Map(groundObstacles.map(o=>[o.edge.id,o.curve]));
+  const art=junctionArt(map,curves);
+  for(const layout of art.layouts.values())for(const port of layout.ports){
+   const bounds=cuts.get(port.edge.id)||[0,port.curve.length];
+   if(port.start)bounds[0]=port.extent+.55;
+   else bounds[1]=port.curve.length-port.extent-.55;
+   cuts.set(port.edge.id,bounds);
+  }
+ }
+ const pierBlocked=(x,y)=>groundObstacles.some(o=>x>=o.minX&&x<=o.maxX&&y>=o.minY&&y<=o.maxY&&projectPointOnCurve(o.curve,x,y,32).dist<o.pad)||map.lots.some(l=>{
+   const t=CATALOG[l.key];if(!t)return false;
+   const dx=x-l.x,dy=y-l.y,c=cos(l.angle),s=sin(l.angle);
+   return Math.abs(dx*c+dy*s)<t.plotWidth/2+.2&&Math.abs(-dx*s+dy*c)<t.plotHeight/2+.2;
+ });
  if(!map.naturalOnly&&near(195,10,14))bridge(m);
  for(const edge of map.edges){
    const a=nodes.get(edge.startNodeId),b=nodes.get(edge.endNodeId);if(!a||!b)continue;
    const width=halfRoad(edge.roadType)*2+.32;
+   const cut=cuts.get(edge.id);
+   if(map.roadLab&&((a.elevation||0)!==0||(b.elevation||0)!==0)){
+     const z0=(a.elevation||0)/8,z1=(b.elevation||0)/8;
+     if(Math.max(z0,z1)<=0)continue;
+     const p=edge.controlPoints||{c1x:a.x+(b.x-a.x)/3,c1y:a.y+(b.y-a.y)/3,c2x:a.x+2*(b.x-a.x)/3,c2y:a.y+2*(b.y-a.y)/3};
+     const c=buildArcTable(a.x,a.y,p.c1x,p.c1y,p.c2x,p.c2y,b.x,b.y,64),n=Math.max(1,Math.ceil(c.length/1.5));
+     const half=width*.5-.12;
+     m.at(0,0);
+     const section=t=>{const q=evalCurve(c,c.length*t,{}),z=z0+(z1-z0)*t;return {q,z,L:[q.x-q.dy*half,q.y+q.dx*half,z],R:[q.x+q.dy*half,q.y-q.dx*half,z]};};
+     for(let k=0;k<n;k++){
+       const u=section(k/n),v=section((k+1)/n);
+       if(Math.min(u.z,v.z)<0||!near((u.q.x+v.q.x)/2,(u.q.y+v.q.y)/2,2))continue;
+       m.quad(u.R,v.R,v.L,u.L,[0,0,1],0x45494c);
+       for(const side of ['L','R']){
+         const A=u[side],B=v[side],d=side==='L'?1:-1;
+         m.quad(A,B,[B[0],B[1],B[2]-.10],[A[0],A[1],A[2]-.10],[-u.q.dy*d,u.q.dx*d,0],0x8a9094);
+       }
+     }
+     // Continuous edge lines and dashed lane dividers follow the same arc as the deck.
+     const stripe=(from,to,offset,w,col)=>{
+       const u=section(from/c.length),v=section(to/c.length);
+       if(Math.min(u.z,v.z)<0||!near((u.q.x+v.q.x)/2,(u.q.y+v.q.y)/2,2))return;
+       const point=(t,o)=>[t.q.x-t.q.dy*o,t.q.y+t.q.dx*o,t.z+.012];
+       m.quad(point(u,offset-w/2),point(v,offset-w/2),point(v,offset+w/2),point(u,offset+w/2),[0,0,1],col);
+     };
+     for(let k=0;k<n;k++){
+       const from=c.length*k/n,to=c.length*(k+1)/n;
+       for(const side of [-1,1])stripe(from,to,side*(half-.065),.025,0xe3e7e7);
+       if(edge.roadType!=='oneway')stripe(from,to,0,.035,0xd5b963);
+     }
+     const offsets=laneMarkOffsets(edge.roadType).flatMap(o=>o===0?[0]:[-o,o]);
+     for(let d=.65;d<c.length-.3;d+=1.6)for(const o of offsets)stripe(d,Math.min(d+.75,c.length-.1),o,.026,0xe3e7e7);
+     for(let d=4;d<c.length-2;d+=6){
+       const t=section(d/c.length);if(t.z>.35&&near(t.q.x,t.q.y,1)&&!pierBlocked(t.q.x,t.q.y))m.box(t.q.x,t.q.y,0,.20,.20,t.z-.10,0x969b9e);
+     }
+     continue;
+   }
+   if(map.roadLab&&edge.controlPoints){
+     const p=edge.controlPoints,c=buildArcTable(a.x,a.y,p.c1x,p.c1y,p.c2x,p.c2y,b.x,b.y,64);
+     const n=Math.max(1,Math.ceil(c.length/1.5));
+     let prev=evalCurve(c,0,{});
+     for(let k=1;k<=n;k++){
+       const q=evalCurve(c,c.length*k/n,{});
+       reserve((prev.x+q.x)/2,(prev.y+q.y)/2,Math.abs(q.x-prev.x)+width,Math.abs(q.y-prev.y)+width);
+       prev=q;
+     }
+     if(radius<225)for(let i=2.5;i<c.length-2;i+=4.3){
+       if(cut&&(i<cut[0]||i>cut[1]))continue;
+       const q=evalCurve(c,i,{});if(!near(q.x,q.y,1))continue;
+       m.at(q.x,q.y,Math.atan2(q.dy,q.dx));
+       for(const j of [-1,1]){
+         if(edge.roadType==='small'&&j===(Math.round((i-2.5)/4.3)%2?1:-1))continue;
+         const y=j*(width*.5-.09);
+         if(inOpening(q.x-y*m.s,q.y+y*m.c))continue;
+         const h=edge.roadType==='small'?.693:1.29;
+         m.box(0,y,0,.034,.034,h,0x454f52);
+         const arm=Math.min(.37,halfRoad(edge.roadType)*.5);
+         m.box(0,y-j*arm/2,h-.035,.045,arm+.035,.035,0x59666c);
+         m.box(0,y-j*arm,h-.055,.092,.10,.055,0xffebc2,11);
+         m.light(0,y-j*arm,2.49,0,.82);
+       }
+     }
+     continue;
+   }
    reserve((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(a.x-b.x)+width,Math.abs(a.y-b.y)+width);
    if(radius<225){
      m.at(a.x,a.y,Math.atan2(b.y-a.y,b.x-a.x));
      const L=Math.hypot(a.x-b.x,a.y-b.y);
      for(let i=2.5;i<L-2;i+=4.3){
+       if(cut&&(i<cut[0]||i>cut[1]))continue;
        if(!near(a.x+i*m.c,a.y+i*m.s,1))continue;
        for(const j of [-1,1]){
          const y=j*(width*.5-.09);
@@ -794,7 +888,8 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
  for(const l of map.lots){
    const t=CATALOG[l.key];if(!t||!near(l.x,l.y,24))continue;
    const w=t.plotWidth,h=t.plotHeight,turn=Math.abs(sin(l.angle))>.5;
-   reserve(l.x,l.y,turn?h:w,turn?w:h);
+   if(map.roadLab)reserve(l.x,l.y,Math.abs(cos(l.angle))*w+Math.abs(sin(l.angle))*h,Math.abs(sin(l.angle))*w+Math.abs(cos(l.angle))*h);
+   else reserve(l.x,l.y,turn?h:w,turn?w:h);
    // Reserve first. Allow room for the castle and the projected sky show.
    if(venues.has(t.kind)&&!near(l.x,l.y,.5*Math.hypot(w,h)+(isFestival(t)?14:isHighStreet(t)&&t.modelTier===3?8:6)))continue;
    // Keep tall residential silhouettes visible even at shallow tilt.

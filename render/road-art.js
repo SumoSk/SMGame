@@ -1,8 +1,29 @@
-import {evalCurve} from '../core/math-curves.js?v=gw4ghost';
+import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=gw4ghost';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
 import {DEFAULT_ROAD_SPECS} from '../core/road-network.js?v=gw4ghost';
 import {projectGround,perspectiveProject} from './camera.js?v=persp1';
 
+// Only the two entrances extend beyond the lot. Each lip follows the near
+// asphalt edge, including the small overlap needed to interrupt its white line.
+export function curvedAprons(l,W,H,gates,curve,r){
+ const c=Math.cos(l.angle),s=Math.sin(l.angle);
+ return gates.map(({left,right})=>{
+  const points=[[left,H-.02]];
+  for(let i=0;i<=6;i++){
+   const x=left+(right-left)*i/6-W/2;
+   const q=projectPointOnCurve(curve,l.x+x*c-H*s/2,l.y+x*s+H*c/2,64);
+   const p=evalCurve(curve,q.s,{});
+   for(let k=0;k<4;k++){
+    const du=(l.x+x*c-H*s/2-p.x)*p.dx+(l.y+x*s+H*c/2-p.y)*p.dy;
+    q.s=Math.max(0,Math.min(curve.length,q.s+du));evalCurve(curve,q.s,p);
+   }
+   const side=Math.sign(p.dx*c+p.dy*s);
+   const dx=p.x+p.dy*side*(r-.045)-l.x,dy=p.y-p.dx*side*(r-.045)-l.y;
+   points.push([W/2+dx*c+dy*s,H/2-dx*s+dy*c]);
+  }
+  points.push([right,H-.02]);return points;
+ });
+}
 // Mark boundaries between the actual Core lanes, not equal divisions of pavement.
 export function laneMarkOffsets(type){
  const spec=DEFAULT_ROAD_SPECS[type]||DEFAULT_ROAD_SPECS.small;
@@ -76,6 +97,7 @@ export function junctionArt(map,curves){
   const chain=arr=>{const h=[];for(const p of arr){while(h.length>=2&&cross(h.at(-2),h.at(-1),p)<=1e-8)h.pop();h.push(p);}h.pop();return h;};
   return [...chain(sorted),...chain(sorted.slice().reverse())];
  };
+ const oblique=new Set();
  const sm=map.roadStyle==='smcity',layouts=new Map(),needs=new Map(),armNeeds=new Map();
  // Each approach of an orthogonal T/cross has its own trim: the width
  // across its direction, not the widest road including itself.
@@ -88,6 +110,20 @@ export function junctionArt(map,curves){
    // Preserve room for a same-axis width transition if present.
    const taper=Math.max(0,...opposite.map(w=>Math.abs(v.r-w.r)*1.2+.3));
    armNeeds.set(v,Math.max(width+.18,taper));
+  }
+ }
+ // At a skew junction the inner curb intersection is farther along the acute arms.
+ // Reserve the greater of the two side distances, before sharing short edges.
+ if(sm&&map.roadLab)for(const [id,list] of arms){
+  if(list.length<3||list.every(v=>armNeeds.has(v)))continue;
+  oblique.add(id);
+  for(const p of list){
+   let span=p.r+.18;
+   for(const q of list){
+    const sin=Math.abs(p.dx*q.dy-p.dy*q.dx),cos=p.dx*q.dx+p.dy*q.dy;
+    if(sin>.01)span=Math.max(span,((q.r+.14)+(p.r+.14)*cos)/sin+.20);
+   }
+   armNeeds.set(p,Math.min(span,4*Math.max(...list.map(v=>v.r))+.5));
   }
  }
  for(const [id,a] of arms){
@@ -113,6 +149,25 @@ export function junctionArt(map,curves){
   };
   const polygon=extra=>{
    if(bend){const [one,two]=borders(extra);return [...one,...two.slice().reverse()];}
+   if(oblique.has(n.id)){
+    const ordered=ports.slice().sort((p,q)=>Math.atan2(p.dy,p.dx)-Math.atan2(q.dy,q.dx));
+    const end=(p,s)=>[p.x-p.dy*(p.r+extra)*s,p.y+p.dx*(p.r+extra)*s];
+    const points=[];
+    for(let i=0;i<ordered.length;i++){
+     const p=ordered[i],q=ordered[(i+1)%ordered.length],A=end(p,1),B=end(q,-1);
+     points.push(end(p,-1),A);
+     const det=p.dx*q.dy-p.dy*q.dx;
+     if(det<.01)continue;
+     const x=A[0]-B[0],y=A[1]-B[1],u=(x*q.dy-y*q.dx)/det,v=(x*p.dy-y*p.dx)/det;
+     if(u<0||v<0||u>p.extent+.1||v>q.extent+.1)continue;
+     const X=A[0]-u*p.dx,Y=A[1]-u*p.dy,r=Math.min(.32,u,v);
+     for(let j=0;j<=5;j++){
+      const t=j/5,a=r*(1-t)**2,b=r*t*t;
+      points.push([X+a*p.dx+b*q.dx,Y+a*p.dy+b*q.dy]);
+     }
+    }
+    return points;
+   }
    if(sm&&ports.length>=3&&a.every(v=>armNeeds.has(v))&&!a.some(v=>a.some(w=>v.dx*w.dx+v.dy*w.dy<-.999&&Math.abs(v.r-w.r)>.001))){
     const sorted=ports.slice().sort((a,b)=>Math.atan2(a.dy,a.dx)-Math.atan2(b.dy,b.dx));
     const side=(p,sign)=>[p.x-p.dy*(p.r+extra)*sign,p.y+p.dx*(p.r+extra)*sign];
@@ -136,7 +191,7 @@ export function junctionArt(map,curves){
    }
    return hull(ports.flatMap(p=>[-1,1].map(s=>[p.x-p.dy*(p.r+extra)*s,p.y+p.dx*(p.r+extra)*s])));
   };
-  layouts.set(n.id,{ports,bend,orthogonal:sm&&ports.length>=3&&a.every(v=>armNeeds.has(v)),asphalt:polygon(0),curb:polygon(sm?.14:.19),borders:bend?borders(-.018):[]});
+  layouts.set(n.id,{ports,bend,oblique:oblique.has(n.id),orthogonal:sm&&!oblique.has(n.id)&&ports.length>=3&&a.every(v=>armNeeds.has(v)),asphalt:polygon(0),curb:polygon(sm?.14:.19),borders:bend?borders(-.018):[]});
  }
  return {arms,layouts};
 }
@@ -148,7 +203,7 @@ export function signalSites(map,curves,art=junctionArt(map,curves)){
   for(const a of arms){
    if(!a.incoming)continue;
    const layout=art.layouts.get(n.id),port=layout?.ports.find(p=>p.edge.id===a.edge.id);
-   const d=Math.min(a.curve.length*.46,layout?.orthogonal&&port?port.extent+.17:widest+.35),p=evalCurve(a.curve,a.start?d:a.curve.length-d,{dx:1,dy:0}),sign=a.start?1:-1,dx=p.dx*sign,dy=p.dy*sign;
+   const d=Math.min(a.curve.length*.46,(layout?.orthogonal||layout?.oblique)&&port?port.extent+.17:widest+.35),p=evalCurve(a.curve,a.start?d:a.curve.length-d,{dx:1,dy:0}),sign=a.start?1:-1,dx=p.dx*sign,dy=p.dy*sign;
    const lateral=a.r+(map.roadStyle==='smcity'?.07:.13);
    out.push({edge:a.edge.id,x:p.x-dy*lateral,y:p.y+dx*lateral,dx,dy});
   }

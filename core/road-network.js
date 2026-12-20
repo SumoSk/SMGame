@@ -461,6 +461,8 @@ export function rebuildNetwork(net) {
             laneIndex: inLane.laneIndex,
             roadType: inG.roadType,
             elevation: node.elevation,
+            elevationStart:inLane.elevationEnd??node.elevation,
+            elevationEnd:outLane.elevationStart??node.elevation,
             speedLimit: Math.min(inLane.speedLimit, outLane.speedLimit),
             curviness,
             curve: connCurve,
@@ -515,6 +517,16 @@ function createDirectionalGroup(net, edge, spec, fromNodeId, toNodeId, centerCur
   const laneIds = [];
   const halfMedian = spec.medianWidth * 0.5;
   const totalWidth = spec.medianWidth + spec.lanesPerSide * spec.laneWidth * 2;
+  const z0=net.nodes.get(fromNodeId).elevation||0,z1=net.nodes.get(toNodeId).elevation||0;
+  let elevationStart=z0,elevationEnd=z1;
+  if(z0!==z1){
+    const p=evalCurve(centerCurve,0,{}),q=evalCurve(centerCurve,centerCurve.length,{});
+    const at=v=>{
+      const t=projectPointOnCurve(edge.centerCurve,v.x,v.y,48).s/Math.max(edge.centerCurve.length,1e-9);
+      return z0+(z1-z0)*(dirSign===1?t:1-t);
+    };
+    elevationStart=at(p);elevationEnd=at(q);
+  }
 
   for (let k = 0; k < spec.lanesPerSide; k++) {
     const lateralOffset = spec.oneWay === true
@@ -534,6 +546,7 @@ function createDirectionalGroup(net, edge, spec, fromNodeId, toNodeId, centerCur
       laneIndex: k,
       roadType: edge.roadType,
       elevation: edge.elevation,
+      elevationStart,elevationEnd,
       speedLimit: spec.speedLimit,
       curviness,
       curve: laneCurve,
@@ -589,4 +602,10 @@ function createDirectionalGroup(net, edge, spec, fromNodeId, toNodeId, centerCur
   net.nodes.get(fromNodeId).outgoingGroups.push(groupId);
   net.nodes.get(toNodeId).incomingGroups.push(groupId);
   return groupId;
+}
+
+// Height in metres along the directed lane, including trimmed ramp connectors.
+export function laneElevationAt(lane,s){
+ const a=lane.elevationStart??lane.elevation??0,b=lane.elevationEnd??a;
+ return a+(b-a)*Math.max(0,Math.min(1,s/Math.max(lane.length,1e-9)));
 }

@@ -5,9 +5,9 @@ import {signAtlas} from './city-venues.js?v=r41.1';
 import {vehicleVisualKind,vehicleDisplayColor} from '../core/vehicle-visuals.js';
 import {fleetBatch} from '../render/fleet-selection.js?v=r31';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
-import {renderDistrict,base,markDirty} from '../render/district.js?v=r37';
+import {renderDistrict,base,markDirty} from '../render/district.js?v=roadlab28';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r27-graphics';
-import {random,landscape,campusMesh,venueLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r41.1';
+import {random,landscape,campusMesh,venueLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=roadlab29';
 import {signalVisualGroups} from './signal-visuals.js?v=r18';
 import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r40';
 
@@ -302,7 +302,10 @@ export function andaman(target){
    }else{
      if(paint.width!==paintSize||paint.height!==paintSize)paint.width=paint.height=paintSize;
      else p.clearRect(0,0,paintSize,paintSize);
-     markDirty();renderDistrict(p,map,curves,paintSize,paintSize,1,paintSize/2-x*k,paintSize/2-y*k,k,1,true,0,false,true);base(p);
+     const groundNodes=map.roadLab?map.nodes.filter(n=>!(n.elevation||0)):map.nodes;
+     const groundIds=map.roadLab?new Set(groundNodes.map(n=>n.id)):null;
+     const groundMap=map.roadLab?{...map,nodes:groundNodes,edges:map.edges.filter(e=>groundIds.has(e.startNodeId)&&groundIds.has(e.endNodeId))}:map;
+     markDirty();renderDistrict(p,groundMap,curves,paintSize,paintSize,1,paintSize/2-x*k,paintSize/2-y*k,k,1,true,0,false,true);base(p);
    }
    upload(4,paint);
    const groups=new Map();
@@ -379,6 +382,7 @@ export function andaman(target){
      const lift=v.perspective===false?0:Math.sqrt(1-tilt*tilt);
      const alongX=Math.sin(yaw)*lift,alongY=Math.cos(yaw)*lift;
      for(const c of cars){
+       if((c.roadHeight||0)<-.001)continue; // Underground traffic is hidden until tunnel view exists.
        const n=(vehicleDisplayColor(c.color)>>>0)||0xf5f0dbff;
        const depth=radius-(c.x-center.x)*alongX-(c.y-center.y)*alongY;
        const pixels=.56*focal*ratio/Math.max(.01,depth);
@@ -387,17 +391,17 @@ export function andaman(target){
        let i=reserveCar(b);
        const data=b.data,dx=Math.cos(c.angle),dy=Math.sin(c.angle);
        data[i++]=c.x;data[i++]=c.y;data[i++]=dx;data[i++]=dy;
-       if(slot>=3&&quality!=='low'&&!c.air?.altitude&&pixels>=8){
+       if(slot>=3&&quality!=='low'&&!c.air?.altitude&&!c.roadHeight&&pixels>=8){
          const j=reserveCar(contact),d=contact.data;
          d[j]=c.x;d[j+1]=c.y;d[j+2]=dx;d[j+3]=dy;
        }
-       if(cycle[2]>.01&&c.id&&!c.air?.altitude&&pixels>=4){
+       if(cycle[2]>.01&&c.id&&!c.air?.altitude&&!c.roadHeight&&pixels>=4){
          const k=reserveCar(beams),beam=beams.data;
          beam[k]=c.x;beam[k+1]=c.y;beam[k+2]=dx;beam[k+3]=dy;
        }
        const charge=c.air?.air==='warp'?.18+.52*(c.air.fraction||0):0;
        data[i++]=(n>>>24)/255*(1-charge)+charge;data[i++]=(n>>>16&255)/255*(1-charge)+charge;data[i++]=(n>>>8&255)/255*(1-charge)+charge;
-       data[i++]=(c.air?.altitude||0)*5;
+       data[i++]=(c.air?.altitude||0)*5+(c.roadHeight||0);
      }
      G.useProgram(scene.p);G.uniform1i(scene.pass,3);G.depthFunc(G.LESS);
      if(contact.used){

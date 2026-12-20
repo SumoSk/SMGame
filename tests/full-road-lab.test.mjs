@@ -199,6 +199,9 @@ test('oblique junction art and signal positions use finite actual road tangents'
  const nodes=new Map(map.nodes.map(n=>[n.id,n])),curves=new Map(map.edges.map(e=>[e.id,edgeCurve(e,nodes.get(e.startNodeId),nodes.get(e.endNodeId))]));
  const art=junctionArt(map,curves),layout=art.layouts.get(2);
  assert.equal(layout.ports.length,3);
+ assert.ok(layout.oblique&&!layout.orthogonal);
+ assert.ok(layout.ports.find(p=>p.edge.id===3).extent>2);
+ assert.ok(layout.curb.length>6);
  for(const poly of [layout.asphalt,layout.curb]){assert.ok(poly.length>=3);assert.ok(poly.flat().every(Number.isFinite));}
  const sites=signalSites(map,curves,art).get(2);
  assert.equal(sites.length,3);assert.ok(sites.every(p=>[p.x,p.y,p.dx,p.dy].every(Number.isFinite)));
@@ -345,4 +348,97 @@ test('opposite one-way directions cannot share a continuous building frontage',a
  assert.equal(runs.get(1).end,10);assert.equal(runs.get(2).start,10);
  const same=frontageRuns([a,{...b,startNodeId:2,endNodeId:3}],nodes);
  assert.equal(same.get(1).end,20);
+});
+
+test('curved elevated road preserves native cubic and correct grade scale',async()=>{
+ const {planLabElevatedRoad}=await import('../play/roads.js');
+ const map={...starterCity(),roadLab:true};
+ const a={x:220,y:85},b={x:250,y:85};
+ const deck=planLabElevatedRoad(map,a,b,'small',1,1,8,.3);
+ assert.ok(deck.map,deck.error);
+ const nodes=new Map(deck.map.nodes.map(n=>[n.id,n]));
+ assert.ok(deck.map.edges.some(e=>e.controlPoints&&nodes.get(e.startNodeId).elevation===5&&nodes.get(e.endNodeId).elevation===5));
+ const ramp=planLabElevatedRoad(map,a,b,'small',0,1,8,.3);
+ assert.ok(ramp.map,ramp.error);
+ assert.ok(planLabElevatedRoad(map,a,{x:225,y:85},'small',0,1).error);
+});
+test('elevated demolition selection ignores ground buildings beneath deck',async()=>{
+ const {demolitionTarget}=await import('../play/demolition.js');
+ const map={roadLab:true,lots:[{id:1,key:'home_starter',x:15,y:0,angle:0}],nodes:[{id:10,x:0,y:0,elevation:5},{id:11,x:30,y:0,elevation:5}],edges:[{id:1,startNodeId:10,endNodeId:11,roadType:'small'}]};
+ assert.equal(demolitionTarget(map,{x:15,y:0}).lots[0].id,1);
+ const target=demolitionTarget(map,{x:15,y:0,elevation:5});
+ assert.equal(target.edge?.id,1);assert.equal(target.lots.length,0);
+});
+
+test('ramp lane elevation rises and falls with travel direction and connects continuously',async()=>{
+ const {createRoadNetwork,addNode,addEdge,rebuildNetwork,laneElevationAt}=await import('../core/road-network.js');
+ const net=createRoadNetwork();
+ addNode(net,0,0,0,null,1);addNode(net,30,0,5,null,2);addNode(net,60,0,5,null,3);
+ addEdge(net,1,2,'small',null,1);addEdge(net,2,3,'small',null,2);rebuildNetwork(net);
+ const ramp=net.edges.get(1),up=net.lanes[net.edgeGroups[ramp.forwardGroupId].lanes[0]],down=net.lanes[net.edgeGroups[ramp.backwardGroupId].lanes[0]];
+ assert.ok(laneElevationAt(up,0)<laneElevationAt(up,up.length));
+ assert.ok(laneElevationAt(down,0)>laneElevationAt(down,down.length));
+ assert.ok(Math.abs(laneElevationAt(up,up.length/2)-laneElevationAt(down,down.length/2))<.001);
+ for(const c of net.lanes.filter(l=>l.fromGroupId===up.groupId&&l.toGroupId===net.edges.get(2).forwardGroupId)){
+  assert.equal(laneElevationAt(c,0),laneElevationAt(up,up.length));
+  assert.equal(laneElevationAt(c,c.length),5);
+ }
+});
+
+test('vehicle render buffer carries ramp height without changing its stride',async()=>{
+ const {createRoadNetwork,addNode,addEdge,rebuildNetwork,laneElevationAt}=await import('../core/road-network.js');
+ const {createVehiclesSoA,allocateVehicleSlot,PHASE,writeDualViewRenderBuffer,RENDER_STRIDE_BYTES}=await import('../core/traffic-kernel.js');
+ const net=createRoadNetwork();addNode(net,0,0,0,null,1);addNode(net,30,0,5,null,2);
+ addEdge(net,1,2,'small',null,1);rebuildNetwork(net);
+ const lane=net.lanes[net.edgeGroups[net.edges.get(1).forwardGroupId].lanes[0]];
+ const soa=createVehiclesSoA(4),i=allocateVehicleSlot(soa,1),buf=new ArrayBuffer(RENDER_STRIDE_BYTES*4);
+ soa.phase[i]=PHASE.DRIVING;soa.laneId[i]=lane.id;
+ for(const fraction of [0,.5,1]){
+  soa.s[i]=lane.length*fraction;
+  assert.equal(writeDualViewRenderBuffer(soa,net,buf),1);
+  assert.ok(Math.abs(new Float32Array(buf)[3]-laneElevationAt(lane,soa.s[i])/8)<1e-6);
+ }
+ assert.equal(RENDER_STRIDE_BYTES,24);
+});
+
+test('height-aware road picking inverts camera projection at all seven levels',async()=>{
+ const {perspectiveProject,perspectiveUnprojectHeight}=await import('../render/camera.js');
+ for(const tilt of [.35,.65,.9])for(const yaw of [0,.7,2.1])for(let level=-3;level<=3;level++){
+  const h=level*5/8,args=[1440,900,720,450,14,tilt,yaw];
+  const p=perspectiveProject(12,-8,h,...args);
+  const q=perspectiveUnprojectHeight(p.x,p.y,h,...args);
+  assert.ok(Math.hypot(q.x-12,q.y+8)<1e-8);
+ }
+});
+
+test('inner and outer lots clear the sampled curb and each apron follows the road',async()=>{
+ const {planBuilding}=await import('../play/buildings.js');
+ const {edgeCurve}=await import('../play/roads.js');
+ const {curvedAprons}=await import('../render/road-art.js');
+ const {parkingLayout}=await import('../render/parking-lot.js');
+ const {CATALOG}=await import('../core/catalog.js');
+ const {halfRoad}=await import('../core/plots.js');
+ const {evalCurve,projectPointOnCurve}=await import('../core/math-curves.js');
+ const a={x:195,y:55},b={x:195,y:95};
+ for(const bend of [.3,-.3]){
+  const {map}=planLabCurve({...starterCity(),roadLab:true},a,b,'small',bend);
+  const edge=map.edges.find(e=>e.controlPoints),curve=edgeCurve(edge,a,b),r=halfRoad('small');
+  for(const side of [-1,1])for(const key of ['home_starter','mall_small']){
+   const x=195-20*bend+side*4;
+   const {lot:l,error}=planBuilding(map,key,{x,y:75});
+   assert.ok(l?.labGates,error);
+   const t=CATALOG[key],{W,H,gates}=parkingLayout(t,l.frontageGap),c=Math.cos(l.angle),s=Math.sin(l.angle);
+   for(let i=0;i<=500;i++){
+    const p=evalCurve(curve,curve.length*i/500,{}),dx=p.x-l.x,dy=p.y-l.y;
+    const d=Math.hypot(Math.max(0,Math.abs(dx*c+dy*s)-W/2),Math.max(0,Math.abs(dy*c-dx*s)-H/2));
+    assert.ok(d>=r+.21,key+' '+d);
+   }
+   for(const apron of curvedAprons(l,W,H,gates,curve,r)){
+    for(const [u,v] of apron.slice(1,-1)){
+     const q=projectPointOnCurve(curve,l.x+(u-W/2)*c-(v-H/2)*s,l.y+(u-W/2)*s+(v-H/2)*c,512);
+     assert.ok(Math.abs(q.dist-r+.045)<.003);
+    }
+   }
+  }
+ }
 });

@@ -1,10 +1,10 @@
 import {buildArcTable,buildStraightCurve,evalCurve,projectPointOnCurve,segmentsDistance2D} from '../core/math-curves.js?v=gw4ghost';
 import {frontageRuns} from './home-frontage.js?v=roadlab18';
-import {gridPoint,roadEnd,roadFootprints} from './grid.js?v=roadlab5';
+import {gridPoint,roadEnd,roadFootprints} from './grid.js?v=roadlab28';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
 import {coast} from './phuket-coast.js?v=island4';
 
-import {rebindFrontages,roadEditLotError,lotRect,lotPortal} from './lot-access.js?v=roadlab18';
+import {rebindFrontages,roadEditLotError,lotRect,lotPortal} from './lot-access.js?v=roadlab28';
 
 // The coast reaches the bridge at y=19.6. Keep a short dry landing
 // (including the widest road's curb), not the entire starter avenue.
@@ -649,10 +649,14 @@ export function planLabRoundabout(map,center,rim){
 
 // Internal elevation planner; deliberately not exposed in the UI until 3D rendering,
 // vehicle heights and ground-level lot access are integrated. Heights in metres.
-export function planLabElevatedRoad(map,a,b,type='small',startLevel=0,endLevel=startLevel,metresPerCell=5){
+export function planLabElevatedRoad(map,a,b,type='small',startLevel=0,endLevel=startLevel,metresPerCell=8,bend=0){
  if(!map.roadLab||![startLevel,endLevel].every(n=>Number.isInteger(n)&&n>=-3&&n<=3)||!Number.isFinite(metresPerCell)||metresPerCell<=0)return {error:'ระดับถนนไม่ถูกต้อง'};
  const z1=startLevel*5,z2=endLevel*5;
- // Provisional conservative 8% grade; world-scale conversion is explicit.
- if(Math.abs(z2-z1)>distance(a,b)*metresPerCell*.08+1e-8)return {error:'ทางลาดชันเกินไป'};
- return planLabPath(map,{...a,elevation:z1},{...b,elevation:z2},type);
+ // Match the venue world scale (8 metres per world unit). Grade uses arc length.
+ if(!Number.isFinite(bend)||Math.abs(bend)>.5)return {error:'ความโค้งไม่ถูกต้อง'};
+ if(bend&&distance(a,b)<12)return {error:'ถนนโค้งต้องยาวอย่างน้อย 12 ช่อง'};
+ const cp=bend?labCurveControls(a,b,bend):null;
+ const length=edgeCurve({controlPoints:cp},a,b).length;
+ if(Math.abs(z2-z1)>length*metresPerCell*.08+1e-8)return {error:'ทางลาดชันเกินไป'};
+ return planLabPath(map,{...a,elevation:z1},{...b,elevation:z2},type,cp);
 }
