@@ -33,3 +33,19 @@ test('R34 starter gardens stay outside bay and drive surfaces, and are omitted i
   }
  }finally{Object.assign(globalThis,{document,Path2D});}
 });
+
+test('Road Lab curved streetlights follow the road instead of its chord',async()=>{
+ const {document,Path2D}=globalThis;
+ globalThis.Path2D=class {moveTo(){} lineTo(){} closePath(){} bezierCurveTo(){}};
+ globalThis.document={createElement:()=>({getContext:()=>({})})};
+ try{
+  const {landscape}=await import('../play/andaman-world.js');
+  const map={roadLab:true,naturalOnly:true,lots:[],nodes:[{id:1,x:0,y:0},{id:2,x:20,y:0}],edges:[{id:1,startNodeId:1,endNodeId:2,roadType:'medium',controlPoints:{c1x:0,c1y:12,c2x:20,c2y:12}}]};
+  const mesh=landscape(map,10,5,25,1,false,false);
+  assert.ok(mesh.vertices.every(Number.isFinite));
+  assert.ok(mesh.lights.length>0);
+  assert.ok(mesh.lights.some((y,i)=>i%5===1&&y>5));
+  map.nodes.forEach(n=>n.elevation=5);
+  assert.equal(landscape(map,10,5,25,1,false,false).lights.length,0);
+ }finally{Object.assign(globalThis,{document,Path2D});}
+});
