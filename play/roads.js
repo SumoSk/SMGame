@@ -143,6 +143,14 @@ export function edgeCurve(e,a,b){
 }
 function curvedConflict(nodes,one,two){
  const gap=halfRoad(one.roadType)+halfRoad(two.roadType)+.28;
+ // A cubic lies inside its control hull. Reject distant pairs before sampling.
+ const bounds=e=>{
+  const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId),c=e.controlPoints;
+  const xs=c?[a.x,b.x,c.c1x,c.c2x]:[a.x,b.x],ys=c?[a.y,b.y,c.c1y,c.c2y]:[a.y,b.y];
+  return {left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...ys),bottom:Math.max(...ys)};
+ };
+ const u=bounds(one),v=bounds(two);
+ if(u.right+gap<v.left||v.right+gap<u.left||u.bottom+gap<v.top||v.bottom+gap<u.top)return false;
  const sample=(e,other)=>{
   const c=edgeCurve(e,nodes.get(e.startNodeId),nodes.get(e.endNodeId)),shared=id=>id===other.startNodeId||id===other.endNodeId;
   const lo=shared(e.startNodeId)?Math.min(c.length/3,gap*1.8):0,hi=c.length-(shared(e.endNodeId)?Math.min(c.length/3,gap*1.8):0);
@@ -496,6 +504,10 @@ function subC(p,a,b){return splitC(splitC(p,b)[0],a/b)[1];}
 function atC(p,t){return splitC(p,t)[0][3];}
 function tangent(p,t){const u=1-t;return {x:3*(u*u*(p[1].x-p[0].x)+2*u*t*(p[2].x-p[1].x)+t*t*(p[3].x-p[2].x)),y:3*(u*u*(p[1].y-p[0].y)+2*u*t*(p[2].y-p[1].y)+t*t*(p[3].y-p[2].y))};}
 function intersections(p,q,np,nq){
+ // Control hull broad phase also covers the endpoint snap tolerance.
+ const bounds=a=>({l:Math.min(...a.map(v=>v.x)),r:Math.max(...a.map(v=>v.x)),t:Math.min(...a.map(v=>v.y)),b:Math.max(...a.map(v=>v.y))});
+ const x=bounds(p),y=bounds(q),pad=.08;
+ if(x.r+pad<y.l||y.r+pad<x.l||x.b+pad<y.t||y.b+pad<x.t)return [];
  const a=Array.from({length:np+1},(_,i)=>atC(p,i/np)),b=Array.from({length:nq+1},(_,i)=>atC(q,i/nq)),out=[];
  const add=(t,u)=>{if(!out.some(v=>Math.abs(v.t-t)<1e-5&&Math.abs(v.u-u)<1e-5))out.push({t,u});};
  for(let i=0;i<np;i++)for(let j=0;j<nq;j++){
