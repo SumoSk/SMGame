@@ -565,3 +565,30 @@ export function planLabCurve(map,a,b,type='small',bend=.25){
  if(distance(a,b)<12)return {error:'ถนนโค้งต้องยาวอย่างน้อย 12 ช่อง'};
  return planLabPath(map,a,b,type,labCurveControls(a,b,bend));
 }
+
+// Creator-only roundabout: four native cubic arcs, clockwise for left-hand traffic.
+// Existing roads are not cut automatically: attach approach roads after placement.
+export function labRoundaboutArcs(center,rim){
+ const radius=distance(center,rim);
+ if(!Number.isFinite(radius)||radius<6||radius>60)return [];
+ const k=4*(Math.sqrt(2)-1)/3,angle=Math.atan2(rim.y-center.y,rim.x-center.x);
+ const points=Array.from({length:4},(_,i)=>{const t=angle+i*Math.PI/2;return {x:center.x+radius*Math.cos(t),y:center.y+radius*Math.sin(t),tx:-Math.sin(t),ty:Math.cos(t)};});
+ return points.map((a,i)=>{const b=points[(i+1)%4];return {a:{x:a.x,y:a.y},b:{x:b.x,y:b.y},controlPoints:{c1x:a.x+k*radius*a.tx,c1y:a.y+k*radius*a.ty,c2x:b.x-k*radius*b.tx,c2y:b.y-k*radius*b.ty}};});
+}
+export function planLabRoundabout(map,center,rim){
+ if(!map.roadLab)return {error:'วงเวียนใช้ได้ในห้องทดลองเท่านั้น'};
+ const arcs=labRoundaboutArcs(center,rim);
+ if(!arcs.length)return {error:'รัศมีวงเวียนต้องอยู่ระหว่าง 6–60 ช่อง'};
+ const g=editGraph(map),type='oneway',pad=halfRoad(type)+.3;
+ for(const e of map.edges)g.keep(e);
+ let addedLength=0;
+ for(const arc of arcs){
+  const c=edgeCurve(arc,arc.a,arc.b),n=Math.ceil(c.length);
+  for(let i=0;i<=n;i++){const p=evalCurve(c,c.length*i/n,{});if(!onIsland({x:p.x-p.dy*pad,y:p.y+p.dx*pad})||!onIsland({x:p.x+p.dy*pad,y:p.y-p.dx*pad}))return {error:'วงเวียนต้องอยู่บนเกาะ'};}
+  const a=g.at(arc.a),b=g.at(arc.b);
+  if(map.nodes.some(v=>v.id===a.id||v.id===b.id))return {error:'วางวงเวียนในพื้นที่ว่างก่อนเชื่อมถนน'};
+  g.part(a,b,type,null,arc.controlPoints);addedLength+=c.length;
+ }
+ const result=g.finish();
+ return result.error?result:{...result,start:center,end:rim,addedLength};
+}
