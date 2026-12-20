@@ -162,6 +162,10 @@ function curvedConflict(nodes,one,two){
  return false;
 }
 export function roadConflict(nodes,one,two){
+  const heights=e=>[nodes.get(e.startNodeId).elevation||0,nodes.get(e.endNodeId).elevation||0];
+  const h=heights(one),k=heights(two);
+  // Conservative vertical envelope: only bypass planar clearance if the entire spans are separated.
+  if(Math.min(...h)-Math.max(...k)>=5||Math.min(...k)-Math.max(...h)>=5)return false;
   if(one.controlPoints||two.controlPoints)return curvedConflict(nodes,one,two);
   if([one.startNodeId,one.endNodeId].some(id=>id===two.startNodeId||id===two.endNodeId))return false;
   const a=nodes.get(one.startNodeId),b=nodes.get(one.endNodeId),c=nodes.get(two.startNodeId),d=nodes.get(two.endNodeId);
@@ -180,14 +184,14 @@ export function roadConflict(nodes,one,two){
 function editGraph(map){
   const nodes=new Map(),byPoint=new Map(),parts=[];
   let nextNode=map.roadLab?map.labNextNode||1:1,nextEdge=map.roadLab?map.labNextEdge||1:1;
-  const key=p=>p.x+','+p.y;
+  const key=p=>p.x+','+p.y+(map.roadLab?','+(p.elevation||0):'');
   for(const n of map.nodes){
     nodes.set(n.id,n);byPoint.set(key(n),n);nextNode=Math.max(nextNode,n.id+1);
   }
   for(const e of map.edges)nextEdge=Math.max(nextEdge,e.id+1);
   function at(p){
     let n=byPoint.get(key(p));
-    if(!n){n={id:nextNode++,x:p.x,y:p.y};nodes.set(n.id,n);byPoint.set(key(n),n);}
+    if(!n){n={id:nextNode++,x:p.x,y:p.y,...(map.roadLab&&p.elevation?{elevation:p.elevation}:{})};nodes.set(n.id,n);byPoint.set(key(n),n);}
     return n;
   }
   function part(a,b,type,original=null,controlPoints=null){
@@ -211,6 +215,7 @@ function editGraph(map){
       const a=list[0].edge,b=list[1].edge;
       if(a.roadType!==b.roadType||a.roadType==='oneway'||a.controlPoints||b.controlPoints)continue;
       const p=nodes.get(other(a,id)),q=nodes.get(other(b,id)),j=nodes.get(id);
+      if(map.roadLab&&((p.elevation||0)!==(j.elevation||0)||(q.elevation||0)!==(j.elevation||0)))continue;
       if((p.x===j.x&&q.x===j.x&&(p.y-j.y)*(q.y-j.y)<0)||
          (p.y===j.y&&q.y===j.y&&(p.x-j.x)*(q.x-j.x)<0))seams.add(id);
     }
@@ -537,6 +542,8 @@ function planLabPath(map,a,b,type,cp=null){
  const parts=(arr,poly,type,original,curved)=>{const ordered=unique(arr);for(let i=1;i<ordered.length;i++){const l=ordered[i-1],r=ordered[i],s=subC(poly,l.t,r.t);g.part(l.n,r.n,type,original,curved?{c1x:s[1].x,c1y:s[1].y,c2x:s[2].x,c2y:s[2].y}:null);}};
  for(const e of map.edges){
   const u=g.nodes.get(e.startNodeId),v=g.nodes.get(e.endNodeId),q=controls(u,v,e.controlPoints);
+  const az=a.elevation||0,bz=b.elevation||0,uz=u.elevation||0,vz=v.elevation||0;
+  if(Math.min(az,bz)-Math.max(uz,vz)>=5||Math.min(uz,vz)-Math.max(az,bz)>=5){g.keep(e);continue;}
   if(!cp&&!e.controlPoints){
    const dx=b.x-a.x,dy=b.y-a.y,den=dx*dx+dy*dy;
    if(Math.abs(cross(dx,dy,u.x-a.x,u.y-a.y))<1e-7&&Math.abs(cross(dx,dy,v.x-a.x,v.y-a.y))<1e-7){
@@ -546,7 +553,11 @@ function planLabPath(map,a,b,type,cp=null){
   }
   const hits=intersections(p,q,cp?64:1,e.controlPoints?64:1),host=[{t:0,n:u},{t:1,n:v}];
   for(const h of hits){
-   const point=atC(q,h.u),node=h.u<1e-6?u:h.u>1-1e-6?v:g.at(point);
+   const point=atC(q,h.u),za=az+(bz-az)*h.t,zb=uz+(vz-uz)*h.u;
+   if(Math.abs(za-zb)>1e-6)return {error:'ระดับถนนไม่ตรงกันหรือระยะลอดไม่พอ'};
+   if((az!==bz||uz!==vz)&&!(h.t<1e-6||h.t>1-1e-6))return {error:'ห้ามสร้างแยกกลางทางลาด'};
+   if((az!==bz||uz!==vz)&&!(h.u<1e-6||h.u>1-1e-6))return {error:'ห้ามสร้างแยกกลางทางลาด'};
+   const node=h.u<1e-6?u:h.u>1-1e-6?v:g.at({...point,elevation:zb});
    if(node.y<PROTECTED_LANDING_Y&&u.x===195&&v.x===195&&Math.min(u.y,v.y)<PROTECTED_LANDING_Y)return {error:'ห้ามแก้สะพานทางเข้า'};
    if(h.t<1e-6)cuts[0].n=node;else if(h.t>1-1e-6)cuts[1].n=node;else cuts.push({t:h.t,n:node});
    if(h.u>1e-6&&h.u<1-1e-6)host.push({t:h.u,n:node});
@@ -591,4 +602,14 @@ export function planLabRoundabout(map,center,rim){
  }
  const result=g.finish();
  return result.error?result:{...result,start:center,end:rim,addedLength};
+}
+
+// Internal elevation planner; deliberately not exposed in the UI until 3D rendering,
+// vehicle heights and ground-level lot access are integrated. Heights in metres.
+export function planLabElevatedRoad(map,a,b,type='small',startLevel=0,endLevel=startLevel,metresPerCell=5){
+ if(!map.roadLab||![startLevel,endLevel].every(n=>Number.isInteger(n)&&n>=-3&&n<=3)||!Number.isFinite(metresPerCell)||metresPerCell<=0)return {error:'ระดับถนนไม่ถูกต้อง'};
+ const z1=startLevel*5,z2=endLevel*5;
+ // Provisional conservative 8% grade; world-scale conversion is explicit.
+ if(Math.abs(z2-z1)>distance(a,b)*metresPerCell*.08+1e-8)return {error:'ทางลาดชันเกินไป'};
+ return planLabPath(map,{...a,elevation:z1},{...b,elevation:z2},type);
 }
