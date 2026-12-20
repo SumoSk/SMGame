@@ -336,3 +336,13 @@ test('stacked roads snap and select only at the requested elevation',async()=>{
  }
  assert.equal(roadAt(tunnel.map,p,.2,10),null);
 });
+
+test('opposite one-way directions cannot share a continuous building frontage',async()=>{
+ const {frontageRuns}=await import('../play/home-frontage.js');
+ const nodes=new Map([[1,{id:1,x:0,y:0}],[2,{id:2,x:10,y:0}],[3,{id:3,x:20,y:0}]]);
+ const a={id:1,startNodeId:1,endNodeId:2,roadType:'oneway'},b={id:2,startNodeId:3,endNodeId:2,roadType:'oneway'};
+ const runs=frontageRuns([a,b],nodes);
+ assert.equal(runs.get(1).end,10);assert.equal(runs.get(2).start,10);
+ const same=frontageRuns([a,{...b,startNodeId:2,endNodeId:3}],nodes);
+ assert.equal(same.get(1).end,20);
+});
