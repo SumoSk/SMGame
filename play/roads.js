@@ -1,10 +1,10 @@
 import {buildArcTable,buildStraightCurve,evalCurve,projectPointOnCurve,segmentsDistance2D} from '../core/math-curves.js?v=gw4ghost';
-import {frontageRuns} from './home-frontage.js';
-import {gridPoint,roadEnd,roadFootprints} from './grid.js?v=r17';
+import {frontageRuns} from './home-frontage.js?v=roadlab4';
+import {gridPoint,roadEnd,roadFootprints} from './grid.js?v=roadlab4';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
 import {coast} from './phuket-coast.js?v=island4';
 
-import {rebindFrontages,roadEditLotError,lotRect,lotPortal} from './lot-access.js?v=junction-lots-2';
+import {rebindFrontages,roadEditLotError,lotRect,lotPortal} from './lot-access.js?v=roadlab4';
 
 // The coast reaches the bridge at y=19.6. Keep a short dry landing
 // (including the widest road's curb), not the entire starter avenue.
