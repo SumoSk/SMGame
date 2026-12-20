@@ -209,7 +209,7 @@ function editGraph(map){
     for(const [id,list] of arms){
       if(list.length!==2||id===1)continue;
       const a=list[0].edge,b=list[1].edge;
-      if(a.roadType!==b.roadType||a.controlPoints||b.controlPoints)continue;
+      if(a.roadType!==b.roadType||a.roadType==='oneway'||a.controlPoints||b.controlPoints)continue;
       const p=nodes.get(other(a,id)),q=nodes.get(other(b,id)),j=nodes.get(id);
       if((p.x===j.x&&q.x===j.x&&(p.y-j.y)*(q.y-j.y)<0)||
          (p.y===j.y&&q.y===j.y&&(p.x-j.x)*(q.x-j.x)<0))seams.add(id);
@@ -529,7 +529,7 @@ function intersections(p,q,np,nq){
 }
 function planLabPath(map,a,b,type,cp=null){
  const curve=edgeCurve({controlPoints:cp},a,b),len=curve.length;
- if(!['small','medium','large'].includes(type)||!Number.isFinite(len)||len<3)return {error:'ถนนต้องยาวอย่างน้อย 3 ช่อง'};
+ if(!['small','medium','large','oneway'].includes(type)||!Number.isFinite(len)||len<3)return {error:'ถนนต้องยาวอย่างน้อย 3 ช่อง'};
  const pad=halfRoad(type)+.3,n=Math.ceil(len);
  for(let i=0;i<=n;i++){const p=evalCurve(curve,len*i/n,{});if(!onIsland({x:p.x-p.dy*pad,y:p.y+p.dx*pad})||!onIsland({x:p.x+p.dy*pad,y:p.y-p.dx*pad}))return {error:'สร้างถนนบนพื้นเกาะเท่านั้น'};}
  const g=editGraph(map),p=controls(a,b,cp),cuts=[{t:0,n:g.at(a)},{t:1,n:g.at(b)}];
