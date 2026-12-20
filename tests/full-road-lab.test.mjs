@@ -130,3 +130,98 @@ test('production save validator refuses lab-only markers even on an orthogonal s
  assert.equal(validateCitySave({...v,management:{roadLab:true}}),false);
  assert.equal(validateCitySave({...v,map:{...map,edges:map.edges.map(e=>({...e,controlPoints:{c1x:195,c1y:0,c2x:195,c2y:30}}))}}),false);
 });
+
+test('small side street joins a large avenue at a single three-arm node',async()=>{
+ const {createRoadNetwork,addNode,addEdge,rebuildNetwork}=await import('../core/road-network.js');
+ const r=planLabRoad({...starterCity(),roadLab:true},{x:195,y:55},{x:195,y:115},'large');
+ assert.ok(r.map,r.error);
+ const q=planLabRoad(r.map,{x:195,y:85},{x:210,y:85},'small');
+ assert.ok(q.map,q.error);
+ const center=q.map.nodes.find(n=>Math.hypot(n.x-195,n.y-85)<1e-6);
+ assert.ok(center);
+ const arms=q.map.edges.filter(e=>e.startNodeId===center.id||e.endNodeId===center.id);
+ assert.equal(arms.length,3);
+ assert.equal(arms.filter(e=>e.roadType==='large').length,2);
+ const net=createRoadNetwork();
+ for(const n of q.map.nodes)addNode(net,n.x,n.y,0,null,n.id);
+ for(const e of q.map.edges)addEdge(net,e.startNodeId,e.endNodeId,e.roadType,e.controlPoints??null,e.id);
+ rebuildNetwork(net);
+ assert.ok(net.junctions.some(j=>j.nodeId===center.id&&j.connectors.length>0));
+});
+test('sub-minimum connector is rejected without changing the existing road graph',()=>{
+ const map={...starterCity(),roadLab:true},before=structuredClone(map);
+ const r=planLabRoad(map,{x:195,y:55},{x:197,y:55},'small');
+ assert.ok(r.error);assert.deepEqual(map,before);
+});
+
+test('free road snapping prefers the existing wide junction over a nearby arm',async()=>{
+ const {snapLabRoad}=await import('../play/roads.js');
+ const map={nodes:[{id:1,x:0,y:0},{id:2,x:20,y:0},{id:3,x:20,y:20},{id:4,x:40,y:0}],edges:[
+ {id:1,startNodeId:1,endNodeId:2,roadType:'large'},
+ {id:2,startNodeId:2,endNodeId:3,roadType:'small'},
+ {id:3,startNodeId:2,endNodeId:4,roadType:'large'}],lots:[],roadLab:true};
+ assert.equal(snapLabRoad(map,{x:21.2,y:1.2}).id,2);
+ assert.deepEqual(snapLabRoad(map,{x:30,y:1}),{x:30,y:0});
+});
+test('free road snapping selects the nearer terminal on a short wide road',async()=>{
+ const {snapLabRoad}=await import('../play/roads.js');
+ const map={nodes:[{id:1,x:0,y:0},{id:2,x:3,y:0}],edges:[{id:1,startNodeId:1,endNodeId:2,roadType:'large'}],lots:[],roadLab:true};
+ assert.equal(snapLabRoad(map,{x:1.8,y:0}).id,2);
+});
+
+test('lab free placement retains fractional coordinates instead of integer grid snapping',async()=>{
+ const {snapLabRoad}=await import('../play/roads.js');
+ const p=snapLabRoad({...starterCity(),roadLab:true},{x:207.375,y:65.625});
+ assert.deepEqual(p,{x:207.375,y:65.625});
+ const result=planLabRoad({...starterCity(),roadLab:true},{x:195,y:55},p,'small');
+ assert.ok(result.map,result.error);
+ assert.ok(result.map.nodes.some(n=>n.x===p.x&&n.y===p.y));
+});
+test('curve preview controls match built road and ledger uses arc length',async()=>{
+ const {labCurveControls,edgeCurve}=await import('../play/roads.js');
+ const {roadInfo}=await import('../play/city-rules.js');
+ const a={x:195,y:55},b={x:220,y:80},bend=.3;
+ const r=planLabCurve({...starterCity(),roadLab:true},a,b,'small',bend);
+ assert.ok(r.map,r.error);
+ const e=r.map.edges.find(e=>e.controlPoints);
+ assert.ok(e);
+ const cp=labCurveControls(a,b,bend);
+ for(const k of Object.keys(cp))assert.ok(Math.abs(cp[k]-e.controlPoints[k])<1e-8);
+ const c=edgeCurve(e,a,b);
+ assert.ok(c.length>Math.hypot(b.x-a.x,b.y-a.y));
+ assert.ok(Math.abs(roadInfo(r.map).length-c.length)<1e-6);
+});
+
+test('oblique junction art and signal positions use finite actual road tangents',async()=>{
+ const {junctionArt,signalSites}=await import('../render/road-art.js');
+ const {edgeCurve}=await import('../play/roads.js');
+ const map={roadLab:true,roadStyle:'smcity',nodes:[{id:1,x:0,y:0},{id:2,x:20,y:0},{id:3,x:40,y:0},{id:4,x:32,y:18}],edges:[{id:1,startNodeId:1,endNodeId:2,roadType:'large'},{id:2,startNodeId:2,endNodeId:3,roadType:'large'},{id:3,startNodeId:2,endNodeId:4,roadType:'small'}],lots:[]};
+ const nodes=new Map(map.nodes.map(n=>[n.id,n])),curves=new Map(map.edges.map(e=>[e.id,edgeCurve(e,nodes.get(e.startNodeId),nodes.get(e.endNodeId))]));
+ const art=junctionArt(map,curves),layout=art.layouts.get(2);
+ assert.equal(layout.ports.length,3);
+ for(const poly of [layout.asphalt,layout.curb]){assert.ok(poly.length>=3);assert.ok(poly.flat().every(Number.isFinite));}
+ const sites=signalSites(map,curves,art).get(2);
+ assert.equal(sites.length,3);assert.ok(sites.every(p=>[p.x,p.y,p.dx,p.dy].every(Number.isFinite)));
+});
+
+test('one-way lab road retains drag direction across successive extensions',async()=>{
+ const {createRoadNetwork,addNode,addEdge,rebuildNetwork}=await import('../core/road-network.js');
+ const a=planLabRoad({...starterCity(),roadLab:true},{x:195,y:55},{x:215,y:55},'oneway');
+ assert.ok(a.map,a.error);
+ const b=planLabRoad(a.map,{x:215,y:55},{x:235,y:55},'oneway');
+ assert.ok(b.map,b.error);
+ const nodes=new Map(b.map.nodes.map(n=>[n.id,n])),edges=b.map.edges.filter(e=>e.roadType==='oneway');
+ assert.equal(edges.length,2);
+ assert.ok(edges.every(e=>nodes.get(e.endNodeId).x>nodes.get(e.startNodeId).x));
+ const net=createRoadNetwork();
+ for(const n of b.map.nodes)addNode(net,n.x,n.y,0,null,n.id);
+ for(const e of b.map.edges)addEdge(net,e.startNodeId,e.endNodeId,e.roadType,e.controlPoints??null,e.id);
+ rebuildNetwork(net);
+ for(const e of edges){const live=net.edges.get(e.id);assert.ok(live.forwardGroupId>=0);assert.equal(live.backwardGroupId,-1);}
+});
+test('one-way frontage refuses the curb without a traffic lane',async()=>{
+ const {homeAccess,frontageRuns}=await import('../play/home-frontage.js');
+ const e={id:1,startNodeId:1,endNodeId:2,roadType:'oneway'},nodes=new Map([[1,{id:1,x:0,y:0}],[2,{id:2,x:30,y:0}]]),run=frontageRuns([e],nodes).get(1),t={plotWidth:4,plotHeight:4,frontageEntranceU:1,frontageExitU:3};
+ assert.ok(homeAccess({x:15,y:-3,angle:0},t,e,nodes,run,()=>0));
+ assert.equal(homeAccess({x:15,y:3,angle:Math.PI},t,e,nodes,run,()=>0),null);
+});
