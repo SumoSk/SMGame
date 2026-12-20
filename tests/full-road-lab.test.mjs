@@ -13,12 +13,12 @@ test('free angle edit preserves original map and connects starter endpoint',()=>
  assert.ok(result.map.edges.some(e=>e.startNodeId===2||e.endNodeId===2));
 });
 
-test('curved road is a connected atomic edit, with no transient edge IDs',()=>{
+test('curved road uses one native Bezier edge',()=>{
  const map={...starterCity(),roadLab:true};
  const result=planLabCurve(map,{x:195,y:55},{x:195,y:95},'small',.3);
  assert.equal(result.error,undefined);
- assert.ok(result.map.edges.length>2);
- assert.ok(result.map.nodes.some(n=>n.x!==195));
+ assert.equal(result.map.edges.length,2);
+ assert.ok(result.map.edges.some(e=>e.controlPoints));
  const finalIds=new Set(result.map.edges.map(e=>e.id));
  assert.ok(result.ops.filter(o=>o.op==='addEdge').every(o=>finalIds.has(o.id)));
  assert.equal(map.edges.length,1);
