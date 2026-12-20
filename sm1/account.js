@@ -1,6 +1,7 @@
 import {unpackCity} from '../play/cloud-codec.js?v=r15';
 import {stageCloudSave} from '../play/local-save.js?v=r37';
-import {creatorAllowed,openCreator,creatorActivity} from './creator.js?v=r24-saves1';
+import {creatorAllowed,openCreator,creatorActivity,endActivity} from './creator.js?v=r37.1';
+export {creatorActivity};
 
 const base='https://jeqbyhzbpivscsduwkcj.supabase.co/functions/v1/';
 const apikey='sb_publishable_yEaGo1wDqb4qehdi702eMQ_ZqyVcHuf';
@@ -19,9 +20,9 @@ export async function requestCloud(token,action,slot,blob){
 async function account(token,action,fields={}){
  const headers={apikey,'Content-Type':'application/json'};
  if(token)headers.Authorization='Bearer '+token;
- const r=await fetch(base+'smgame-simple-account',{method:'POST',headers,body:JSON.stringify({action,...fields}),signal:AbortSignal.timeout(30000)});
+ const r=await fetch(base+'smcity2-account',{method:'POST',headers,body:JSON.stringify({action,...fields}),signal:AbortSignal.timeout(30000)});
  const data=await r.json();
- if(!r.ok)throw Error(data.message||'เชื่อมต่อบัญชีไม่ได้');
+ if(!r.ok)throw Object.assign(Error(data.message||'เชื่อมต่อบัญชีไม่ได้'),{status:r.status});
  return data;
 }
 
@@ -37,7 +38,32 @@ export function setupCloud(capture){
  function close(){if(!busy)closeGate();}
  $('memberClose').onclick=$('memberBack').onclick=close;gate.oncancel=e=>{e.preventDefault();close()};
  function modal(html){revision++;content.onclick=null;content.innerHTML=html;if(!dialog.open)dialog.showModal();return revision;}
- function login(){if(dialog.open)closeDialog();form.hidden=false;$('memberTitle').textContent='บัญชีผู้ใช้';$('memberSubmit').textContent='เข้าสู่ระบบ';note.textContent='';gate.hidden=false;if(!gate.open)gate.showModal();}
+ let registering=false;
+ const label=(th,en)=>document.documentElement.lang==='en'?en:th;
+ function switchForm(create){
+  registering=create;
+  note.textContent='';
+  for(const [id,selected,caption] of [
+   ['memberLogin',!create,label('เข้าสู่ระบบ','Sign in')],
+   ['memberRegister',create,label('สมัครสมาชิก','Sign up')]
+  ]){
+   const button=$(id);button.classList.toggle('active',selected);
+   button.setAttribute('aria-pressed',String(selected));button.textContent=caption;
+  }
+  $('memberNameLabel').textContent=create?label('ชื่อผู้เล่น (ไม่ใช้ @)','Player name (no @)'):label('ชื่อผู้เล่น หรืออีเมลเดิม','Player name or legacy email');
+  $('memberRepeatWrap').hidden=!create;
+  $('memberRepeatLabel').textContent=label('ยืนยันรหัสผ่าน','Confirm password');
+  $('memberRepeat').disabled=!create;$('memberRepeat').required=create;
+  $('memberPassword').autocomplete=create?'new-password':'current-password';
+  $('memberRepeat').value=$('memberPassword').value='';
+  $('memberSubmit').textContent=create?label('สร้างบัญชี','Create account'):label('เข้าสู่ระบบ','Sign in');
+ }
+ $('memberLogin').onclick=()=>{if(!busy&&registering)switchForm(false)};
+ $('memberRegister').onclick=()=>{if(!busy&&!registering)switchForm(true)};
+ function login(){
+  if(dialog.open)closeDialog();
+  form.hidden=false;switchForm(false);gate.hidden=false;if(!gate.open)gate.showModal();
+ }
  function openAccount(){
   const r=modal(`<span class="eyebrow">บัญชีของฉัน</span><h2>บัญชีผู้ใช้</h2>
  <p class="account-identity"><span class="account-avatar">◉</span><strong>${esc(user?.username||user?.displayName||user?.email||'ผู้เล่น')}</strong><small>เชื่อมต่อบัญชีแล้ว</small></p>
@@ -50,7 +76,15 @@ export function setupCloud(capture){
   const creatorUser=user,creatorToken=token;
   if(String(creatorUser?.username||'').trim().toLowerCase()==='sumoskb'){const btn=document.createElement('button');btn.type='button';btn.textContent='ผู้สร้าง · ดูสถิติ';btn.hidden=true;btn.disabled=true;$('accountClose').before(btn);void creatorAllowed(creatorUser,creatorToken).then(ok=>{if(ok&&active(r)&&token===creatorToken){btn.hidden=false;btn.disabled=false;btn.onclick=async()=>{btn.disabled=true;try{if(active(r)&&token===creatorToken)await openCreator(creatorUser,creatorToken);}catch(e){alert(e.message);}finally{btn.disabled=false;}};}}).catch(()=>{});}
   $('accountChangePassword').onclick=async()=>{const old=$('accountOldPassword').value,next=$('accountNewPassword').value,repeat=$('accountConfirmPassword').value,notice=$('accountChangeNotice'),button=$('accountChangePassword');if(!old||!next){notice.textContent='กรุณากรอกรหัสผ่านปัจจุบันและรหัสผ่านใหม่';return;}if(next!==repeat){notice.textContent='ยืนยันรหัสผ่านใหม่ไม่ตรงกันค่ะ';return;}if(old===next){notice.textContent='กรุณาตั้งรหัสผ่านใหม่ที่ต่างจากเดิมค่ะ';return;}button.disabled=true;notice.textContent='กำลังเปลี่ยนรหัสผ่าน…';try{await account(token,'change-password',{oldPassword:old,newPassword:next});if(active(r)&&$('accountChangeNotice')===notice){for(const id of ['accountOldPassword','accountNewPassword','accountConfirmPassword'])$(id).value='';notice.textContent='เปลี่ยนรหัสผ่านสำเร็จแล้วค่ะ';}}catch(e){notice.textContent='เปลี่ยนรหัสผ่านไม่สำเร็จ: '+e.message;}finally{button.disabled=false;}};
-  $('accountSignOut').onclick=async()=>{if(!confirm(window.SMCityLanguage?.text('ออกจากบัญชีโดยไม่ปิดเมืองปัจจุบัน?')??'ออกจากบัญชีโดยไม่ปิดเมืองปัจจุบัน?'))return;const btn=$('accountSignOut');btn.disabled=true;try{await account(token,'logout');session('');user=null;creatorActivity(null,'account');if(active(r))closeDialog();}catch(e){btn.disabled=false;alert(e.message);}};
+  $('accountSignOut').onclick=async()=>{if(!confirm(window.SMCityLanguage?.text('ออกจากบัญชีโดยไม่ปิดเมืองปัจจุบัน?')??'ออกจากบัญชีโดยไม่ปิดเมืองปัจจุบัน?'))return;const btn=$('accountSignOut');btn.disabled=true;busy=true;
+   try{
+    await endActivity(async()=>{
+     try{await account(creatorToken,'logout');}catch(e){if(e.status!==401)throw e;}
+     if(localStorage.getItem(sessionKey)===creatorToken)session('');
+     token='';user=null;if(active(r))closeDialog();
+    });
+   }catch(e){btn.disabled=false;alert(e.message);}finally{busy=false;}
+  };
  }
  async function openSaves(){
   const r=modal('<div class="save-workspace save-compact"><header class="save-panel-head"><h2>เซฟเกม</h2></header><p class="save-mini-state" role="status">กำลังโหลดรายการเซฟ…</p><div class="save-panel-footer"><button id="saveLoadingClose">ปิด</button></div></div>');$('saveLoadingClose').onclick=closeDialog;
@@ -64,6 +98,39 @@ export function setupCloud(capture){
   slots.forEach(({slot,previous},i)=>{const save=$((previous?'onlineOverwrite':'onlineCreate')+i);save.onclick=()=>{if(previous&&!confirm(window.SMCityLanguage?.text('เขียนทับเซฟออนไลน์ช่อง '+slot+'?')??('เขียนทับเซฟออนไลน์ช่อง '+slot+'?')))return;run(save,async()=>{await requestCloud(token,'save',previous||{slot},await capture());});};if(previous){const load=$('onlineLoad'+i),del=$('onlineDelete'+i);load.onclick=()=>{if(!confirm(window.SMCityLanguage?.text('โหลดเซฟช่อง '+slot+'?')??('โหลดเซฟช่อง '+slot+'?')))return;run(load,async()=>{await stageCloudSave(await unpackCity(await requestCloud(token,'load',previous)));location.reload();});};del.onclick=()=>{if(!confirm(window.SMCityLanguage?.text('ลบเซฟช่อง '+slot+' ถาวร?')??('ลบเซฟช่อง '+slot+' ถาวร?')))return;run(del,()=>requestCloud(token,'delete',previous));};}});
  }
  const show=()=>mode==='saves'?openSaves():openAccount();
- form.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const b=$('memberSubmit');b.disabled=true;note.textContent='กำลังเชื่อมต่อ…';try{const result=await account('','login',{username:$('memberEmail').value.trim().normalize('NFC'),password:$('memberPassword').value});$('memberPassword').value='';session(result.token);user=result.user;creatorActivity(null,'account');closeGate();await show();}catch(e){note.textContent=e.message;}finally{busy=false;b.disabled=false;}};
- return async (which='account')=>{if(busy)return;mode=which==='saves'?'saves':'account';try{token=localStorage.getItem(sessionKey)||'';}catch{}if(!token){login();return;}busy=true;try{user=(await account(token,'me')).user;if(!user)throw Error('ไม่พบบัญชี');await show();}catch(e){login();note.textContent=e.message;}finally{busy=false;}};
+ form.onsubmit=async e=>{
+  e.preventDefault();if(busy)return;
+  const username=$('memberEmail').value.trim().normalize('NFC'),password=$('memberPassword').value;
+  if(registering&&password!==$('memberRepeat').value){note.textContent=label('รหัสผ่านไม่ตรงกัน','Passwords do not match');return;}
+  busy=true;const b=$('memberSubmit');b.disabled=true;note.textContent=label('กำลังเชื่อมต่อ…','Connecting…');
+  try{
+   const result=await account('',registering?'register':'login',{username,password});
+   $('memberRepeat').value=$('memberPassword').value='';
+   session(result.token);user=result.user;creatorActivity(null,'account');closeGate();await show();
+  }catch(e){
+   note.textContent=e.status===409?label('ชื่อนี้ถูกใช้แล้ว กรุณาเข้าสู่ระบบ','Name taken. Please sign in.'):
+    e.status===401?label('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้องค่ะ','Incorrect username or password'):e.message;
+  }finally{busy=false;b.disabled=false;}
+ };
+ window.addEventListener('storage',e=>{
+  if((e.key===sessionKey||e.key===null)&&token&&localStorage.getItem(sessionKey)!==token){
+   token='';user=null;document.getElementById('smcityCreator')?.close();closeDialog();
+  }
+ });
+ return async (which='account')=>{
+  if(busy)return;mode=which==='saves'?'saves':'account';
+  try{token=localStorage.getItem(sessionKey)||'';}catch{}
+  if(!token){login();return;}
+  busy=true;
+  const current=token;
+  try{
+   const result=await account(current,'me');
+   if(token!==current)return;
+   user=result.user;if(!user)throw Error('ไม่พบบัญชี');await show();
+  }catch(e){
+   if(token!==current)return;
+   if(e.status===401){session('');user=null;creatorActivity(null,'account');}
+   login();note.textContent=e.message;
+  }finally{busy=false;}
+ };
 }
