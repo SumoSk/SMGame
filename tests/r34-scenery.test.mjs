@@ -49,3 +49,18 @@ test('Road Lab curved streetlights follow the road instead of its chord',async()
   assert.equal(landscape(map,10,5,25,1,false,false).lights.length,0);
  }finally{Object.assign(globalThis,{document,Path2D});}
 });
+
+test('Road Lab bridge mesh is above ground and tunnel has no surface deck',async()=>{
+ const {document,Path2D}=globalThis;
+ globalThis.Path2D=class {moveTo(){} lineTo(){} closePath(){} bezierCurveTo(){}};
+ globalThis.document={createElement:()=>({getContext:()=>({})})};
+ try{
+  const {landscape}=await import('../play/andaman-world.js');
+  const map={roadLab:true,naturalOnly:true,lots:[],nodes:[{id:10,x:0,y:0,elevation:5},{id:11,x:20,y:0,elevation:5}],edges:[{id:1,startNodeId:10,endNodeId:11,roadType:'medium'}]};
+  const v=landscape(map,10,0,25,1,false,false).vertices;
+  assert.ok(v.length>0&&v.every(Number.isFinite));
+  assert.ok(v.some((z,i)=>i%12===2&&Math.abs(z-.625)<1e-6));
+  map.nodes.forEach(n=>n.elevation=-5);
+  assert.equal(landscape(map,10,0,25,1,false,false).vertices.length,0);
+ }finally{Object.assign(globalThis,{document,Path2D});}
+});
