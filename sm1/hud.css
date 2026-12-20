@@ -67,9 +67,37 @@
  #hudBuild svg{stroke-width:2.4}
  #hudBar #hudTime{flex-direction:column;gap:0!important}
  #hudTime small{color:var(--hud-sub);font-size:11px}
- #hudDeck #hudNeed,#hudDeck #hudStopMap,#hudDeck #hudRestore{padding:0 14px!important;min-height:40px!important;gap:9px!important}
- #hudNeed svg:first-child{color:var(--hud-cash);width:18px!important}
- #hudNeed svg:last-child{width:15px!important}
+ #hudDeck #hudStopMap,#hudDeck #hudRestore{padding:0 14px!important;min-height:40px!important;gap:9px!important}
+ /* Keep each icon, capacity and balance together, even for very large cities. */
+ #hudNeed:not([hidden]){
+  display:flex!important;flex-flow:row nowrap;align-items:center;width:100%;padding:0 5px;
+  overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x;
+  font:500 clamp(10px,2.7vw,12px)/1 Arial,sans-serif;white-space:nowrap;
+ }
+ #hudNeed::-webkit-scrollbar{display:none}
+ #hudDeck #hudNeed button{
+  flex:1 0 auto!important;min-width:44px!important;gap:2px!important;
+  height:36px!important;padding:0 3px!important;white-space:nowrap!important;
+ }
+ #hudDeck #hudNeed svg{width:1.35em!important;height:1.35em!important;stroke-width:2}
+ #hudNeed span{color:var(--hud-sub)!important}
+ #hudDeck #hudNeed b{font-size:1.08em!important;letter-spacing:-.02em}
+ #hudDeck [data-balance=spare] b{color:#067345!important}
+ #hudDeck [data-balance=short] b{color:#bf2d39!important}
+ .smcity-gray-ui #hudDeck [data-balance=spare] b{color:#76efb4!important}
+ .smcity-gray-ui #hudDeck [data-balance=short] b{color:#ff8c88!important}
+ #hudDeck [data-balance=even] b{color:var(--hud-sub)!important}
+ #hudDeck #hudNeed [data-balance=even] b{border-left:1px solid currentColor;padding-left:2px}
+ #hudOptions [data-need] span{margin-left:auto;color:var(--hud-sub)!important}
+ #hudOptions [data-need] b{min-width:5em;text-align:right}
+ @media(max-width:374px){
+  #hudDeck #hudNeed button{gap:1px!important;padding:0 2px!important}
+  #hudDeck #hudNeed svg{width:12px!important;height:12px!important}
+ }
+ @media(max-width:335px){
+  #hudDeck #hudNeed button{padding:0 1px!important}
+  #hudDeck #hudNeed b{font-size:1em!important}
+ }
  #hudDeck #hudRestore{border-radius:50%!important;width:46px;height:46px;align-self:flex-end}
  #hudSheet{width:100%;max-width:430px;max-height:calc(100dvh - 154px - var(--hud-safe) - env(safe-area-inset-top));padding:6px 10px 10px;display:flex;flex-direction:column;align-self:center}
  #hudSheet header,#hudBuildHead{display:flex;align-items:center;gap:8px;padding-left:6px}
@@ -79,7 +107,6 @@
  #hudOptions button{background:var(--hud-fill)!important;min-height:44px!important;padding:4px!important;font-size:13px!important}
  #hudOptions>button:last-child:nth-child(odd),#hudOptions [data-need],#hudDate,.hud-speeds,#hudOptions [data-hud=skip]{grid-column:1/-1}
  #hudOptions [data-need]{padding-inline:14px!important;justify-content:space-between!important}
- #hudOptions .shortage b{color:var(--hud-cash)}
  #hudDate{text-align:center;padding:4px;color:var(--hud-sub)}
  .hud-speeds{display:flex;gap:6px}
  .hud-speeds button{flex:1}
