@@ -3,7 +3,7 @@ import {gridPoint,roadEnd,roadFootprints} from './grid.js?v=r17';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
 import {coast} from './phuket-coast.js?v=island4';
 
-import {rebindFrontages,roadEditLotError,lotRect} from './lot-access.js?v=junction-lots-2';
+import {rebindFrontages,roadEditLotError,lotRect,lotPortal} from './lot-access.js?v=junction-lots-2';
 
 // The coast reaches the bridge at y=19.6. Keep a short dry landing
 // (including the widest road's curb), not the entire starter avenue.
@@ -154,7 +154,7 @@ export function roadConflict(nodes,one,two){
 // Temporary drag endpoints are dissolved before testing junction clearance.
 function editGraph(map){
   const nodes=new Map(),byPoint=new Map(),parts=[];
-  let nextNode=1,nextEdge=1;
+  let nextNode=map.roadLab?map.labNextNode||1:1,nextEdge=map.roadLab?map.labNextEdge||1:1;
   const key=p=>p.x+','+p.y;
   for(const n of map.nodes){
     nodes.set(n.id,n);byPoint.set(key(n),n);nextNode=Math.max(nextNode,n.id+1);
@@ -231,7 +231,7 @@ function editGraph(map){
     },runs,retained);
     if(access.error)return access;
     for(const op of access.ops)ops.push(op);
-    const next={...map,nodes:finalNodes,edges,lots:access.lots};
+    const next={...map,nodes:finalNodes,edges,lots:access.lots,...(map.roadLab?{labNextNode:nextNode,labNextEdge:nextEdge}:{})};
     for(const e of changed){touched.add(e.startNodeId);touched.add(e.endNodeId);}
     function need(id){
       if(radii.has(id))return radii.get(id);
@@ -474,7 +474,7 @@ export function planRemoveRoad(map,edgeId,p){
    const t=cross(qx,qy,ex,ey)/det,k=cross(qx,qy,dx,dy)/det;
    if(t< -1e-7||t>1+1e-7||k< -1e-7||k>1+1e-7){g.keep(e);continue;}
    const n=k<1e-7?u:k>1-1e-7?v:t<1e-7?cuts[0].n:t>1-1e-7?cuts[1].n:g.at(along(a,b,t));
-   if(n.y<PROTECTED_LANDING_Y&&e.id===1)return {error:'ห้ามแก้สะพานทางเข้า'};
+   if(n.y<PROTECTED_LANDING_Y&&u.x===195&&v.x===195&&Math.min(u.y,v.y)<PROTECTED_LANDING_Y)return {error:'ห้ามแก้สะพานทางเข้า'};
    cuts.push({t:Math.max(0,Math.min(1,t)),n});
    if(n.id===u.id||n.id===v.id)g.keep(e);else{g.part(u,n,e.roadType,e);g.part(n,v,e.roadType,e);}
   }
@@ -483,3 +483,24 @@ export function planRemoveRoad(map,edgeId,p){
   for(let i=1;i<ordered.length;i++)g.part(ordered[i-1].n,ordered[i].n,roadType);
   const result=g.finish();return result.error?result:{...result,start:a,end:b,addedLength:len};
  }
+
+// A quadratic path is built from connected, sufficiently long road spans.
+// Commit only the final graph, never intermediate topology to the worker.
+export function planLabCurve(map,a,b,type='small',bend=.25){
+ const len=distance(a,b);
+ if(!Number.isFinite(len)||len<12)return {error:'ถนนโค้งต้องยาวอย่างน้อย 12 ช่อง'};
+ const c={x:(a.x+b.x)/2-(b.y-a.y)*bend,y:(a.y+b.y)/2+(b.x-a.x)*bend};
+ const step=Math.max(4,halfRoad(type)*2+.9),count=Math.max(2,Math.min(12,Math.floor(len/step)));
+ let next={...map,roadLab:true},last=a,total=0;
+ for(let i=1;i<=count;i++){
+  const t=i/count,u=1-t,p=i===count?b:{x:u*u*a.x+2*u*t*c.x+t*t*b.x,y:u*u*a.y+2*u*t*c.y+t*t*b.y};
+  const result=planLabRoad(next,last,p,type);
+  if(result.error)return result;
+  next=result.map;total+=result.addedLength;last=p;
+ }
+ const oldNodes=new Set(map.nodes.map(n=>n.id)),oldEdges=new Set(map.edges.map(e=>e.id)),newEdges=new Set(next.edges.map(e=>e.id));
+ const ops=[...next.nodes.filter(n=>!oldNodes.has(n.id)).map(n=>({...n,op:'addNode'})),...next.edges.filter(e=>!oldEdges.has(e.id)).map(e=>({...e,op:'addEdge'})),...map.edges.filter(e=>!newEdges.has(e.id)).map(e=>({op:'removeEdge',edgeId:e.id}))];
+ const oldLots=new Map(map.lots.map(l=>[l.id,l]));
+ for(const l of next.lots){const old=oldLots.get(l.id);if(!old||old.edge!==l.edge||old.curbEntry!==l.curbEntry||old.curbExit!==l.curbExit)ops.push(lotPortal(l));}
+ return {map:next,ops,start:a,end:b,addedLength:total};
+}
