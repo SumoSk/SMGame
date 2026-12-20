@@ -9,7 +9,7 @@ import {createMoodOverlay} from './mood-overlay.js?v=r33.2';
 import {createEffects} from '../sm1/effects.js?v=r42';
 import {setupCloud,creatorActivity} from '../sm1/account.js?v=r37.1';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r37';
-import {cityPanel} from '../sm1/ui.js?v=r42.1';
+import {cityPanel} from '../sm1/ui.js?v=r42.2';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r26-mayor';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=r37';
@@ -272,8 +272,8 @@ skipDayBtn.onclick=()=>{
  engine.send({type:'skipDay',day:office.data.current.day});
 };
 const office=cityPanel(m=>engine.send(m),()=>setMode('land'),()=>ready&&!staged&&!skipping);
-// Hidden title shortcut; use the worker-owned, saved city balance.
-query('.dashboard-title').addEventListener('click',()=>{
+// Both UI versions use the worker-owned city balance.
+for(const control of queryAll('.dashboard-title, #cityVersion'))control.addEventListener('click',()=>{
  if(ready&&!staged&&!skipping&&!cloudRequest)engine.send({type:'brandBonus'});
 });
 const pause=query('#pause');
