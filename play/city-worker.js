@@ -10,7 +10,7 @@ import {PHASE,PATH_STATE} from '../core/traffic-kernel.js?v=r21';
 import {removeBuildingPortal} from '../core/road-network.js?v=gw4ghost';
 import {writePlaySave} from './local-save.js?v=junction-lots-2';
 import {createManagement} from './management.js?v=roadlab2';
-import {quote,purchase} from './city-rules.js?v=roadlab2';
+import {quote,purchase} from './city-rules.js?v=roadlab11';
 
 let city,seconds=0,lastView=-Infinity,lastLevel=0;
 let heatEnabled=false,lastHeat=-Infinity;
