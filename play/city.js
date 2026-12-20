@@ -31,12 +31,24 @@ import {point} from '../core/plots.js?v=gw4ghost';
 import {roadFootprints} from './grid.js?v=r17';
 import {planBuilding,lotPortal} from './buildings.js?v=roadlab2';
 import {takeCloudSave} from './local-save.js?v=junction-lots-2';
+import {unpackCity} from './cloud-codec.js?v=r15';
+function labStorage(mode,blob){
+ return new Promise((resolve,reject)=>{
+  const request=indexedDB.open('smcity-creator-roadlab-v1',1);
+  request.onupgradeneeded=()=>request.result.createObjectStore('saves');
+  request.onerror=()=>reject(request.error);
+  request.onsuccess=()=>{const db=request.result,tx=db.transaction('saves',mode==='get'?'readonly':'readwrite'),store=tx.objectStore('saves');
+   const q=mode==='get'?store.get('sumoskb'):mode==='delete'?store.delete('sumoskb'):store.put(blob,'sumoskb');
+   tx.oncomplete=()=>{db.close();resolve(q.result);};tx.onerror=tx.onabort=()=>{db.close();reject(tx.error||Error('เซฟห้องทดลองไม่ได้'));};
+  };
+ });
+}
 const roadLab=new URLSearchParams(location.search).get('roadlab')==='1';
 if(roadLab&&!await verifyRoadLab())throw Error('ห้องทดลองสำหรับบัญชีผู้สร้างเท่านั้น');
 if(roadLab){
  const exit=document.createElement('button');exit.textContent='ROAD LAB · กลับเกมหลัก';exit.style.cssText='position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);z-index:10000;background:#6d4218;color:white;border:1px solid #ffc36a;border-radius:8px;padding:8px;font:inherit';
  const leave=()=>{const u=new URL(location.href);u.searchParams.delete('roadlab');location.replace(u.href);};
- exit.onclick=()=>{if(confirm('ออกจากห้องทดลอง? เมืองทดลองรอบนี้จะไม่ถูกบันทึก'))leave();};
+ exit.onclick=()=>{if(confirm('ออกจากห้องทดลอง? การเปลี่ยนแปลงหลังเซฟล่าสุดจะหายไป'))leave();};
  document.body.append(exit);
  window.addEventListener('storage',e=>{if(e.key==='smcity2.session.v1'||e.key===null)leave();});
 }
@@ -49,13 +61,14 @@ try{if(!roadLab){freshCity=sessionStorage.getItem('smcity2.fresh-once')==='1';se
 try{if(!roadLab&&!freshCity)incoming=await takeCloudSave();}catch(e){loadProblem='เปิดเมืองออนไลน์ไม่ได้ · '+e.message;}
 // Only restore a save explicitly staged by the online menu or backup importer.
 // Leave any legacy local snapshots untouched; do not automatically load them.
+if(roadLab){try{const blob=await labStorage('get');if(blob){const data=await unpackCity(blob);if(data.version!==2||data.map?.roadLab!==true||data.management?.roadLab!==true)throw Error('เซฟไม่ใช่ของห้องทดลอง');incoming=data;}}catch(e){loadProblem='เปิดเซฟห้องทดลองไม่ได้ · '+e.message;}}
 savedCity=incoming||null;
 let map = savedCity?.map||starterCity();if(roadLab)map={...map,roadLab:true};else if(map.roadLab){map={...map};delete map.roadLab;}
 // Old saves can contain an arbitrary number of construction seams. Show
 // the compact geometry immediately. Preserve an active simulation byte for
 // byte until the next edit, which already needs a network rebuild.
 let deferredRoads=null;
-if(savedCity){
+if(savedCity&&!roadLab){
   const compact=compactRoads(map);
   if(compact.ops?.length){
     if(savedCity.version===2)deferredRoads={map,ops:compact.ops};
@@ -259,7 +272,7 @@ const captureBackup=()=>new Promise((resolve,reject)=>{
   cloudRequest={resolve,reject,timer,requestId};
   engine.send({type:'savePlay',cloud:true,requestId,city:{map:deferredRoads?.map??map,camera:{center,scale,yaw,tilt},speed:simulationSpeed}});
 });
-const openCloud=roadLab?()=>notifySave('ห้องทดลองไม่เชื่อมเซฟเมืองจริง'):setupCloud(captureBackup);
+const openCloud=roadLab?async()=>{try{await labStorage('put',await captureBackup());notifySave('บันทึกห้องทดลองในเครื่องแล้ว');}catch(e){notifySave(e.message);}}:setupCloud(captureBackup);
 function openCloudMenu(mode='saves'){
  if(!ready||staged||skipping)return notifySave('รอให้เกมพร้อมก่อน');
  if(cloud.open)return;
@@ -1079,8 +1092,8 @@ office.connect({
  select(t){if(t!=='hand'&&(!ready||staged||skipping))return false;if(['small','medium','large'].includes(t)){selectLane(t);setMode('build');return true;}if(CATALOG[t]&&!retiredKind(CATALOG[t].kind)){setMode('lot');lotKey=t;hint.textContent=CATALOG[t].name+' · แตะพื้นที่ริมถนน';return true;}if(t==='erase'||t==='eraseRoad'){setMode('erase');return true;}if(t==='hand'){setMode('');return true;}return false;},
  moveBuilding(id){const l=map.lots.find(b=>b.id===id);if(!l||retiredKind(CATALOG[l.key]?.kind)||!ready||staged||skipping)return;showQuick({lots:[l]}, {x:l.x,y:l.y});quickMove.click();get('inspector').classList.add('hidden');},
  demolishBuilding(id){const l=map.lots.find(b=>b.id===id);if(!l||!ready||staged||skipping)return;get('inspector').classList.add('hidden');setMode('erase');requestDemolition({x:l.x,y:l.y});},
- newCity(){if(roadLab){location.reload();return;}try{sessionStorage.setItem('smcity2.fresh-once','1');location.reload();}catch{notifySave('เริ่มเมืองใหม่ไม่ได้ในเบราว์เซอร์นี้');}},
- async exportBackup(){if(roadLab)throw Error('ยังไม่รองรับเซฟห้องทดลอง');downloadBackup(await captureBackup());},
+ newCity(){if(roadLab){if(confirm('ลบเซฟห้องทดลองและเริ่มใหม่?'))labStorage('delete').then(()=>location.reload()).catch(e=>notifySave(e.message));return;}try{sessionStorage.setItem('smcity2.fresh-once','1');location.reload();}catch{notifySave('เริ่มเมืองใหม่ไม่ได้ในเบราว์เซอร์นี้');}},
+ async exportBackup(){if(roadLab){await openCloud();return;}downloadBackup(await captureBackup());},
  async importBackup(file){if(roadLab)throw Error('ห้องทดลองไม่โหลดเซฟเมืองจริง');if(!ready||staged||skipping||cloudRequest)throw Error('รอให้เกมพร้อมก่อน');await openBackup(file);location.reload();},
  account:()=>openCloudMenu('account'),cloud:()=>openCloudMenu('saves'),land:()=>setMode(landMode?'':'land'),
  nudge(dir){if(dir==='left')yaw+=.10;else if(dir==='right')yaw-=.10;else if(dir==='up')tilt=clampElevation(Math.asin(tilt)+.06);else if(dir==='down')tilt=clampElevation(Math.asin(tilt)-.06);else{yaw=CITY_YAW;tilt=CITY_TILT;}},
