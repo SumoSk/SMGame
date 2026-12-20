@@ -1,4 +1,4 @@
-import {audioEnabled,toggleAudio,getVolume,setVolume,sound as playSound} from './city-sound.js?v=r42.4';
+import {audioEnabled,toggleAudio,getVolume,setVolume,sound as playSound} from './city-sound.js?v=roadlab18';
 // R42.4. The map, worker and existing dialogs continue to own game actions.
 // Keep original controls wired (including shortcuts used by the tutorial).
 const byId=id=>document.getElementById(id);
