@@ -19,7 +19,7 @@ import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
 import { markDirty } from '../render/district.js?v=r37';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, onIsland, compactRoads} from './roads.js?v=junction-lots-2';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, onIsland, compactRoads} from './roads.js?v=roadlab2';
 import {demolitionTarget,planDemolition} from './demolition.js?v=junction-lots-2';
 import {lotRect} from './lot-access.js?v=junction-lots-2';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
@@ -655,7 +655,7 @@ function drawGuide(v,dpr) {
 function roadPreviewKey(a,b,type){return [a.x,a.y,b.x,b.y,type,b.terminalJoin?.edgeId,b.terminalJoin?.nodeId,b.sourceJoin?.edgeId,b.sourceJoin?.nodeId,b.sourceJoin?.x,b.sourceJoin?.y,b.hitNode].join('/');}
 function roadAction(plan,a,b,type){return {a:plan.start||a,b:plan.end||b,type,length:plan.addedLength,...(plan.extraRoad?{extra:plan.extraRoad}:{})};}
 function makePreview(key,a,b,type){
-  const plan=planSnappedRoad(map,a,b,type);
+  const plan=(roadLab?planLabRoad:planSnappedRoad)(map,a,b,type);
   if(plan.error)return {key,plan};
   const nodes=new Map(plan.map.nodes.map(n=>[n.id,n])),cs=new Map();
   for(const e of plan.map.edges){
@@ -788,7 +788,7 @@ canvas.addEventListener('wheel',e=>{
 
 function target(x,y) {
   const p=world(x,y),radius=Math.min(4,12/scale);
-  return anchor?snapRoadTarget(map,anchor,p,radius):snap(map,p,radius);
+  return roadLab?snapLabRoad(map,p):anchor?snapRoadTarget(map,anchor,p,radius):snap(map,p,radius);
 }
 function clearSignalHover(){
  if(hoveredSignal!==null){hoveredSignal=null;canvas.style.removeProperty('cursor');}
@@ -915,7 +915,7 @@ canvas.onpointerdown=e=>{
   if(e.button===0&&!e.shiftKey&&['treeRow','treeBrush'].includes(decorTool)&&!staged){sound('penDown');decorDrag={id:e.pointerId,start:world(e.clientX,e.clientY)};}
   if(e.button===0&&!e.shiftKey&&lotMode&&lotKey&&!staged){sound('equip');lotDrag=e.pointerId;lotLocked=false;lotConfirm.hidden=true;previewLot(e.clientX,e.clientY);}
   if(e.button===0&&!e.shiftKey&&building&&ready&&!staged&&!confirmation){
-    const start=snap(map,world(e.clientX,e.clientY),Math.min(4,12/scale)),origin=anchor||start;
+    const start=roadLab?snapLabRoad(map,world(e.clientX,e.clientY)):snap(map,world(e.clientX,e.clientY),Math.min(4,12/scale)),origin=anchor||start;
     if(onIsland(origin)){sound('penDown');roadDrag={id:e.pointerId,start,previous:anchor};anchor=origin;hover=roadDrag.previous?target(e.clientX,e.clientY):null;preview=null;}
   }
 };
