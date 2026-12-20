@@ -18,9 +18,9 @@ import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
 import { markDirty } from '../render/district.js?v=r37';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, onIsland, compactRoads} from './roads.js?v=r17';
-import {demolitionTarget,planDemolition} from './demolition.js?v=r17';
-import {lotRect} from './lot-access.js?v=r17';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, onIsland, compactRoads} from './roads.js?v=junction-home-1';
+import {demolitionTarget,planDemolition} from './demolition.js?v=junction-home-1';
+import {lotRect} from './lot-access.js?v=junction-home-1';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
 import {buildStraightCurve} from '../core/math-curves.js?v=gw4ghost';
 import {signalSites,junctionArt} from '../render/road-art.js?v=r18';
@@ -28,8 +28,8 @@ import {signalSites,junctionArt} from '../render/road-art.js?v=r18';
 import {CATALOG,lotSlots} from '../core/catalog.js';
 import {point} from '../core/plots.js?v=gw4ghost';
 import {roadFootprints} from './grid.js?v=r17';
-import {planBuilding,lotPortal} from './buildings.js?v=r17';
-import {takeCloudSave} from './local-save.js?v=r37';
+import {planBuilding,lotPortal} from './buildings.js?v=junction-home-1';
+import {takeCloudSave} from './local-save.js?v=junction-home-1';
 const gameBootKey=Symbol.for('smcity2.active-game');
 if(globalThis[gameBootKey])throw Error('SM City is already running in this page');
 globalThis[gameBootKey]=true;
@@ -358,7 +358,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=r37', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=junction-home-1', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);

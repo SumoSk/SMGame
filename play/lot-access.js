@@ -1,3 +1,4 @@
+import {homeAccess} from './home-frontage.js';
 import {CATALOG} from '../core/catalog.js';
 import {gates} from '../core/plots.js?v=gw4ghost';
 import {roadFootprints,plotTouchesRoad} from './grid.js?v=r17';
@@ -9,8 +10,14 @@ export function lotRect(l){
  // away from the model, and would invalidate existing offset frontages.
  return {x:l.x-width/2,y:l.y-height/2,width,height,centerX:l.x,centerY:l.y,angle:((turn%4+4)%4)*Math.PI/2};
 }
+function curbGates(l){
+ if(CATALOG[l.key].kind!=='home'||!Number.isFinite(l.curbEntry)||!Number.isFinite(l.curbExit))return gates(l);
+ const t=CATALOG[l.key],c=Math.cos(l.angle),s=Math.sin(l.angle);
+ const at=u=>({x:l.x+c*u-s*t.plotHeight/2,y:l.y+s*u+c*t.plotHeight/2});
+ return {entry:at(l.curbEntry),exit:at(l.curbExit)};
+}
 export function lotPortal(l){
- const g=gates(l),d=l.frontageGap-l.portalGap,dx=-Math.sin(l.angle)*d,dy=Math.cos(l.angle)*d;
+ const g=curbGates(l),d=l.frontageGap-l.portalGap,dx=-Math.sin(l.angle)*d,dy=Math.cos(l.angle)*d;
  const shift=p=>({x:p.x+dx,y:p.y+dy});
  const entry=shift(g.entry);
  return {op:'addPortal',id:l.id,buildingId:l.id,x:entry.x,y:entry.y,access:{exit:shift(g.exit),edge:l.edge}};
@@ -23,7 +30,7 @@ export function roadEditLotError(before,after,geometry=null){
   const r=lotRect(l);
   if(plotTouchesRoad(r.x,r.y,r.width,r.height,fp))return 'ถนนทับพื้นที่อาคาร';
   // Protect the driveway corridor against a separate road; host is permitted.
-  const g=gates(l),n={x:-Math.sin(l.angle),y:Math.cos(l.angle)};
+  const g=curbGates(l),n={x:-Math.sin(l.angle),y:Math.cos(l.angle)};
   for(const p of Object.values(g)){
    const q={x:p.x+n.x*l.frontageGap,y:p.y+n.y*l.frontageGap};
    if(plotTouchesRoad(Math.min(p.x,q.x)-.30,Math.min(p.y,q.y)-.30,Math.abs(p.x-q.x)+.60,Math.abs(p.y-q.y)+.60,fp,l.edge))return 'ถนนทับทางเข้าออกอาคาร';
@@ -34,12 +41,23 @@ export function roadEditLotError(before,after,geometry=null){
 
 // Rebind both gates to the same final edge, including joins drawn in
 // reverse. Leave .30 for the driveway and .04 beyond the painted trim.
-export function rebindFrontages(lots,splits,nodes,extent=()=>2.26){
+export function rebindFrontages(lots,splits,nodes,extent=()=>2.26,runs=null,retained=null){
  const updated=[],ops=[];
  for(const lot of lots){
   const children=splits.get(lot.edge);
-  if(!children){updated.push(lot);continue;}
-  const half=CATALOG[lot.key].plotWidth/2;
+  const unchanged=retained?.has(lot.edge);
+  if(!children||unchanged&&lot.curbEntry===undefined){updated.push(lot);continue;}
+  const type=CATALOG[lot.key];
+  if(type.kind==='home'&&runs){
+   const options=children.map(e=>homeAccess(lot,type,e,nodes,runs.get(e.id),extent)).filter(Boolean);
+   const cost=l=>Math.abs(l.curbEntry)+Math.abs(l.curbExit);
+   const bound=options.sort((a,b)=>cost(a)-cost(b))[0];
+   if(!bound)return {error:'ไม่มีช่วงถนนสำหรับทางเข้าออกบ้าน'};
+   if(unchanged&&lot.curbEntry===bound.curbEntry&&lot.curbExit===bound.curbExit)updated.push(lot);
+   else {updated.push(bound);ops.push(lotPortal(bound));}
+   continue;
+  }
+  const half=type.plotWidth/2;
   const host=children.find(e=>{
    const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);
    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
