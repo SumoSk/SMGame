@@ -381,3 +381,19 @@ test('ramp lane elevation rises and falls with travel direction and connects con
   assert.equal(laneElevationAt(c,c.length),5);
  }
 });
+
+test('vehicle render buffer carries ramp height without changing its stride',async()=>{
+ const {createRoadNetwork,addNode,addEdge,rebuildNetwork,laneElevationAt}=await import('../core/road-network.js');
+ const {createVehiclesSoA,allocateVehicleSlot,PHASE,writeDualViewRenderBuffer,RENDER_STRIDE_BYTES}=await import('../core/traffic-kernel.js');
+ const net=createRoadNetwork();addNode(net,0,0,0,null,1);addNode(net,30,0,5,null,2);
+ addEdge(net,1,2,'small',null,1);rebuildNetwork(net);
+ const lane=net.lanes[net.edgeGroups[net.edges.get(1).forwardGroupId].lanes[0]];
+ const soa=createVehiclesSoA(4),i=allocateVehicleSlot(soa,1),buf=new ArrayBuffer(RENDER_STRIDE_BYTES*4);
+ soa.phase[i]=PHASE.DRIVING;soa.laneId[i]=lane.id;
+ for(const fraction of [0,.5,1]){
+  soa.s[i]=lane.length*fraction;
+  assert.equal(writeDualViewRenderBuffer(soa,net,buf),1);
+  assert.ok(Math.abs(new Float32Array(buf)[3]-laneElevationAt(lane,soa.s[i])/8)<1e-6);
+ }
+ assert.equal(RENDER_STRIDE_BYTES,24);
+});
