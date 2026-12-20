@@ -130,3 +130,26 @@ test('production save validator refuses lab-only markers even on an orthogonal s
  assert.equal(validateCitySave({...v,management:{roadLab:true}}),false);
  assert.equal(validateCitySave({...v,map:{...map,edges:map.edges.map(e=>({...e,controlPoints:{c1x:195,c1y:0,c2x:195,c2y:30}}))}}),false);
 });
+
+test('small side street joins a large avenue at a single three-arm node',async()=>{
+ const {createRoadNetwork,addNode,addEdge,rebuildNetwork}=await import('../core/road-network.js');
+ const r=planLabRoad({...starterCity(),roadLab:true},{x:195,y:55},{x:195,y:115},'large');
+ assert.ok(r.map,r.error);
+ const q=planLabRoad(r.map,{x:195,y:85},{x:210,y:85},'small');
+ assert.ok(q.map,q.error);
+ const center=q.map.nodes.find(n=>Math.hypot(n.x-195,n.y-85)<1e-6);
+ assert.ok(center);
+ const arms=q.map.edges.filter(e=>e.startNodeId===center.id||e.endNodeId===center.id);
+ assert.equal(arms.length,3);
+ assert.equal(arms.filter(e=>e.roadType==='large').length,2);
+ const net=createRoadNetwork();
+ for(const n of q.map.nodes)addNode(net,n.x,n.y,0,null,n.id);
+ for(const e of q.map.edges)addEdge(net,e.startNodeId,e.endNodeId,e.roadType,e.controlPoints??null,e.id);
+ rebuildNetwork(net);
+ assert.ok(net.junctions.some(j=>j.nodeId===center.id&&j.connectors.length>0));
+});
+test('sub-minimum connector is rejected without changing the existing road graph',()=>{
+ const map={...starterCity(),roadLab:true},before=structuredClone(map);
+ const r=planLabRoad(map,{x:195,y:55},{x:197,y:55},'small');
+ assert.ok(r.error);assert.deepEqual(map,before);
+});
