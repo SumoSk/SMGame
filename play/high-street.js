@@ -7,7 +7,9 @@ const cream=0xfff1d8,white=0xfffcf0,gold=0xffb945,warm=0xffde99,wood=0x864124,
  sea=0x128c83,mint=0x1ae5b3,aqua=0x4befff,pink=0xff4ba6,glass=0x376275,
  ink=0x142039,steel=0x374263,smoke=0xeddccb,skin=0xe6ac7d;
 const colours=[rose,gold,sea,white,0x6392cc,0xff763e,0x9958be];
-export const isHighStreet=t=>t.kind==='shop'||t.kind==='restaurant';
+// The build dock uses mall. Keep legacy shop keys drawable without making
+// retired businesses available to the simulation again.
+export const isHighStreet=t=>t.kind==='mall'||t.kind==='shop'||t.kind==='restaurant';
 export function highStreet(m,t,bounds,lod,shrub,palm,rng){
  const {w,back,front}=bounds,d=front-back,R=w/2,h=.042;
  const k=t.compactCottage?0:t.modelTier,large=k===3,food=t.kind==='restaurant';
@@ -169,11 +171,38 @@ export function highStreet(m,t,bounds,lod,shrub,palm,rng){
   if(fine)box(x,F+.077,.059,W-.196,.085,.032,warm,11);
  }
  function plantWindow(x,y,z,W){
-  if(!fine)return;
+  if(!close)return;
   box(x,y,z,W,.072,.055,leaf);
   for(let i=0;i<3;i++)shrub(m,x+(i-1)*W*.311,back+y,h+z+.039,.108,leaf,rose);
  }
+ function arcadeWing(s){
+  const x=s*3.631;
+  boutique(x,1.45,3.773,s<0?0x72bbcd:0xe780ae,s<0?'bags':'fashion',true);
+  // Windows along the inward-facing walk, looking onto a retail courtyard.
+  if(far)return;
+  for(let i=0;i<4;i++){
+   const y=.652+i*.884;
+   box(s*2.878,y,.012,.058,.056,1.134,ink);
+   box(s*2.842,y,.066,.022,.033,.927,s<0?pink:aqua,11);
+  }
+  const u=s*1.846,y=4.047;
+  box(u,y,0,1.243,.486,.31,steel,15);
+  face(u,y+.252,.053,1.133,.222,cream,finish.boutique);
+  for(const j of sides)box(u+j*.548,y,.312,.036,.038,.212,ink);
+  box(u,y,.517,1.339,.626,.06,ink,0,steel);
+  neon(u,y+.321,.546,1.336,s<0?pink:aqua,s);
+  plant(s*2.47,5.057,2.591,.303);
+  plant(s*3.814,4.448,.742,.391);
+  if(close){
+   palm(m,s*3.814,back+4.448,h+.068,.508,rng);
+   rail(s*3.051,4.257);
+   shopper(s*1.904,4.637,s,.669);
+   shopper(s*.534,4.133,3*s,.336);
+   for(let i=0;i<3;i++)box(s*.687,3.724+i*.581,.009,.074,.091,.063,aqua,11);
+  }
+ }
  function shops(){
+  const mall=t.kind==='mall';
   if(!k){
    box(0,.461,.004,2.593,.762,.495,glass,15,cream);
    box(0,.468,.488,2.691,.812,.135,sea,49);
@@ -193,7 +222,10 @@ export function highStreet(m,t,bounds,lod,shrub,palm,rng){
    return;
   }
   if(k===1){
-   for(const s of sides)boutique(s*.901,1.54,1.751,s<0?cream:sea,'fashion',false);
+   for(const s of sides){
+    boutique(s*(mall?1.134:.901),mall?2.014:1.54,1.751,s<0?cream:sea,'fashion',false);
+    if(mall&&fine)palm(m,s*2.184,back+2.198,h+.016,.381,rng);
+   }
    drum(0,1.53,.009,.601,.737,glass,steel,.601,16,15);
    drum(0,1.53,.746,.658,.129,cream,sea,.658,16,50);
    bag(0,2.224,.873,.851);
@@ -205,6 +237,11 @@ export function highStreet(m,t,bounds,lod,shrub,palm,rng){
    }
   }else if(k===2){
    for(let i=0;i<3;i++)boutique((i-1)*1.817,1.784,1.693,[0x89dcbb,0xff9a9e,0xfac65b][i],['fashion','bags','shelves'][i],true);
+   if(mall)for(const s of sides){
+    boutique(s*3.521,1.526,1.874,s<0?0x75bdda:0xffb296,s<0?'bags':'fashion',true);
+    rail(s*3.654,2.356);
+    shopper(s*3.694,2.678,s,.487);
+   }
    bag(0,1.939,1.144,.878);
    for(const s of sides){
     rail(s*1.762,2.189);
@@ -215,6 +252,7 @@ export function highStreet(m,t,bounds,lod,shrub,palm,rng){
    // Peranakan shopfronts flank a walk-through gate. The dark metal edge,
    // electric trims and a suspended bag are unique to the flagship.
    for(const s of sides){
+    if(mall)arcadeWing(s);
     boutique(s*2.248,1.197,2.116,s<0?0x51c8c1:0x88b6e2,s<0?'fashion':'bags',true);
     boutique(s*1.039,1.154,1.893,s<0?0xf995ac:0xffc168,s<0?'shelves':'fashion',true);
     box(s*.535,1.084,0,.177,1.888,1.525,ink,16);
@@ -222,7 +260,7 @@ export function highStreet(m,t,bounds,lod,shrub,palm,rng){
     if(!far){
      rail(s*1.365,2.418);
      plant(s*2.369,3.134,1.008,.314);
-     if(fine)palm(m,s*2.683,back+2.812,h+.038,.411,rng);
+     if(fine&&!mall)palm(m,s*2.683,back+2.812,h+.038,.411,rng);
      shopper(s*1.375,2.889,s,.685);
      shopper(s*.648,3.037,2+s,.491);
     }
@@ -246,7 +284,7 @@ export function highStreet(m,t,bounds,lod,shrub,palm,rng){
     }
     for(let j=0;j<4;j++)box(s*.436,.461+.409*j,.04,.034,.063,1.038,j%2?mint:warm,11);
    }
-   if(!far)for(let i=0;i<5;i++)flat(0,.403+i*.63,.007,.857,.312,0xe5d7c3,19);
+   if(!far)for(let i=0;i<(mall?8:5);i++)flat(0,.403+i*.63,.007,.857,.312,0xe5d7c3,19);
   }
  }
  function steam(x,y,z,size){

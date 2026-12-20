@@ -56,7 +56,7 @@ test('mixed district still emits every non-campus building',()=>{
  for(const t of Object.values(CATALOG)){
   const batches=new Map();
   const {vertices}=landscape({nodes:[],edges:[],lots:[{id:1,key:t.key,x:0,y:0,angle:0}],naturalOnly:true},0,0,25,1,false,false,batches);
-  assert.equal(batches.has(t.key),targets.includes(t)||['park','pub','shop'].includes(t.kind)||(t.kind==='home'&&t.key!=='home_mahanakhon'),t.key);
+  assert.equal(batches.has(t.key),targets.includes(t)||['park','pub','shop','mall'].includes(t.kind)||(t.kind==='home'&&t.key!=='home_mahanakhon'),t.key);
   assert.ok((vertices.length||batches.size)&&vertices.every(Number.isFinite),t.key);
  }
 });

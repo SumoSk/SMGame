@@ -1,6 +1,6 @@
 import {parkingMedian} from '../render/parking-lot.js?v=r37';
-import {venues,drawVenue} from './city-venues.js?v=r41';
-import {isHighStreet} from './high-street.js?v=r41';
+import {venues,drawVenue} from './city-venues.js?v=r41.1';
+import {isHighStreet} from './high-street.js?v=r41.1';
 import {isResidence} from './residences.js?v=r40';
 import {isFestival} from './festival.js?v=r39';
 import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js';
@@ -590,7 +590,7 @@ export function campusMesh(key,lod){
  const t=CATALOG[key];
  if(isHighStreet(t)){
    const animatedTrim=t.modelTier===3&&lod>0;
-   if(animatedTrim||(lod>=2&&t.kind==='shop'&&!t.compactCottage))m.motion=new Mesh();
+   if(animatedTrim||(lod>=2&&t.kind!=='restaurant'&&!t.compactCottage))m.motion=new Mesh();
    if(lod>=2&&(t.kind==='restaurant'||animatedTrim))m.rays=new Mesh();
  }
  if(isFestival(CATALOG[key])){m.motion=new Mesh();m.rays=new Mesh()}
@@ -621,7 +621,7 @@ function building(m,l,detail,close,radius,instances,lod){
    m.light(0,mid,t.compactCottage?.87:2.51,tone,.86);
    if(isHighStreet(t)&&t.modelTier===3){
     for(const s of [-1,1]){
-     m.light(s*1.897,mid+.887,2.154,k==='shop'?1:0,.79);
+     m.light(s*1.897,mid+.887,2.154,k==='restaurant'?0:1,.79);
      m.light(s*2.328,mid-.381,1.577,2,.472);
     }
    }
