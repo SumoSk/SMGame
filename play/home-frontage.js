@@ -9,7 +9,7 @@ export function frontageRuns(edges,nodes){
   if((a.elevation||0)!==0||(b.elevation||0)!==0)continue;
   if(edge.controlPoints||a.x!==b.x&&a.y!==b.y){runs.set(edge.id,{diagonal:true,curved:!!edge.controlPoints});continue;}
   const axis=a.x===b.x?'y':'x',lo=Math.min(a[axis],b[axis]),hi=Math.max(a[axis],b[axis]);
-  const key=axis+':'+a[axis==='x'?'y':'x']+':'+edge.roadType+':';
+  const key=axis+':'+a[axis==='x'?'y':'x']+':'+edge.roadType+':'+(edge.roadType==='oneway'?Math.sign(b[axis]-a[axis])+':':'');
   const run={lo,hi,axis,start:lo,end:hi,key};
   runs.set(edge.id,run);byStart.set(key+lo,run);
  }
