@@ -1,3 +1,4 @@
+import {buildArcTable} from '../core/math-curves.js?v=gw4ghost';
 import {CATALOG} from '../core/catalog.js';
 import {lotRect} from './lot-access.js?v=r17';
 import {coast} from './phuket-coast.js?v=island4';
@@ -99,8 +100,9 @@ export function roadInfo(map){
  const opened=new Set();
  for(const e of map.edges){
   const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);
-  let size=Math.hypot(a.x-b.x,a.y-b.y);
-  if(a.x===195&&b.x===195)size-=Math.max(0,Math.min(Math.max(a.y,b.y),55)-Math.max(Math.min(a.y,b.y),-8));
+  const c=map.roadLab&&e.controlPoints;
+  let size=c?buildArcTable(a.x,a.y,c.c1x,c.c1y,c.c2x,c.c2y,b.x,b.y,64).length:Math.hypot(a.x-b.x,a.y-b.y);
+  if(!c&&a.x===195&&b.x===195)size-=Math.max(0,Math.min(Math.max(a.y,b.y),55)-Math.max(Math.min(a.y,b.y),-8));
   length+=size;upkeep+=size*RATES[e.roadType][1];
   for(const id of sheetsFor(roadPlot(a,b)))opened.add(id);
  }
