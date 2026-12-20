@@ -120,10 +120,11 @@ function record(t,closed=false,keepalive=false){
  async function send(retry){
   try{
    const res=await fetch(endpoint,{...options,signal:AbortSignal.timeout(closed?2500:12000)});
-   if(res.status===401&&t.token&&t===tracker&&getToken()===t.token){
-    localStorage.removeItem(sessionKey);tracker=null;
-    creatorActivity(null,'expired');
-   }else if(!res.ok&&res.status>=500&&retry)return send(false);
+   if(res.status===401){
+    return;
+}else if(!res.ok&&res.status>=500&&retry){
+    return send(false);
+}
   }catch{if(retry)return send(false);}
  }
  return send(!keepalive);

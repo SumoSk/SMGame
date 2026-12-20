@@ -129,8 +129,15 @@ export function setupCloud(capture){
    user=result.user;if(!user)throw Error('ไม่พบบัญชี');await show();
   }catch(e){
    if(token!==current)return;
-   if(e.status===401){session('');user=null;creatorActivity(null,'account');}
-   login();note.textContent=e.message;
+   if(e.status===401){
+    session('');
+    user=null;
+    creatorActivity(null,'account');
+    login();
+    note.textContent=e.message;
+}else{
+    alert('ตรวจสอบบัญชีไม่สำเร็จ กรุณาลองใหม่: '+e.message);
+}
   }finally{busy=false;}
  };
 }
