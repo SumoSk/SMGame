@@ -39,7 +39,7 @@ test('R35 geometry stays inside the lot in all rotations, renders deterministica
    assert.deepEqual(near,mesh());
    assert.ok(near.length>mesh(0).length&&near.length>mesh(1,90).length,t.key);
    assert.deepEqual(map,initial);
-   const distant=mesh(0,156);
+   const distant=mesh(0,230); // LOD 0 starts at radius 220 in venueLevel.
    assert.ok(distant.every(Number.isFinite)&&distant.length>0&&distant.length<mesh(0).length);
    shapes.add(JSON.stringify(near));
    for(const angle of [0,Math.PI/2,Math.PI,-Math.PI/2]){
