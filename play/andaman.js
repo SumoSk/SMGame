@@ -379,6 +379,7 @@ export function andaman(target){
      const lift=v.perspective===false?0:Math.sqrt(1-tilt*tilt);
      const alongX=Math.sin(yaw)*lift,alongY=Math.cos(yaw)*lift;
      for(const c of cars){
+       if((c.roadHeight||0)<-.001)continue; // Underground traffic is hidden until tunnel view exists.
        const n=(vehicleDisplayColor(c.color)>>>0)||0xf5f0dbff;
        const depth=radius-(c.x-center.x)*alongX-(c.y-center.y)*alongY;
        const pixels=.56*focal*ratio/Math.max(.01,depth);
@@ -387,17 +388,17 @@ export function andaman(target){
        let i=reserveCar(b);
        const data=b.data,dx=Math.cos(c.angle),dy=Math.sin(c.angle);
        data[i++]=c.x;data[i++]=c.y;data[i++]=dx;data[i++]=dy;
-       if(slot>=3&&quality!=='low'&&!c.air?.altitude&&pixels>=8){
+       if(slot>=3&&quality!=='low'&&!c.air?.altitude&&!c.roadHeight&&pixels>=8){
          const j=reserveCar(contact),d=contact.data;
          d[j]=c.x;d[j+1]=c.y;d[j+2]=dx;d[j+3]=dy;
        }
-       if(cycle[2]>.01&&c.id&&!c.air?.altitude&&pixels>=4){
+       if(cycle[2]>.01&&c.id&&!c.air?.altitude&&!c.roadHeight&&pixels>=4){
          const k=reserveCar(beams),beam=beams.data;
          beam[k]=c.x;beam[k+1]=c.y;beam[k+2]=dx;beam[k+3]=dy;
        }
        const charge=c.air?.air==='warp'?.18+.52*(c.air.fraction||0):0;
        data[i++]=(n>>>24)/255*(1-charge)+charge;data[i++]=(n>>>16&255)/255*(1-charge)+charge;data[i++]=(n>>>8&255)/255*(1-charge)+charge;
-       data[i++]=(c.air?.altitude||0)*5;
+       data[i++]=(c.air?.altitude||0)*5+(c.roadHeight||0);
      }
      G.useProgram(scene.p);G.uniform1i(scene.pass,3);G.depthFunc(G.LESS);
      if(contact.used){
