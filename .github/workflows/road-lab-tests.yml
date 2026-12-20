@@ -66,6 +66,18 @@ jobs:
               await page.getByText('ถนน: อิสระ',{exact:true}).click();
               await page.getByText('ถนน: โค้งซ้าย',{exact:true}).waitFor();
               assert.equal(await page.locator('#engine-error').isVisible(),false);
+              await page.getByText('บันทึกห้องทดลอง',{exact:true}).click();
+              await page.waitForFunction(()=>new Promise(resolve=>{
+                const r=indexedDB.open('smcity-creator-roadlab-v1',1);
+                r.onerror=()=>resolve(false);
+                r.onsuccess=()=>{const db=r.result;try{const q=db.transaction('saves').objectStore('saves').get('sumoskb');q.onsuccess=()=>{db.close();resolve(q.result instanceof Blob&&q.result.size>0);};q.onerror=()=>{db.close();resolve(false);};}catch{db.close();resolve(false);}};
+              }),null,{timeout:30000});
+              await page.reload();
+              await page.waitForFunction(async()=>{
+                const {query}=await import('/sm1/engine-controls.js?v=r26-mayor');
+                return query('#build')&&!query('#build').disabled;
+              },null,{timeout:60000});
+              assert.equal(await page.locator('#engine-error').isVisible(),false);
               assert.deepEqual(errors,[]);
               await page.screenshot({path:'roadlab-'+(config.isMobile?'mobile':'desktop')+'.png'});
               await context.close();
