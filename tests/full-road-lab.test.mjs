@@ -46,3 +46,12 @@ test('diagonal street supports rotated home with two curb gates',async()=>{
  assert.ok(Math.abs(Math.sin(2*b.lot.angle))>.5);
  assert.ok(b.lot.curbExit-b.lot.curbEntry>=1-1e-7);
 });
+
+test('straight crossing splits native curve into two cubic edges',()=>{
+ const r=planLabCurve({...starterCity(),roadLab:true},{x:195,y:55},{x:195,y:95},'small',.3);
+ assert.equal(r.error,undefined);
+ const q=planLabRoad(r.map,{x:175,y:75},{x:210,y:75},'small');
+ assert.equal(q.error,undefined);
+ assert.equal(q.map.edges.filter(e=>e.controlPoints).length,2);
+ assert.ok(q.map.nodes.some(n=>q.map.edges.filter(e=>e.startNodeId===n.id||e.endNodeId===n.id).length===4));
+});
