@@ -6,7 +6,7 @@ import {CATALOG} from '../core/catalog.js';
 import {BAY_STATE,seedOccupiedBay} from '../core/parking-sim.js?v=flow2';
 import {createMayorCore,MAYOR_EVENTS,MAYOR_CATEGORIES} from './mayor-core.js?v=r33';
 import {profile,planForDay,styles,departureHabit,PLAN_VERSION,serviceWindow,SERVICE_STAY,habitRandom} from './lifestyle.js?v=r33';
-import {retiredKind,score,dayAt,newDay,newLedger,newDiagnostics,performanceBreakdown,quota,landAvailable,landPrice,labels,clock,money} from './city-rules.js?v=roadlab11';
+import {retiredKind,score,dayAt,newDay,newLedger,newDiagnostics,performanceBreakdown,quota,landAvailable,landPrice,labels,clock,money} from './city-rules.js?v=roadlab12';
 
 const retiredText=/(hotel|office|shop_|casino|โรงแรม|สำนักงาน|ออฟฟิ|ร้านค้า|คาสิโน)/i;
 const demandReplacements=new Map([['admin-shops','admin-mall-demand'],['people-shopping','people-mall-demand'],['admin-office-supply','admin-factory-demand'],['people-jobs','people-factory-demand']]);
