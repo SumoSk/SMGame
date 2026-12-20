@@ -9,7 +9,7 @@ const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y});
 const at=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
 const length=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
 const clamp=t=>Math.max(0,Math.min(1,t));
-function build(strokes){
+export function buildLabNetwork(strokes){
  const segments=strokes.flatMap(s=>s.points.slice(1).map((b,i)=>({a:s.points[i],b,type:s.type,ts:[0,1]})));
  for(let i=0;i<segments.length;i++)for(let j=i+1;j<segments.length;j++){
   const a=segments[i],b=segments[j],u=sub(a.b,a.a),v=sub(b.b,b.a),w=sub(b.a,a.a),d=cross(u,v);
@@ -44,26 +44,27 @@ export async function openRoadLab(user,token){
  d.innerHTML='<style>#smcityRoadLab::backdrop{background:#000b}#smcityRoadLab button,#smcityRoadLab select{font:inherit;color:inherit;background:#303946;border:1px solid #64748b;border-radius:7px;padding:8px}#smcityRoadLab .tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}#smcityRoadLab canvas{display:block;width:100%;height:auto;max-height:58dvh;object-fit:contain;background:#172a26;touch-action:none;margin:10px 0}#smcityRoadLab p{margin:8px 0;font-size:13px}</style><div class="tools"><strong style="flex:1">SM CITY · ห้องทดลองถนน</strong><button data-close>ปิด ✕</button></div><p>แผนที่ทดลองแยกจากเมืองจริง · แตะจุดเริ่มและปลายทาง (โค้ง: เพิ่มจุดควบคุมตรงกลาง)</p><div class="tools"><select data-type aria-label="ขนาดถนน"><option value="small">2 เลน</option><option value="medium" selected>4 เลน</option><option value="large">8 เลน</option><option value="oneway">ทางเดียว</option></select><select data-shape aria-label="รูปแบบถนน"><option value="straight">ตรง / เฉียง</option><option value="curve">โค้ง (ประมาณด้วยช่วงสั้น)</option></select><label><input type="checkbox" data-lanes checked> เส้นเลน / ทิศทาง</label><button data-demo>ตัวอย่างสี่แยก</button><button data-undo>ย้อนกลับ</button><button data-clear>ล้าง</button></div><canvas width="960" height="540" aria-label="แผนที่ทดลองถนน"></canvas><p data-status role="status"></p><p>สีฟ้า = เลนถนน · สีทอง = เส้นเชื่อมในแยก · จุดวิ่ง = ตัวอย่างทิศทางบนเลน ไม่ใช่การจำลองรถจริง</p>';
  document.body.append(d);
  const $=s=>d.querySelector(s),c=$('canvas'),ctx=c.getContext('2d'),scale=12;
- let strokes=[],pending=[],net=build([]),frame=0,closed=false;
+ let strokes=[],pending=[],net=buildLabNetwork([]),frame=0,closed=false,cache=new WeakMap(),lastDraw=0;
  const status=t=>$('[data-status]').textContent=t;
  const summary=()=>status('ถนน '+net.edges.size+' ช่วง · จุดเชื่อม '+net.nodes.size+' · เลน '+net.lanes.length+' · แยก '+net.junctions.length);
  const xy=p=>({x:p.x*scale,y:p.y*scale});
  function line(points,color,width){if(points.length<2)return;ctx.beginPath();points.forEach((p,i)=>{const q=xy(p);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);});ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();}
- function sample(curve){return Array.from({length:25},(_,i)=>evalCurve(curve,curve.length*i/24,{x:0,y:0,dx:1,dy:0}));}
+ function sample(curve){if(!cache.has(curve))cache.set(curve,Array.from({length:25},(_,i)=>evalCurve(curve,curve.length*i/24,{x:0,y:0,dx:1,dy:0})));return cache.get(curve);}
  function draw(t){
   if(closed)return;
+  if(t-lastDraw<50){frame=requestAnimationFrame(draw);return;}lastDraw=t;
   ctx.fillStyle='#172a26';ctx.fillRect(0,0,c.width,c.height);
   ctx.strokeStyle='#29433a';ctx.lineWidth=1;ctx.beginPath();for(let x=0;x<c.width;x+=scale){ctx.moveTo(x,0);ctx.lineTo(x,c.height);}for(let y=0;y<c.height;y+=scale){ctx.moveTo(0,y);ctx.lineTo(c.width,y);}ctx.stroke();
   for(const e of net.edges.values()){const spec=net.roadSpecs[e.roadType],w=(spec.medianWidth+spec.laneWidth*spec.lanesPerSide*(spec.oneWay?1:2))*scale;line(sample(e.centerCurve),'#69717a',w+2);line(sample(e.centerCurve),'#353b42',w);}
   if($('[data-lanes]').checked)for(const l of net.lanes){
    const col=l.kind===0?'#69d7ef':'#f7bf68';line(sample(l.curve),col,1);
-   const p=evalCurve(l.curve,(t*.001*2+l.id*.23)%l.curve.length,{x:0,y:0,dx:1,dy:0}),q=xy(p);ctx.fillStyle=col;ctx.beginPath();ctx.arc(q.x,q.y,2,0,Math.PI*2);ctx.fill();
+   if(l.curve.length<1e-6)continue;const p=evalCurve(l.curve,(t*.001*2+l.id*.23)%l.curve.length,{x:0,y:0,dx:1,dy:0}),q=xy(p);ctx.fillStyle=col;ctx.beginPath();ctx.arc(q.x,q.y,2,0,Math.PI*2);ctx.fill();
   }
   for(const n of net.nodes.values()){const q=xy(n);ctx.fillStyle=n.edgeIds.size>=3?'#ffb56a':'#b6c4c1';ctx.beginPath();ctx.arc(q.x,q.y,3,0,Math.PI*2);ctx.fill();}
   line(pending,'#fff',2);for(const p of pending){const q=xy(p);ctx.fillStyle='#fff';ctx.fillRect(q.x-3,q.y-3,6,6);}
   frame=requestAnimationFrame(draw);
  }
- function replace(next){try{const result=build(next);strokes=next;net=result;pending=[];summary();}catch(e){pending=[];status(e.message);}}
+ function replace(next){try{const result=buildLabNetwork(next);strokes=next;net=result;cache=new WeakMap();pending=[];summary();}catch(e){pending=[];status(e.message);}}
  c.addEventListener('pointerup',e=>{
   if(strokes.length>=40){status('จำกัด 40 เส้นต่อการทดลอง');return;}
   const r=c.getBoundingClientRect(),ratio=Math.min(r.width/c.width,r.height/c.height),x=(e.clientX-r.left-(r.width-c.width*ratio)/2)/ratio/scale,y=(e.clientY-r.top-(r.height-c.height*ratio)/2)/ratio/scale;
