@@ -102,3 +102,22 @@ test('live traffic dispatches along a curved road and survives snapshot round tr
  assert.equal(r2.soa.activeCount,r.soa.activeCount);
  assert.ok(r2.getNet().edges.get(map.edges.find(e=>e.controlPoints).id));
 });
+
+test('curved road demolition selects actual pavement, protects bridge and removes attached portals atomically',async()=>{
+ const {planBuilding}=await import('../play/buildings.js');
+ const {demolitionTarget,planDemolition}=await import('../play/demolition.js');
+ const {edgeCurve}=await import('../play/roads.js');
+ const {evalCurve}=await import('../core/math-curves.js');
+ const r=planLabCurve({...starterCity(),roadLab:true},{x:195,y:55},{x:195,y:95},'small',.3);
+ assert.ok(r.map,r.error);
+ const b=planBuilding(r.map,'home_starter',{x:185,y:75});assert.ok(b.map,b.error);
+ const e=b.map.edges.find(e=>e.controlPoints),nodes=new Map(b.map.nodes.map(n=>[n.id,n]));
+ const c=edgeCurve(e,nodes.get(e.startNodeId),nodes.get(e.endNodeId)),p=evalCurve(c,c.length/2,{});
+ assert.equal(demolitionTarget(b.map,p).edge.id,e.id);
+ assert.ok(planDemolition(b.map,{x:195,y:0}).error);
+ const d=planDemolition(b.map,p);
+ assert.ok(d.map,d.error);assert.equal(d.map.lots.length,0);
+ assert.equal(d.map.edges.length,1);assert.ok(d.removed.has(b.lot.id));
+ assert.ok(d.ops.some(o=>o.op==='removePortal'&&o.portalId===b.lot.id));
+ assert.equal(b.map.lots.length,1);
+});
