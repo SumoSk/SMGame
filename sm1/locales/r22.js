@@ -1,4 +1,5 @@
 export const R22_EN={
+ 'แตะสร้างเพื่อเปิดเครื่องมือ แล้วแตะยกเลิกเพื่อกลับมาเลื่อนกล้อง บนคอมพิวเตอร์ใช้คลิกขวาหรือ Esc ได้เช่นกัน':'Tap Build to open construction tools. Tap Exit to return to the map, or right-click or press Esc on desktop.',
  "ติดตามรถ F1 ทั้ง 4 แบบ": "Track all four F1 types",
  "เมืองได้รับรถเร็ว รถฉลาด รถบิน และรถวาร์ปฟรีแบบละ 1 คัน ระบบจัดคนขับให้เอง เปิดโรงรถแล้วแตะติดตามเพื่อดูรถแต่ละคัน ถ้าคนขับไม่พอ รถจะรอคนย้ายเข้า": "One Speed, Smart, Fly and Warp car is included. Open the garage and tap Track to locate each car. Spare cars wait for new residents.",
  "ติดตาม": "Track",
