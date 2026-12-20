@@ -19,7 +19,7 @@ import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
 import { markDirty } from '../render/district.js?v=r37';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, onIsland, compactRoads} from './roads.js?v=roadlab2';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, onIsland, compactRoads} from './roads.js?v=roadlab3';
 import {demolitionTarget,planDemolition} from './demolition.js?v=junction-lots-2';
 import {lotRect} from './lot-access.js?v=junction-lots-2';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
@@ -45,11 +45,16 @@ function labStorage(mode,blob){
 }
 const roadLab=new URLSearchParams(location.search).get('roadlab')==='1';
 if(roadLab&&!await verifyRoadLab())throw Error('ห้องทดลองสำหรับบัญชีผู้สร้างเท่านั้น');
+let labBend=0;
 if(roadLab){
  const exit=document.createElement('button');exit.textContent='ROAD LAB · กลับเกมหลัก';exit.style.cssText='position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);z-index:10000;background:#6d4218;color:white;border:1px solid #ffc36a;border-radius:8px;padding:8px;font:inherit';
  const leave=()=>{const u=new URL(location.href);u.searchParams.delete('roadlab');location.replace(u.href);};
  exit.onclick=()=>{if(confirm('ออกจากห้องทดลอง? การเปลี่ยนแปลงหลังเซฟล่าสุดจะหายไป'))leave();};
  document.body.append(exit);
+ const bend=document.createElement('button');bend.type='button';bend.textContent='ถนน: อิสระ';
+ bend.style.cssText=exit.style.cssText+';top:calc(env(safe-area-inset-top,0px) + 40px);';
+ bend.onclick=()=>{labBend=labBend===0?.3:labBend>0?-.3:0;bend.textContent=labBend===0?'ถนน: อิสระ':labBend>0?'ถนน: โค้งซ้าย':'ถนน: โค้งขวา';preview=null;};
+ document.body.append(bend);
  window.addEventListener('storage',e=>{if(e.key==='smcity2.session.v1'||e.key===null)leave();});
 }
 const gameBootKey=Symbol.for('smcity2.active-game');
@@ -665,10 +670,10 @@ function drawGuide(v,dpr) {
   }
   ctx.restore();
 }
-function roadPreviewKey(a,b,type){return [a.x,a.y,b.x,b.y,type,b.terminalJoin?.edgeId,b.terminalJoin?.nodeId,b.sourceJoin?.edgeId,b.sourceJoin?.nodeId,b.sourceJoin?.x,b.sourceJoin?.y,b.hitNode].join('/');}
+function roadPreviewKey(a,b,type){return [a.x,a.y,b.x,b.y,type,labBend,b.terminalJoin?.edgeId,b.terminalJoin?.nodeId,b.sourceJoin?.edgeId,b.sourceJoin?.nodeId,b.sourceJoin?.x,b.sourceJoin?.y,b.hitNode].join('/');}
 function roadAction(plan,a,b,type){return {a:plan.start||a,b:plan.end||b,type,length:plan.addedLength,...(plan.extraRoad?{extra:plan.extraRoad}:{})};}
 function makePreview(key,a,b,type){
-  const plan=(roadLab?planLabRoad:planSnappedRoad)(map,a,b,type);
+  const plan=roadLab?(labBend?planLabCurve(map,a,b,type,labBend):planLabRoad(map,a,b,type)):planSnappedRoad(map,a,b,type);
   if(plan.error)return {key,plan};
   const nodes=new Map(plan.map.nodes.map(n=>[n.id,n])),cs=new Map();
   for(const e of plan.map.edges){
