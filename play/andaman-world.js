@@ -78,6 +78,8 @@ class Mesh {
  }
  quad(A,B,C,D,N,col,mat=0,w=1,h=1){
    const c=this.c,s=this.s,k=this.n/12,t=rgb(col);
+   // Architectural finish atlas tiles cover one face, unlike repeating wall textures.
+   if(mat>=32&&mat<=47){w=1;h=1;}
    if(this.n+48>this.v.length){const b=new Float32Array(this.v.length*2);b.set(this.v);this.v=b}
    if(this.m+6>this.i.length){const b=new Uint32Array(this.i.length*2);b.set(this.i);this.i=b}
    const v=this.v,ix=this.i;
