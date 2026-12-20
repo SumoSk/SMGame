@@ -75,6 +75,12 @@ export function setupCloud(capture){
   $('accountClose').onclick=closeDialog;
   const creatorUser=user,creatorToken=token;
   if(String(creatorUser?.username||'').trim().toLowerCase()==='sumoskb'){const btn=document.createElement('button');btn.type='button';btn.textContent='ผู้สร้าง · ดูสถิติ';btn.hidden=true;btn.disabled=true;$('accountClose').before(btn);void creatorAllowed(creatorUser,creatorToken).then(ok=>{if(ok&&active(r)&&token===creatorToken){btn.hidden=false;btn.disabled=false;btn.onclick=async()=>{btn.disabled=true;try{if(active(r)&&token===creatorToken)await openCreator(creatorUser,creatorToken);}catch(e){alert(e.message);}finally{btn.disabled=false;}};}}).catch(()=>{});}
+  if(String(creatorUser?.username||'').trim().toLowerCase()==='sumoskb'){
+   const lab=document.createElement('button');lab.type='button';lab.textContent=label('ห้องทดลองถนน','Road laboratory');lab.hidden=true;lab.disabled=true;$('accountClose').before(lab);
+   void creatorAllowed(creatorUser,creatorToken).then(ok=>{if(ok&&active(r)&&token===creatorToken){
+    lab.hidden=false;lab.disabled=false;lab.onclick=async()=>{lab.disabled=true;try{if(active(r)&&token===creatorToken){const {openRoadLab}=await import('./road-lab.js?v=lab1');if(active(r)&&token===creatorToken)await openRoadLab(creatorUser,creatorToken);}}catch(e){alert(e.message);}finally{lab.disabled=false;}};
+   }}).catch(()=>{});
+  }
   $('accountChangePassword').onclick=async()=>{const old=$('accountOldPassword').value,next=$('accountNewPassword').value,repeat=$('accountConfirmPassword').value,notice=$('accountChangeNotice'),button=$('accountChangePassword');if(!old||!next){notice.textContent='กรุณากรอกรหัสผ่านปัจจุบันและรหัสผ่านใหม่';return;}if(next!==repeat){notice.textContent='ยืนยันรหัสผ่านใหม่ไม่ตรงกันค่ะ';return;}if(old===next){notice.textContent='กรุณาตั้งรหัสผ่านใหม่ที่ต่างจากเดิมค่ะ';return;}button.disabled=true;notice.textContent='กำลังเปลี่ยนรหัสผ่าน…';try{await account(token,'change-password',{oldPassword:old,newPassword:next});if(active(r)&&$('accountChangeNotice')===notice){for(const id of ['accountOldPassword','accountNewPassword','accountConfirmPassword'])$(id).value='';notice.textContent='เปลี่ยนรหัสผ่านสำเร็จแล้วค่ะ';}}catch(e){notice.textContent='เปลี่ยนรหัสผ่านไม่สำเร็จ: '+e.message;}finally{button.disabled=false;}};
   $('accountSignOut').onclick=async()=>{if(!confirm(window.SMCityLanguage?.text('ออกจากบัญชีโดยไม่ปิดเมืองปัจจุบัน?')??'ออกจากบัญชีโดยไม่ปิดเมืองปัจจุบัน?'))return;const btn=$('accountSignOut');btn.disabled=true;busy=true;
    try{
