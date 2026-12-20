@@ -465,12 +465,29 @@ export function planRemoveRoad(map,edgeId,p){
 
  // Experimental free-angle road tool; production planner remains unchanged.
  export function snapLabRoad(map,p){
-  const nodes=new Map(map.nodes.map(n=>[n.id,n]));let best=gridPoint(p),score=Infinity;
-  for(const e of map.edges){const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId),q=e.controlPoints?projectPointOnCurve(edgeCurve(e,a,b),p.x,p.y,64):along(a,b,project(a,b,p)),d=distance(q,p);
-   if(d>halfRoad(e.roadType)+.25||d>=score)continue;score=d;
-   best=distance(p,a)<halfRoad(e.roadType)+.25?a:distance(p,b)<halfRoad(e.roadType)+.25?b:q;
-  }return best;
- }
+  const nodes=new Map(map.nodes.map(n=>[n.id,n])),arms=new Map();
+  let best=gridPoint(p),score=Infinity,joint=null,jointScore=Infinity;
+  for(const e of map.edges){
+    const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId),limit=halfRoad(e.roadType)+.25;
+    for(const n of [a,b]){
+      const v=arms.get(n.id)||{count:0,width:0};
+      v.count++;v.width=Math.max(v.width,limit);arms.set(n.id,v);
+    }
+    const q=e.controlPoints?projectPointOnCurve(edgeCurve(e,a,b),p.x,p.y,64):along(a,b,project(a,b,p)),d=distance(q,p);
+    if(d>limit||d>=score)continue;
+    score=d;
+    const da=distance(p,a),db=distance(p,b);
+    best=Math.min(da,db)<=limit?(da<=db?a:b):{x:q.x,y:q.y};
+  }
+  // Prefer the existing junction when the pointer touches its paved area.
+  // This prevents a tiny extra arm beside a wide or oblique intersection.
+  for(const [id,v] of arms){
+    if(v.count<2)continue;
+    const n=nodes.get(id),d=distance(p,n);
+    if(d<=v.width&&d<jointScore){joint=n;jointScore=d;}
+  }
+  return joint||best;
+}
 
 const mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
 function controls(a,b,cp){return [a,cp?{x:cp.c1x,y:cp.c1y}:mix(a,b,1/3),cp?{x:cp.c2x,y:cp.c2y}:mix(a,b,2/3),b];}
