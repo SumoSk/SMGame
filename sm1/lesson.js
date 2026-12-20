@@ -7,7 +7,7 @@ const road=({map})=>map?.edges?.some(e=>e.roadType==='medium');
 export const LESSON_STEPS=[
  {"title":"เลื่อนกล้อง","message":"ลากพื้นแผนที่เพื่อเลื่อนซ้ายขวาและขึ้นลง ใช้สองนิ้วถ่างหรือหุบเพื่อซูม หรือใช้ล้อเมาส์บนคอมพิวเตอร์"},
  {"title":"หมุนและก้มเงยกล้อง","message":"มือถือ: ลากสองนิ้วไปทางซ้ายขวาเพื่อหมุน และขึ้นลงเพื่อก้มเงย ในโหมด 3D คอมพิวเตอร์: กดเมาส์ซ้ายและขวาพร้อมกันแล้วลาก","selector":"#view-2d"},
- {"title":"ใช้มือเปล่า","message":"แตะไอคอนมือก่อนวันที่เพื่อยกเลิกเครื่องมือที่เลือกและกลับมาเลื่อนกล้อง บนคอมพิวเตอร์ใช้คลิกขวาหรือ Esc ได้เช่นกัน","selector":"#handTool"},
+ {"title":"ใช้มือเปล่า","message":"แตะสร้างเพื่อเปิดเครื่องมือ แล้วแตะยกเลิกเพื่อกลับมาเลื่อนกล้อง บนคอมพิวเตอร์ใช้คลิกขวาหรือ Esc ได้เช่นกัน","messageEn":"Tap Build to open construction tools. Tap Exit to return to the map, or right-click or press Esc on desktop.","selector":"#handTool"},
  {"title":"สร้างถนนสายแรก","message":"เลือกถนนกลาง ลากจากจุด 1 ไปจุด 2 แล้วกดยืนยัน เพื่อเชื่อมเมืองกับถนนหลัก","kind":"road","done":road},
  {"title":"สร้างถนนอีกสาย","message":"สร้างถนนกลางอีกสายตามลูกศร เพื่อให้มีพื้นที่พอสำหรับอาคารและบ้านเล็กในตอนท้าย","kind":"road","done":road},
  {"title":"สร้างบ้านเริ่มต้น","message":"เลือกบ้านเริ่มต้น วางในกรอบริมถนน แล้วกดยืนยัน รับประชาชนได้ 6 คน","kind":"home","building":"home_starter","category":"home","done":({map})=>map?.lots?.some(b=>b.key==="home_starter")},
@@ -22,8 +22,8 @@ export const LESSON_STEPS=[
  {"title":"ติดตามรถ F1 ทั้ง 4 แบบ","message":"เมืองได้รับรถเร็ว รถฉลาด รถบิน และรถวาร์ปฟรีแบบละ 1 คัน ระบบจัดคนขับให้เอง เปิดโรงรถแล้วแตะติดตามเพื่อดูรถแต่ละคัน ถ้าคนขับไม่พอ รถจะรอคนย้ายเข้า","selector":"[data-city-shortcut=\"vehicleUpgrade\"]"},
  {"title":"สร้างบ้านเล็ก","message":"เลือกบ้านเล็ก วางตามกรอบแล้วกดยืนยัน บ้านนี้รองรับประชาชนเพิ่มอีก 20 คน ประชาชนจะเริ่มที่บ้านเมื่อมีช่องจอดว่าง","kind":"smallHome","building":"home_large","category":"home","done":({map})=>map?.lots?.some(b=>b.key==="home_large")},
  {"title":"เมืองเติบโต · เลเวลอัป","message":"ปล่อยเวลาเดินให้ประชาชนทยอยเข้าบ้าน เมื่อประชากรเพิ่มครบทุก 20 คน เมืองจะขึ้นเลเวลและได้กล่องรางวัล แตะแถบ LV ด้านซ้ายบนเพื่อดูเลเวลหรือเปิดกล่องรางวัล","selector":"#cityLevelButton"},
- {"title":"ดูว่าเมืองขาดอะไร","message":"สังเกตป้ายไอคอนสีแดงเหนืออาคาร เช่น 💼 งาน 🍴 ร้านอาหาร 🛍️ ห้าง 🌳 สวน 🎵 ผับ ตัวเลขติดลบคือจำนวนที่ขาด ให้สร้างอาคารประเภทนั้นเพิ่ม หากไม่เห็นป้าย ให้เปิดสถานะอีโมจิและซูมเข้า ตรวจสอบความจุ / จอง / ขาด ในแถบความต้องการได้ด้วย","selector":"#demand","statusIcons":true},
- {"title":"บริหารเมืองในฐานะนายก","message":"แตะไอคอนนายกด้านขวาเพื่อดูสถานะและคะแนนของคุณ แล้วกดบริหารเพื่อดูงานประจำวัน ทุกวันในเกมจะมีปัญหาและงานใหม่ให้เลือกแก้ไข อ่านรายละเอียดแล้วเลือกวิธีจัดการ ไม่รับงานไม่เสียคะแนน เมื่อพร้อมแล้วก็เริ่มบริหารเมืองของคุณได้เลยค่ะ","selector":"#mayorRail [data-mayor-tab=\u0022issues\u0022]"}
+ {"title":"ดูว่าเมืองขาดอะไร","message":"สังเกตป้ายไอคอนสีแดงเหนืออาคาร เช่น 💼 งาน 🍴 ร้านอาหาร 🛍️ ห้าง 🌳 สวน 🎵 ผับ ตัวเลขติดลบคือจำนวนที่ขาด ให้สร้างอาคารประเภทนั้นเพิ่ม หากไม่เห็นป้าย ให้เปิดสถานะอีโมจิและซูมเข้า ตรวจสอบความจุ / จอง / ขาด ในเมนูความต้องการได้ด้วย","messageEn":"Icons above buildings show shortages. Open the menu and choose City needs for capacity, reservations and shortages. Turn on statuses and zoom in if the icons are hidden.","selector":"#demand","statusIcons":true},
+ {"title":"บริหารเมืองในฐานะนายก","message":"เปิดเมนูแล้วแตะนายกและภารกิจเพื่อดูสถานะและคะแนนของคุณ แล้วกดบริหารเพื่อดูงานประจำวัน ทุกวันในเกมจะมีปัญหาและงานใหม่ให้เลือกแก้ไข อ่านรายละเอียดแล้วเลือกวิธีจัดการ ไม่รับงานไม่เสียคะแนน เมื่อพร้อมแล้วก็เริ่มบริหารเมืองของคุณได้เลยค่ะ","messageEn":"Open the menu and choose Mayor & missions. Check your scores or open Tasks to review daily issues. You can skip any task without penalty.","selector":"#mayorRail [data-mayor-tab=\u0022issues\u0022]"}
 ];
 export function practiceCompleted(step,baseline,state){
  const map=state.map;if(!map||!baseline)return false;
@@ -88,7 +88,7 @@ export function startLesson(read,options={}){
   if(step.reward==='ai'&&state.data){if(smartBefore===null&&Array.isArray(state.data.signals))smartBefore=state.data.signals.filter(s=>s.smart).length;if(state.data.tutorialRewards?.ai&&state.data.ai>0)creditSeen=true;}
   const upgraded=step.reward==='ai'&&creditSeen&&smartBefore!==null&&Array.isArray(state.data?.signals)&&state.data.signals.filter(s=>s.smart).length>smartBefore;
   const done=practiceCompleted(step,baseline,state)||upgraded;if(done&&!completedAt)completedAt=Date.now();
-  set('.lesson-step',`${index+1} / ${LESSON_STEPS.length}`);set('.lesson-title',step.title);set('[role=status]',step.reward==='ai'&&state.data?.tutorialRewards?.ai&&state.data?.ai===0?'เลือกสี่แยกเพื่อดูการตั้งค่าไฟจราจร หากใช้โควต้าบทสอนไปแล้ว สามารถข้ามขั้นตอนนี้ได้':step.message);
+  set('.lesson-step',`${index+1} / ${LESSON_STEPS.length}`);set('.lesson-title',step.title);set('[role=status]',step.reward==='ai'&&state.data?.tutorialRewards?.ai&&state.data?.ai===0?'เลือกสี่แยกเพื่อดูการตั้งค่าไฟจราจร หากใช้โควต้าบทสอนไปแล้ว สามารถข้ามขั้นตอนนี้ได้':step.messageEn&&window.SMCityLanguage?.get()==='en'?step.messageEn:step.message);
   set('.lesson-practice',done?'✓ สำเร็จแล้ว':stage.world&&!world?(stage.world==='junction'?'ยังไม่มีสี่แยก · ข้ามได้เลย':'ไม่พบจุดแนะนำ · เลือกพื้นที่ที่สร้างได้'):(stage.hint||''));set('.lesson-next',index===LESSON_STEPS.length-1?'จบบทสอน':'ต่อไป');
   box.querySelector('.lesson-progress i').style.width=`${(index+1)/LESSON_STEPS.length*100}%`;prev.disabled=index===0;next.disabled=false;locate.hidden=!world||done||modalOpen();
   if(done&&Date.now()-completedAt>=900&&!modalOpen()){move(index+1);return;}
@@ -105,7 +105,22 @@ export function startLesson(read,options={}){
   }
   inlineHint?.remove();inlineHint=null;
   let target=null;
-  if(stage.selectors?.length){if(document.getElementById('buildDock')?.classList.contains('is-collapsed')&&step.done)target=document.getElementById('toggleDock');else target=stage.selectors.map(s=>document.querySelector(s)).find(visible);}
+  if(stage.selectors?.length){
+   const build=document.documentElement.dataset.hud==='build';
+   const follow=step.kind==='road'||step.building;
+   const paths={
+    '#handTool':['#hudExit','#hudBuild'],'#view-2d':['[data-hud="view-2d"]','#hudMenu'],
+    '#cityLevelButton':['#hudLevel'],'#missionMoodCollector':['#hudTrip'],
+    '#demand':['[data-hud="needs"]','#hudMenu'],
+    '#toggleCarDiamonds[aria-pressed="false"]':document.querySelector('#toggleCarDiamonds[aria-pressed="false"]')?['[data-hud="toggleCarDiamonds"]']:[],
+    '[data-city-shortcut="citizenDashboard"]':['#hudPopulation'],
+    '[data-city-shortcut="signalManage"]':['[data-hud="signalManage"]','#hudTraffic'],
+    '[data-city-shortcut="vehicleUpgrade"]':['[data-hud="vehicleUpgrade"]','#hudTraffic'],
+    '#mayorRail [data-mayor-tab="issues"]':['[data-hud="mayor:issues"]','[data-hud="mayor"]','#hudMenu']
+   };
+   const selectors=follow&&!build?['#hudBuild']:!follow&&build?['#hudExit']:stage.selectors.flatMap(s=>paths[s]||[s]);
+   target=selectors.map(s=>document.querySelector(s)).find(visible);
+  }
   if(!visible(target))target=null;
   if(stage.world&&!world&&stage.world!=='junction'){dots.forEach(d=>d.hidden=true);polygon.removeAttribute('points');line.removeAttribute('points');}
   if(highlighted!==target){highlighted?.classList.remove('lesson-focus');target?.classList.add('lesson-focus');highlighted=target;}

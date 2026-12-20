@@ -1,0 +1,215 @@
+// R42. The map, worker and existing dialogs continue to own game actions.
+// Keep original controls wired (including shortcuts used by the tutorial).
+const byId=id=>document.getElementById(id);
+const paths={
+ people:'M15 20v-2a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v2 M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7 M16 4a3.4 3.4 0 0 1 0 6.5M17 14q4 1 4 6',
+ timer:'M12 6a8 8 0 1 0 0 16 8 8 0 0 0 0-16M10 2h4m-2 0v4m6 2 2-2m-8 4v4l2 1',
+ save:'M5 3h11l5 5v11q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM8 3v6h8V3M7 21v-8h10v8',
+ person:'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9ZM4 21a8 6 0 0 1 16 0',
+ plus:'M5 12h14M12 5v14', menu:'M3 5h18M3 12h18M3 19h18',
+ pause:'M8 5v14M16 5v14',play:'M6 4l13 8-13 8Z',
+ light:'M9 2h6q2 0 2 2v15q0 2-2 2H9q-2 0-2-2V4q0-2 2-2ZM4 6l3 3m13-3-3 3M4 12l3 3m13-3-3 3M12 6.5h.01M12 11.5h.01M12 16.5h.01',
+ close:'M5 5l14 14M19 5 5 19',right:'m9 6 6 6-6 6',
+ home:'M2 11l10-8 10 8m-18-1v11h5v-7h6v7h5V10',
+ eye:'M1 12Q12-4 23 12 12 28 1 12ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
+ alert:'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18ZM12 7v6m0 3v.1',
+ erase:'M4 7h16M9 7V3h6v4M6 7l1 14h10l1-14M10 11v6m4-6v6'
+};
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+(k==='pause'?3:1.9)+'"><path d="'+paths[k]+'"/></svg>';
+const labels={
+ home:['บ้าน','Housing'],work:['งาน','Jobs'],mall:['ห้าง','Mall'],restaurant:['อาหาร','Dining'],park:['สวน','Parks'],pub:['ผับ','Clubs']
+};
+const group={home:'home',work:'work',mall:'food',restaurant:'food',park:'leisure',pub:'leisure'};
+const fmt=n=>Math.round(n||0).toLocaleString('en-US');
+const compact=n=>Math.abs(n)>=1e9?(n/1e9).toFixed(2)+'B':Math.abs(n)>=1e6?(n/1e6).toFixed(2)+'M':fmt(n);
+const put=(node,text)=>{if(node.textContent!==String(text))node.textContent=text;};
+const lang=()=>document.documentElement.lang==='en'?1:0;
+const tr=(th,en)=>lang()?en:th;
+const button=(id,body)=>'<button type="button" id="'+id+'">'+body+'</button>';
+const tab=(id,th,en)=>'<button type="button" data-hud="'+id+'"><span lang="th">'+th+'</span><span lang="en">'+en+'</span></button>';
+const pair=(th,en)=>'<span lang="th">'+th+'</span><span lang="en">'+en+'</span>';
+const tips={
+ hudPause:['หยุดหรือเล่นต่อ','Pause or resume'],hudTime:['เวลาและความเร็ว','Time and speed'],
+ hudTraffic:['จราจร','Traffic'],saveGameQuick:['บันทึก / โหลด','Save / load'],accountQuick:['บัญชีผู้ใช้','Account'],
+ hudMenu:['เมนู','Menu'],hudPopulation:['ประชาชน','Residents'],hudMoney:['งบประมาณ','Budget'],
+ hudRestore:['กลับไปเล่น','Back to city'],hudErase:['รื้อถอน','Demolish'],hudClose:['ปิด','Close'],
+ hudLevel:['เลเวลและรางวัล','Level and rewards'],hudTrip:['เวลาเดินทางเฉลี่ย','Average trip time']
+};
+export function mountHud({choose,deselect,openCategory}){
+ const top=byId('hudTop'),deck=byId('hudDeck'),sheet=byId('hudSheet');
+ const root=document.documentElement;
+ let data={},panel='',activeNeed='',current='hand';
+ top.innerHTML=button('hudLevel','<b>Lv.<span id="hudLv">1</span></b><i></i>')+
+  button('hudPopulation',icon('people')+'<b>0</b>')+button('hudTrip',icon('timer')+'<b>—</b>')+
+  button('hudMoney','฿500,000');
+ const bar=document.createElement('nav');
+ bar.dataset.noLocalize='';bar.id='hudBar';bar.className='hud-glass';
+ bar.innerHTML=button('hudPause',icon('pause'))+button('hudTime','<b></b><small></small>')+
+  button('hudBuild',icon('plus')+pair('สร้าง','Build'))+button('hudTraffic',icon('light'));
+ for(const [id,symbol] of [['saveGameQuick','save'],['accountQuick','person']]){
+  const b=byId(id);b.className='';b.innerHTML=icon(symbol);bar.append(b);
+ }
+ bar.insertAdjacentHTML('beforeend',button('hudMenu',icon('menu')));
+ const builder=byId('buildDock');
+ builder.className='hud-glass';
+ const head=document.createElement('div');head.dataset.noLocalize='';head.id='hudBuildHead';
+ head.innerHTML='<b id="hudBuildCost"></b><span id="hudActive"></span>'+button('hudErase',icon('erase')+pair('รื้อ','Clear'))+button('hudExit',icon('close')+pair('ยกเลิก','Exit'));
+ builder.prepend(head);
+ deck.append(bar,builder);
+ const need=byId('hudNeed'),stop=byId('hudStopMap');
+ stop.onclick=deselect;
+ function mapMode(mode){
+  stop.hidden=isBuild()||!['land','erase'].includes(mode);
+  if(!stop.hidden)stop.innerHTML=icon('close')+(mode==='land'?pair('ออกจากโหมดซื้อที่ดิน','Exit land purchase'):pair('หยุดรื้อถอน','Stop demolishing'));
+  need.hidden=!stop.hidden||bar.hidden||!activeNeed||!!panel;
+ }
+ const restore=byId('hudRestore');
+ restore.innerHTML=icon('eye');
+ sheet.innerHTML='<header><strong></strong><button type="button" id="hudBrand">SMCITY R42</button>'+button('hudClose',icon('close'))+'</header><div id="hudOptions"></div>';
+ const content=byId('hudOptions');
+ const isBuild=()=>root.dataset.hud==='build';
+ const showMode=mode=>{
+  root.dataset.hud=mode;
+  builder.hidden=mode!=='build';bar.hidden=mode!=='city';
+  top.hidden=bar.hidden;restore.hidden=mode!=='view';
+  need.hidden=!stop.hidden||bar.hidden||!activeNeed||!!panel;
+ };
+ const pressed=b=>b?.getAttribute('aria-pressed')==='true';
+ function playback(){
+  const speed=document.querySelector('.playback [data-speed][aria-pressed=true]');
+  put(byId('hudTime').firstElementChild,byId('clock').textContent);
+  put(byId('hudTime').lastElementChild,speed?.textContent||'1×');
+  const paused=pressed(byId('pause')),b=byId('hudPause');
+  if(pressed(b)!==paused){b.innerHTML=icon(paused?'play':'pause');b.setAttribute('aria-pressed',String(paused));}
+  if(panel==='time')put(byId('hudDate'),byId('day').textContent);
+ }
+ function summary(d){
+  data=d;
+  put(byId('hudLv'),d.level||1);
+  const progress=Math.max(0,Math.min(1,1-((d.level||1)*20-(d.peak??d.pop??0))/20));
+  const line=byId('hudLevel').lastChild,value=100*progress+'%';
+  if(line.style.getPropertyValue('--progress')!==value)line.style.setProperty('--progress',value);
+  byId('hudLevel').classList.toggle('hud-notice',d.gifts>0);
+  byId('hudMenu').classList.toggle('hud-notice',d.tasks>0);
+  put(byId('hudPopulation').lastChild,fmt(d.pop));
+  put(byId('hudTrip').lastChild,Number.isFinite(d.travel?.average)?fmt(d.travel.average)+tr(' นาที',' min'):'—');
+  put(byId('hudMoney'),'฿'+compact(d.money??500000));
+  put(byId('hudBuildCost'),'฿'+compact(d.money??500000));
+  const missing=Object.keys(labels).filter(k=>d.demand?.[k]?.deficit>0);
+  activeNeed=missing[0]||'';
+  if(activeNeed){
+   const text=labels[activeNeed][lang()]+tr(' ขาด ',' −')+fmt(d.demand[activeNeed].deficit)+(missing.length>1?'  +'+(missing.length-1):'');
+   if(need.dataset.caption!==text){
+    need.dataset.caption=text;
+    need.innerHTML=icon(activeNeed==='home'?'home':'alert')+'<b></b>'+icon('right');
+    put(need.querySelector('b'),text);
+   }
+  }
+  need.hidden=!stop.hidden||bar.hidden||!activeNeed||!!panel;
+  if(panel==='needs')updateRows();
+ }
+ function updateRows(){
+  for(const row of content.querySelectorAll('[data-need]')){
+   const q=data.demand?.[row.dataset.need];
+   put(row.lastChild,q?[q.capacity,q.capacity-q.free,q.deficit].map(fmt).join(' / '):'—');
+   row.classList.toggle('shortage',q?.deficit>0);
+  }
+ }
+ function close(){
+  panel='';sheet.hidden=true;content.replaceChildren();need.hidden=!stop.hidden||bar.hidden||!activeNeed;
+  for(const b of bar.querySelectorAll('[aria-expanded]'))b.setAttribute('aria-expanded','false');
+ }
+ function enter(kind){
+  close();deselect();showMode('build');
+  if(kind)openCategory(group[kind],kind==='work'?'factory':kind);
+ }
+ function tools(key,title){
+  current=key;
+  byId('hudErase').setAttribute('aria-pressed',String(key==='erase'));
+  put(byId('hudActive'),(title&&window.SMCityLanguage?.text(title))||title||tr('เลือกเครื่องมือ','Select tool'));
+  byId('hudTraffic').classList.toggle('hud-on',pressed(document.querySelector('[data-city-shortcut="trafficHeat"]')));
+ }
+ function exit(){
+  close();showMode('city');
+ }
+ const pages={
+  time:['เวลาและความเร็ว','Time and speed'],traffic:['การจราจร','Traffic'],
+  menu:['เมืองของฉัน','My city'],needs:['ความจุ / จอง / ขาด','Capacity / Taken / Short'],
+  mayor:['นายกและภารกิจ','Mayor and missions']
+ };
+ const anchors={time:'hudTime',traffic:'hudTraffic',menu:'hudMenu'};
+ function options(key){
+  if(key==='time'){
+   const speeds=[...document.querySelectorAll('.playback [data-speed]')].filter(b=>!b.hidden&&b.style.display!=='none');
+   return '<strong id="hudDate"></strong><div class="hud-speeds">'+speeds.map(b=>'<button data-speed-choice="'+b.dataset.speed+'" aria-pressed="'+pressed(b)+'">'+b.textContent+'</button>').join('')+'</div>'+tab('skip','ข้ามวัน','Skip day');
+  }
+  if(key==='traffic')return tab('signalManage','ไฟจราจร','Signals')+tab('cityAiQuotaButton','โควตา AI · '+fmt(data.ai),'AI credits · '+fmt(data.ai))+
+   tab('trafficHeat',pressed(document.querySelector('[data-city-shortcut="trafficHeat"]'))?'ปิดแผนที่รถติด':'แผนที่รถติด',pressed(document.querySelector('[data-city-shortcut="trafficHeat"]'))?'Hide traffic':'Traffic map')+tab('vehicleUpgrade','โรงรถและ F1','Garage & F1')+tab('missionDashboard','สรุปรายวัน','Daily report');
+  if(key==='mayor')return tab('mayor:level','ภารกิจหลัก','Missions')+tab('mayor:status','สถานะนายก','Mayor status')+tab('mayor:issues','บริหาร · '+fmt(data.tasks),'Tasks · '+fmt(data.tasks))+tab('mayor:effects','สถานะพิเศษ','Effects')+tab('mayor:history','ประวัติ','History')+tab('missionDashboard','สรุปรายวัน','Daily report');
+  if(key==='needs')return Object.keys(labels).map(k=>'<button type="button" data-need="'+k+'">'+labels[k][lang()]+'<b></b></button>').join('');
+  return tab('mayor','นายกและภารกิจ','Mayor & missions')+tab('needs','ความต้องการ','City needs')+
+   tab('citizenDashboard','ประชาชน','Residents')+tab('touristDashboard','นักท่องเที่ยว · '+fmt(data.visitors),'Tourists · '+fmt(data.visitors))+
+   tab('view-2d','มุมมอง '+byId('view-2d').textContent,'View '+byId('view-2d').textContent)+
+   tab('toggleCarDiamonds',pressed(byId('toggleCarDiamonds'))?'ซ่อนสถานะรถ':'แสดงสถานะรถ',pressed(byId('toggleCarDiamonds'))?'Hide statuses':'Show statuses')+
+   tab('toggleEyeComfort',pressed(byId('toggleEyeComfort'))?'ธีมสว่าง':'ธีมมืด',pressed(byId('toggleEyeComfort'))?'Light theme':'Dark theme')+
+   tab('view','ชมเมือง','City view')+tab('menu','เมนูหลักและตั้งค่า','Menu & settings');
+ }
+ function open(key){
+  if(panel===key)return close();
+  if(!panel)deselect();else close();
+  panel=key;sheet.hidden=false;
+  byId(anchors[key]||'hudMenu').setAttribute('aria-expanded','true');
+  put(sheet.querySelector('strong'),pages[key][lang()]);
+  byId('hudBrand').hidden=key!=='menu';
+  content.innerHTML=options(key);
+  if(key==='needs')updateRows();
+  if(key==='time')playback();
+  content.scrollTop=0;
+ }
+ content.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const key=b.dataset.hud;
+  if(b.dataset.need)return enter(b.dataset.need);
+  if(key==='needs'||key==='mayor')return open(key);
+  close();
+  if(b.dataset.speedChoice)return document.querySelector('.playback [data-speed="'+b.dataset.speedChoice+'"]').click();
+  if(key==='view'){deselect();showMode('view');return;}
+  if(key.startsWith('mayor:'))return document.querySelector('#mayorRail [data-mayor-tab="'+key.slice(6)+'"]').click();
+  if(byId(key))byId(key).click();else choose(key);
+ };
+ byId('hudBrand').onclick=()=>document.querySelector('.dashboard-title').click();
+ byId('hudClose').onclick=close;
+ byId('hudPause').onclick=()=>{close();byId('pause').click();};
+ for(const [key,id] of Object.entries(anchors)){
+  const el=byId(id);el.setAttribute('aria-expanded','false');el.setAttribute('aria-controls','hudSheet');el.onclick=()=>open(key);
+ }
+ byId('hudLevel').onclick=()=>byId('cityLevelButton').click();
+ byId('hudTrip').onclick=()=>byId('missionMoodCollector').click();
+ byId('hudPopulation').onclick=()=>choose('citizenDashboard');
+ byId('hudMoney').onclick=()=>document.querySelector('[data-inspect="money"]').click();
+ byId('hudBuild').onclick=()=>enter();
+ need.onclick=()=>enter(activeNeed);
+ byId('hudErase').onclick=()=>{if(current==='erase')return deselect();choose('erase');};
+ byId('hudExit').onclick=deselect;
+ restore.onclick=exit;
+ document.addEventListener('pointerdown',e=>{
+  if(panel&&!sheet.contains(e.target)&&!e.target.closest('#hudTime,#hudMenu,#hudTraffic'))close();
+ },true);
+ document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||document.querySelector('dialog[open]')||e.target.closest('input,textarea,[contenteditable]'))return;
+  if(panel)close();else if(isBuild())deselect();else if(root.dataset.hud==='view')exit();else return;
+  e.preventDefault();
+ },true);
+ function localize(){
+  for(const [id,v] of Object.entries(tips)){
+   const b=byId(id);b.title=v[lang()];b.setAttribute('aria-label',b.title);
+  }
+  summary(data);close();
+ }
+ new MutationObserver(localize).observe(root,{attributes:true,attributeFilter:['lang']});
+ const watcher=new MutationObserver(playback);
+ for(const id of ['clock','day'])watcher.observe(byId(id),{childList:true,characterData:true,subtree:true});
+ watcher.observe(document.querySelector('.playback'),{attributes:true,subtree:true,attributeFilter:['aria-pressed']});
+ exit();localize();playback();
+ return {summary,tools,exit,isBuild,mapMode};
+}

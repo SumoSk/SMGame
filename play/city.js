@@ -6,10 +6,10 @@ import {icon,labeled} from './legacy-icons.js?v=1';
 import {floatPlacement} from './ui-layout.js?v=1';
 import {focusPoint,followCenter,drawFleet} from './f1-view.js?v=r33.3';
 import {createMoodOverlay} from './mood-overlay.js?v=r33.2';
-import {createEffects} from '../sm1/effects.js?v=r33.1';
+import {createEffects} from '../sm1/effects.js?v=r42';
 import {setupCloud,creatorActivity} from '../sm1/account.js?v=r37.1';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r37';
-import {cityPanel} from '../sm1/ui.js?v=r39';
+import {cityPanel} from '../sm1/ui.js?v=r42';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r26-mayor';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=r37';
@@ -698,7 +698,7 @@ query('#lanes').addEventListener('change',()=>{
 function setMode(mode) {
   if(mode)followF1();
   if(mode&&(!ready||staged||skipping))return;
-  clearSignalHover();clearDecor();
+  clearSignalHover();clearDecor();office.mapMode(mode);
   movingLot=null;lotKey=null;pendingBuildingInspect=null;get('cancelMoveBuilding').hidden=true;labeled(get('lot-confirm-yes'),'check','สร้าง');
   hideQuick();cancelConfirmation();roadDrag=null;clearLot();
   landMode=mode==='land';effects.mode(landMode);
@@ -724,7 +724,7 @@ erase.onclick=()=>setMode(deleting?'':'erase');
 const eraseShortcut=get('erase-shortcut');
 eraseShortcut.onclick=()=>erase.click();
 new MutationObserver(()=>{eraseShortcut.disabled=erase.disabled;}).observe(erase,{attributes:true,attributeFilter:['disabled']});
-const bottomDeck=get('legacy-bottom');
+const bottomDeck=get('hudDeck');
 let deckHeight=0;
 const measureDeck=()=>{deckHeight=Math.ceil(bottomDeck.getBoundingClientRect().height);document.documentElement.style.setProperty('--deck-clearance',deckHeight+'px');};
 if(typeof ResizeObserver==='function')new ResizeObserver(measureDeck).observe(bottomDeck);
@@ -732,7 +732,7 @@ else window.addEventListener('resize',measureDeck);
 measureDeck();
 lotButton.onclick=()=>setMode(lotMode?'':'lot');
 let refreshCatalog=initCatalog();
-document.addEventListener('keydown',e=>{if(office.open||effects.open||cloud.open)return;if(decorTool&&(e.key==='r'||e.key==='R')){decorRotate();return;}if(decorTool&&e.key==='Escape'){office.deselect();return;}if(e.key==='Escape'&&landMode){setMode('');return;}if(e.key==='Escape'&&lotMode){if(lotLocked)clearLot();else setMode('');return;}if(e.key==='Escape'&&(building||deleting)){if(confirmation||anchor){cancelConfirmation();roadDrag=null;hint.textContent=deleting?eraseHint:'ลากถนน หรือแตะจุดเริ่มและปลายถนน';}else setMode('');}});
+document.addEventListener('keydown',e=>{if(e.defaultPrevented||office.open||effects.open||cloud.open)return;if(decorTool&&(e.key==='r'||e.key==='R')){decorRotate();return;}if(decorTool&&e.key==='Escape'){office.deselect();return;}if(e.key==='Escape'&&landMode){setMode('');return;}if(e.key==='Escape'&&lotMode){if(lotLocked)clearLot();else setMode('');return;}if(e.key==='Escape'&&(building||deleting)){if(confirmation||anchor){cancelConfirmation();roadDrag=null;hint.textContent=deleting?eraseHint:'ลากถนน หรือแตะจุดเริ่มและปลายถนน';}else setMode('');}});
 function world(x,y) {
   const v=view();if(topDown){const c=Math.cos(v.yaw),s=Math.sin(v.yaw),u=(x-v.ox)/v.scale,z=(y-v.oy)/(v.scale*v.tilt);return {x:c*u+s*z,y:-s*u+c*z};}return perspectiveUnproject(x,y,v.w,v.h,v.ox,v.oy,v.scale,v.tilt,v.yaw);
 }
@@ -802,10 +802,11 @@ function drawSignalOutline(v,dpr){
  ctx.restore();
 }
 function place(x,y) {
-  if(!ready||staged||skipping||office.open)return;
+  if(!ready||staged||skipping||office.open||document.documentElement.dataset.hud==='view')return;
   if(landMode){effects.choose(world(x,y));return;}
   if(decorTool){decorTap(world(x,y));return;}
   if(!building&&!deleting&&!lotMode){
+   if(office.buildMode)return;
    const point=world(x,y);
    if(effects.locked(point)){hideQuick();effects.choose(point);return;}
    const hit=demolitionTarget(map,point,0);

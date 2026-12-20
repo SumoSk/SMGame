@@ -1,0 +1,155 @@
+/* The legacy skin has important selectors at each breakpoint. Keep these
+   overrides in a named layer so their precedence doesn't depend on selector depth. */
+@layer cityHud {
+ :root {
+  --hud-panel:rgba(246,251,255,.96);--hud-ink:#132e3d;--hud-sub:#475e6e;
+  --hud-line:#17334b32;--hud-accent:#116957;--hud-cash:#855313;--hud-fill:#14354a0d;
+  --hud-green:#64f0ca;--hud-edge:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));
+  --hud-safe:max(10px,env(safe-area-inset-bottom));
+ }
+ :root.smcity-gray-ui {
+  --hud-panel:rgba(21,38,54,.95);--hud-ink:#f6faff;--hud-sub:#bdcedc;
+  --hud-line:#cbe6ff42;--hud-accent:#71f1d3;--hud-cash:#ffcf82;--hud-fill:#dcefff12;
+ }
+ html[data-hud] :is(.bottom,#cityLeftRail,#mayorRail,.city-level-strip,.map-caption),
+ #hudTop:empty,#hudDeck:empty,#hudTop[hidden],#hudDeck [hidden],
+ html[lang=en] #hudDeck [lang=th],html[lang=th] #hudDeck [lang=en],
+ html[data-hud=build] :is(#missionFailureNotice,#missionMoodFlights,#f1-follow),
+ html[data-hud=view] :is(#missionFailureNotice,#missionMoodFlights,#f1-follow,#toast){display:none!important}
+ :is(#hudTop,#hudDeck),:is(#hudTop,#hudDeck) *{box-sizing:border-box!important;font-variant-numeric:tabular-nums}
+ #hudTop,#hudDeck {
+  position:fixed;left:50%;transform:translateX(-50%);z-index:32;
+  width:min(520px,calc(100% - var(--hud-edge)*2));color:var(--hud-ink);
+  font:600 14px/1.3 system-ui,"Noto Sans Thai",sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+ }
+ :is(#hudTop,#hudDeck) button {
+  margin:0!important;border:0!important;padding:0!important;min-width:0!important;
+  color:var(--hud-ink)!important;background:transparent!important;box-shadow:none!important;
+  border-radius:11px!important;font:inherit!important;line-height:1.25!important;
+  text-shadow:none!important;cursor:pointer;touch-action:manipulation;
+  display:flex!important;justify-content:center!important;align-items:center!important;
+  position:relative!important;inset:auto!important;gap:5px!important;
+ }
+ :is(#hudTop,#hudDeck) button:focus-visible{outline:2px solid var(--hud-accent)!important;outline-offset:-2px}
+ :is(#hudTop,#hudDeck) button:is(:active,[aria-expanded=true],.hud-on){background:var(--hud-fill)!important;color:var(--hud-accent)!important}
+ @media(hover:hover){:is(#hudTop,#hudDeck) button:hover{background:var(--hud-fill)!important}}
+ #hudTop,#hudDeck .hud-glass,#buildVariantPopup:not([hidden]){
+  color:var(--hud-ink)!important;background:var(--hud-panel)!important;
+  border:1px solid var(--hud-line)!important;border-radius:19px!important;
+  box-shadow:0 4px 15px #03122134,inset 0 1px #ffffff0d!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+ :is(#hudTop,#hudDeck) svg{height:22px!important;width:22px!important;flex-shrink:0!important;pointer-events:none}
+ #hudTop {
+  top:max(10px,env(safe-area-inset-top));display:grid;grid-template-columns:.84fr .88fr 1.24fr 1.24fr;
+  padding:2px 4px!important;white-space:nowrap;font-size:clamp(12px,3.56vw,16px);
+ }
+ #hudTop button{height:43px!important;gap:4px!important}
+ #hudTop button+button:before{content:'';position:absolute;left:0;top:24%;height:52%;width:1px;background:var(--hud-line)}
+ #hudTop svg{width:1.18em!important;height:1.18em!important;stroke-width:2.2}
+ #hudLevel{flex-direction:column}
+ #hudLevel i{width:62%;height:3px;border-radius:4px;background:linear-gradient(to right,var(--hud-accent) var(--progress),var(--hud-line) var(--progress))}
+ .hud-notice:after{content:'';position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--hud-cash)}
+ #hudTop #hudTrip{color:var(--hud-accent)!important}
+ #hudTop #hudMoney,#hudBuildCost{color:var(--hud-cash)!important;font-weight:750!important}
+ #hudDeck{bottom:0;padding-bottom:var(--hud-safe);display:flex;flex-direction:column;align-items:center;gap:9px;pointer-events:none}
+ #hudDeck>*{pointer-events:auto}
+ #hudBar{
+  display:grid;width:100%;align-items:center;padding:5px!important;
+  grid-template-columns:1fr 1.24fr 1.95fr repeat(4,1fr);
+ }
+ #hudBar button{height:46px!important;width:100%!important;max-width:none!important;max-height:none!important;min-height:0!important}
+ #hudBar #hudBuild,#hudDeck #subcategories .active,#hudDeck #tools .active{
+  background:linear-gradient(130deg,#87f7ca,#51e5ca)!important;color:#103432!important;
+ }
+ #hudBar #hudBuild{font-size:16px!important;font-weight:750!important;gap:2px!important;margin:0 2px!important;width:calc(100% - 4px)!important}
+ #hudBuild svg{stroke-width:2.4}
+ #hudBar #hudTime{flex-direction:column;gap:0!important}
+ #hudTime small{color:var(--hud-sub);font-size:11px}
+ #hudDeck #hudNeed,#hudDeck #hudStopMap,#hudDeck #hudRestore{padding:0 14px!important;min-height:40px!important;gap:9px!important}
+ #hudNeed svg:first-child{color:var(--hud-cash);width:18px!important}
+ #hudNeed svg:last-child{width:15px!important}
+ #hudDeck #hudRestore{border-radius:50%!important;width:46px;height:46px;align-self:flex-end}
+ #hudSheet{width:100%;max-width:430px;max-height:calc(100dvh - 154px - var(--hud-safe) - env(safe-area-inset-top));padding:6px 10px 10px;display:flex;flex-direction:column;align-self:center}
+ #hudSheet header,#hudBuildHead{display:flex;align-items:center;gap:8px;padding-left:6px}
+ #hudSheet header strong{flex:1;font-size:15px}
+ #hudDeck #hudClose{width:40px;height:40px}
+ #hudOptions{display:grid;grid-template-columns:1fr 1fr;gap:6px;overflow:auto;overscroll-behavior:contain}
+ #hudOptions button{background:var(--hud-fill)!important;min-height:44px!important;padding:4px!important;font-size:13px!important}
+ #hudOptions>button:last-child:nth-child(odd),#hudOptions [data-need],#hudDate,.hud-speeds,#hudOptions [data-hud=skip]{grid-column:1/-1}
+ #hudOptions [data-need]{padding-inline:14px!important;justify-content:space-between!important}
+ #hudOptions .shortage b{color:var(--hud-cash)}
+ #hudDate{text-align:center;padding:4px;color:var(--hud-sub)}
+ .hud-speeds{display:flex;gap:6px}
+ .hud-speeds button{flex:1}
+ #hudOptions .hud-speeds [aria-pressed=true]{background:var(--hud-green)!important;color:#09342e!important}
+ html[data-hud=build] #hudDeck{width:min(690px,calc(100% - var(--hud-edge)*2))}
+ #hudDeck #buildDock,#hudDeck #dockBody,#hudDeck .dock-context {
+  position:static!important;display:block!important;width:100%!important;height:auto!important;
+  min-height:0!important;max-height:none!important;overflow:visible!important;margin:0!important;
+  padding:0!important;transform:none!important;visibility:visible!important;opacity:1!important
+ }
+ #hudDeck #buildDock{padding:5px 8px 9px!important}
+ #hudBuildHead{height:43px;white-space:nowrap;font-size:13px}
+ #hudActive{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--hud-sub);font-size:12px}
+ #hudBuildHead button{min-height:39px!important;padding:0 7px!important;gap:3px!important}
+ #hudBuildHead svg{width:17px!important;height:17px!important}
+ #hudDeck #hudErase{color:#ff998c!important}
+ html:not(.smcity-gray-ui) #hudDeck #hudErase{color:#af3023!important}
+ #hudDeck #hudErase[aria-pressed=true]{background:#bf3d35!important;color:white!important}
+ #hudDeck #categories{display:none!important}
+ #hudDeck #subcategories,#hudDeck #tools{
+  display:flex!important;flex-flow:row nowrap!important;align-items:stretch!important;justify-content:flex-start!important;
+  position:static!important;overflow-x:auto!important;overflow-y:hidden!important;width:100%!important;
+  gap:5px!important;margin:0!important;padding:0!important;min-height:0!important;max-height:none!important;
+  height:auto!important;border:0!important;background:none!important;scrollbar-width:none;overscroll-behavior-x:contain;
+ }
+ #hudDeck #subcategories{margin:4px 0 7px!important}
+ #hudDeck #subcategories button{font-size:12px!important;flex:1 0 auto!important;white-space:nowrap!important;height:36px!important;padding:0 11px!important;background:var(--hud-fill)!important}
+ #hudDeck #tools button{flex:1 0 98px!important;min-width:98px!important;width:auto!important;max-width:188px!important;height:60px!important;min-height:0!important;max-height:none!important;flex-direction:row!important;padding:5px!important;background:var(--hud-fill)!important}
+ #hudDeck #tools button>span:last-child{min-width:0!important;display:grid!important;gap:3px!important;place-items:start!important}
+ #hudDeck #tools .tool-icon{display:grid!important;place-items:center!important;font-size:19px!important;width:25px!important;height:26px!important;line-height:1!important}
+ #hudDeck #tools :is(.tool-name,.tool-price){display:block!important;max-width:100%!important;font-size:12px!important;line-height:1.35!important;color:inherit!important;white-space:normal!important;text-align:left!important}
+ #hudDeck #tools .tool-price{font-size:11px!important;opacity:.86}
+ #buildVariantPopup:not([hidden]){overflow-y:auto!important;z-index:64!important}
+ #mayorPanel:not([hidden]){top:calc(env(safe-area-inset-top) + 68px)!important;right:var(--hud-edge)!important;max-height:calc(100dvh - 175px - env(safe-area-inset-top) - var(--hud-safe))!important}
+ @media(max-width:369px){
+  :is(#hudTop,#hudDeck) svg{width:19px!important;height:19px!important}
+  #hudBar #hudBuild{font-size:14px!important}
+  #hudBar #hudTime{font-size:12px!important}
+  #hudTop button{gap:2px!important}
+  #hudTop svg{width:14px!important;height:14px!important}
+  #hudBuildHead{gap:3px}
+ }
+ @media(max-height:480px){
+  #hudDeck #tools button{height:48px!important}
+  #hudDeck #subcategories{margin:2px 0 4px!important}
+  #hudBuildHead{height:36px}
+  #hudTop{top:5px}
+  #hudTop button{height:35px!important}
+  #hudBar button{height:39px!important}
+ }
+
+ #hudTop:not([hidden]),#hudBar:not([hidden]){display:grid!important;gap:0!important;overflow:visible!important}
+ #hudDeck #buildDock[hidden],#hudTop:empty{display:none!important}
+
+ #hudDeck #tools button.active :is(.tool-name,.tool-price){color:#103432!important}
+ #hudDeck #subcategories button:after,#hudDeck #tools button:after{display:none!important}
+ #buildVariantPopup .tool-price{color:var(--hud-cash)!important}
+ #buildVariantPopup .tool-quota{color:var(--hud-sub)!important}
+ #buildVariantPopup .tool{background:var(--hud-fill)!important;border:1px solid var(--hud-line)!important}
+ #buildVariantPopup .tool.active{border-color:var(--hud-accent)!important}
+ #hudTop button{width:100%!important}
+ #hudTop,#hudBar{border-bottom:1px solid var(--hud-line)!important}
+
+ #mayorPanel:not([hidden]){transform:none!important;left:50%!important;translate:-50% 0!important;right:auto!important;width:min(400px,calc(100vw - 2*var(--hud-edge)))!important;bottom:auto!important}
+ #hudDeck #hudBrand{color:var(--hud-sub)!important;font-size:11px!important;padding:7px!important}
+ #hudOptions button:hover{color:var(--hud-accent)!important}
+ #hudDeck #hudStopMap{color:var(--hud-cash)!important}
+ #hudTop #hudLevel{gap:3px!important}
+ #hudDeck #hudTime small{color:var(--hud-sub)!important}
+ #buildVariantPopup .tool-name{color:var(--hud-ink)!important}
+ #hudDeck #tools,#hudDeck #subcategories{touch-action:pan-x}
+ #hudDeck #hudBuildHead #hudActive{color:var(--hud-sub)!important}
+}
