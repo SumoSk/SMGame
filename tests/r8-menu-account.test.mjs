@@ -12,7 +12,7 @@ class El{
  querySelector(sel){const k=sel.match(/data-mayor-tab="([^"]+)"/)?.[1];if(k)return this.buttons?.find(b=>b.dataset.mayorTab===k)||null;return null;}
  querySelectorAll(sel){return sel==='button'?this.buttons||[]:[];}
 }
-function fake(ids){const doc={ids:new Map(),getElementById(id){return this.ids.get(id)||null;},createElement(){return new El(this);}};doc.body=new El(doc,'body');for(const id of ids)doc.ids.set(id,new El(doc,id));globalThis.document=doc;globalThis.window={addEventListener(){}};return doc;}
+function fake(ids){const doc={ids:new Map(),getElementById(id){return this.ids.get(id)||null;},createElement(){return new El(this);}};doc.body=new El(doc,'body');doc.documentElement={lang:'th'};for(const id of ids)doc.ids.set(id,new El(doc,id));globalThis.document=doc;globalThis.window={addEventListener(){}};return doc;}
 function event(dataset){return {target:{closest:()=>({dataset,disabled:false})}};}
 test('SM1 mayor rail: all tabs, optional work, choice and result dispatch to one worker',()=>{
  const doc=fake(['cityQuickModes','cityLeftRail']),msgs=[],ui=createMayorUI({send:m=>msgs.push(m),showLevel(){},ready:()=>true,onOpen(){}});ui.connect();
@@ -25,7 +25,7 @@ test('SM1 mayor rail: all tabs, optional work, choice and result dispatch to one
  ui.update({...state,duties:[{...issue,status:'success',selected:0,choices:[]}],mayorHistory:[{id:19,eventId:'sample',report:'สำเร็จจริง',at:421,details:{cashDelta:-100}}]},true);assert.match(panel.innerHTML,/สำเร็จจริง/);assert.match(panel.innerHTML,/เงินที่เพิ่มหรือลด/);ui.close();assert.equal(panel.hidden,true);
 });
 test('account profile is separate from cloud slots; password action and save list use existing endpoints',async()=>{
- const doc=fake(['memberGate','memberForm','memberNotice','dialog','dialogContent','memberClose','memberBack','memberTitle','memberSubmit','memberEmail','memberPassword']);
+ const doc=fake(['memberGate','memberForm','memberNotice','dialog','dialogContent','memberClose','memberBack','memberTitle','memberSubmit','memberEmail','memberPassword','memberLogin','memberRegister','memberNameLabel','memberRepeatWrap','memberRepeatLabel','memberRepeat']);
  const store=new Map([['smcity2.session.v1','mock-token']]);globalThis.localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
  const calls=[];globalThis.fetch=async(url,opts)=>{calls.push({url,opts});if(url.endsWith('smcity2-cloud'))return new Response(JSON.stringify({slots:[{slot:'1',revision:'2026-12-18T00:00:00Z'}]}));return new Response(JSON.stringify({user:{username:'ทดสอบ'}}));};
  const open=setupCloud(async()=>new Blob());await open('account');assert.match(doc.getElementById('dialogContent').innerHTML,/account-identity/);assert.match(doc.getElementById('dialogContent').innerHTML,/ทดสอบ/);assert.doesNotMatch(doc.getElementById('dialogContent').innerHTML,/save-slot-card/);
