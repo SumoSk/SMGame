@@ -306,3 +306,15 @@ test('lab rejects same-level duplicate pavement but permits separated decks',asy
  const deck=planLabElevatedRoad(ground.map,a,b,'small',1);assert.ok(deck.map,deck.error);
  assert.ok(planLabElevatedRoad(deck.map,a,b,'small',1).error);
 });
+
+test('ground building access never binds to an elevated deck, tunnel or ramp',async()=>{
+ const {homeAccess,frontageRuns}=await import('../play/home-frontage.js');
+ const edge={id:1,startNodeId:1,endNodeId:2,roadType:'small'},lot={x:15,y:-3,angle:0},t={plotWidth:4,plotHeight:4,frontageEntranceU:1,frontageExitU:3};
+ for(const [z1,z2] of [[5,5],[-5,-5],[0,5],[-5,0]]){
+  const nodes=new Map([[1,{id:1,x:0,y:0,elevation:z1}],[2,{id:2,x:30,y:0,elevation:z2}]]);
+  assert.equal(frontageRuns([edge],nodes).has(1),false);
+  assert.equal(homeAccess(lot,t,edge,nodes,{axis:'x',lo:0,hi:30,start:0,end:30},()=>0),null);
+ }
+ const nodes=new Map([[1,{id:1,x:0,y:0}],[2,{id:2,x:30,y:0}]]);
+ assert.ok(homeAccess(lot,t,edge,nodes,frontageRuns([edge],nodes).get(1),()=>0));
+});
