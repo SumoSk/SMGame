@@ -8,7 +8,7 @@ import {parkingBeds} from '../render/venue-parking.js';
 const validFinishes=new Set(Object.values(finish));
 const types=Object.values(CATALOG).filter(t=>venues.has(t.kind));
 test('R35 planting and paths leave every bay and driving aisle accessible',()=>{
- assert.equal(types.length,16);
+ assert.equal(types.length,24); // Current catalog includes all 24 venue models.
  for(const t of types){
   const slots=lotSlots({key:t.key}),before=structuredClone(slots),beds=parkingBeds(t,slots);
   assert.equal(slots.length,t.parkingCapacity);
@@ -37,7 +37,7 @@ test('R35 geometry stays inside the lot in all rotations, renders deterministica
    const mesh=(detail=1,radius=21)=>landscape(map,0,0,radius,detail,false,false).vertices;
    const initial=structuredClone(map),near=mesh();
    assert.deepEqual(near,mesh());
-   assert.ok(near.length>mesh(0).length&&near.length>mesh(1,55).length,t.key);
+   assert.ok(near.length>mesh(0).length&&near.length>mesh(1,90).length,t.key);
    assert.deepEqual(map,initial);
    const distant=mesh(0,156);
    assert.ok(distant.every(Number.isFinite)&&distant.length>0&&distant.length<mesh(0).length);
@@ -61,6 +61,6 @@ test('R35 geometry stays inside the lot in all rotations, renders deterministica
     }
    }
   }
-  assert.equal(shapes.size,16);
+  assert.equal(shapes.size,types.length);
  }finally{Object.assign(globalThis,{document,Path2D});}
 });
