@@ -1,5 +1,6 @@
 import {parkingMedian} from '../render/parking-lot.js?v=r37';
-import {venues,drawVenue} from './city-venues.js?v=r38';
+import {venues,drawVenue} from './city-venues.js?v=r39';
+import {isFestival} from './festival.js?v=r39';
 import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js';
 // SM CITY II · world-space scenery. All coordinates remain in simulation units.
 import {CATALOG} from '../core/catalog.js';
@@ -614,8 +615,9 @@ function frontageGarden(m,t,detail){
 // Lights stay in world space so the street and parking atlas can be reused.
 export function campusMesh(key,lod){
  const m=new Mesh();
+ if(isFestival(CATALOG[key])){m.motion=new Mesh();m.rays=new Mesh()}
  drawVenue(m,CATALOG[key],lod>=2,lod===3,shrub,tree,palm,random(1927),lod===0);
- return m.end();
+ return {...m.end(),motion:m.motion?.end(),rays:m.rays?.end()};
 }
 function building(m,l,detail,close,radius,instances,lod){
  const t=CATALOG[l.key];if(!t)return;
@@ -636,7 +638,7 @@ function building(m,l,detail,close,radius,instances,lod){
  }
  if(venues.has(k)){
   if(lod>=2&&!t.compactCottage)frontageGarden(m,t,lod===3);
-  if(k==='factory'||k==='restaurant'){
+  if(k==='factory'||k==='restaurant'||isFestival(t)){
    const mid=t.compactCottage?-.86:(t.parkingZoneDepth+t.frontageV-.465-d)*.5;
    m.light(0,mid,t.compactCottage?.87:2.51,tone,.86);
    if(!t.compactCottage){
@@ -658,16 +660,6 @@ function building(m,l,detail,close,radius,instances,lod){
  if(detail&&!t.compactCottage&&radius<122)frontageGarden(m,t,close);
  if(l.key==='home_mahanakhon'){mahanakhon(m,detail);return;}
  if(t.compactCottage){
-   if(k==='park'){
-    m.flat(0,-.333,.01,2.49,.156,0xd7ccb1);
-    for(let i=0;i<5;i++)tree(m,r()*2-1,-.65-r()*.54,0,.4+r()*.48,r,detail);
-    for(const x of [-1.12,1.12]){
-     m.box(x,-.45,0,.033,.033,.332,0x464839);
-     m.box(x,-.45,.332,.084,.084,.056,0xffebbe,11);
-     m.light(x,-.45,.87,0,.82);
-    }
-    return;
-   }
    if(k==='home')villa(m,0,-.83,.015,2.03,1.02,r,0xf1e6d2);
    else block(m,0,-.83,.015,2.13,1.04,2,r,k,detail);
    if(close)starterGarden(m,l,k);
@@ -688,24 +680,7 @@ function building(m,l,detail,close,radius,instances,lod){
  if(elevated){
    for(const side of [-1,1])for(const row of [-1,1])m.box(side*(W/2+.23),Y+row*D*.37,0,.18,.18,z,0x959894);
  }
- m.box(0,Y,z-.055,W,D,.055,0xb7b2a8,0,k==='park'?0x92aa61:0xc9c3b6);
- if(k==='park'){
-   m.flat(0,Y,z+.005,W*.88,.25,0xe4d6be);
-   m.flat(0,Y,z+.005,.25,D,0xe4d6be);
-   m.box(0,Y,z,1.08,1.08,.125,0xd6cbb7);
-   m.flat(0,Y,z+.13,.95,.95,0x38bebb,9);
-   m.light(0,Y,1.62,1,.86);
-   for(const i of [-1,1])for(const j of [-1,1]){
-    m.box(i*.64,Y+j*.64,z,.038,.038,.31,0x41443e);
-    m.box(i*.64,Y+j*.64,z+.31,.085,.085,.071,0xffdfa5,11);
-    m.light(i*.64,Y+j*.64,.84,0,.86);
-   }
-   for(let j=0;j<Math.min(55,W*D*2);j++){
-     const x=(r()-.5)*(W-.9),y=(r()-.5)*(D-.9);
-     if(Math.abs(x)>.57&&Math.abs(y)>.29)tree(m,x,Y+y,z,.41+r()*.78,r,detail);
-   }
-   return;
- }
+ m.box(0,Y,z-.055,W,D,.055,0xb7b2a8,0,0xc9c3b6);
  const floors=k==='home'?({home_large:4,home_dual:8,home_grand:13,home_mahanakhon:22}[l.key]||4)
    :Math.max(3,Math.floor(W*.86));
  const terrace=D>4.4&&k==='home';
@@ -837,10 +812,8 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
    const t=CATALOG[l.key];if(!t||!near(l.x,l.y,24))continue;
    const w=t.plotWidth,h=t.plotHeight,turn=Math.abs(sin(l.angle))>.5;
    reserve(l.x,l.y,turn?h:w,turn?w:h);
-   // Reserve the footprint even when no building is emitted. These four types
-   // stay under 2 world units tall. Six extra units cover the roof projection
-   // at minimum camera tilt as well as its shadow beyond the atlas boundary.
-   if(venues.has(t.kind)&&!near(l.x,l.y,.5*Math.hypot(w,h)+6))continue;
+   // Reserve first. Allow room for the castle and the projected sky show.
+   if(venues.has(t.kind)&&!near(l.x,l.y,.5*Math.hypot(w,h)+(isFestival(t)?14:6)))continue;
    building(m,l,rich,rich&&radius<66&&!edit,radius,instances,lod);
  }
  // Stable world seeds, clustered groves, and an empty construction corridor.

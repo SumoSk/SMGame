@@ -9,7 +9,7 @@ import {createMoodOverlay} from './mood-overlay.js?v=r33.2';
 import {createEffects} from '../sm1/effects.js?v=r33.1';
 import {setupCloud,creatorActivity} from '../sm1/account.js?v=r37.1';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r37';
-import {cityPanel} from '../sm1/ui.js?v=r33.3';
+import {cityPanel} from '../sm1/ui.js?v=r39';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r26-mayor';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=r37';
@@ -162,7 +162,7 @@ function graphicsFailed(error){
   graphicsMessage.textContent='Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2 หรือโหลดใหม่';
   graphicsRetry.hidden=false;graphicsStatus.hidden=false;const el=get('engine-error');el.hidden=false;el.textContent=graphicsMessage.textContent;
 }
-import('./andaman.js?v=r38').then(({andaman})=>{
+import('./andaman.js?v=r39').then(({andaman})=>{
   islandView=andaman(canvas);
   if(!islandView)throw Error('WebGL 2 unavailable');
   islandView.setQuality(graphicQuality);
@@ -179,6 +179,8 @@ function view() {
 
 const parkingViews=new Map(),parkedGeometry=new WeakMap();let lotCars=[];
 const nativeDpr=Math.min(2,devicePixelRatio||1);
+let reduceLights=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+try{const pref=localStorage.getItem('smcity.reduceLights');if(pref!==null)reduceLights=pref==='1'}catch{}
 let graphicQuality='medium';try{const q=localStorage.getItem('smcity2.graphics');if(['veryHigh','medium','low'].includes(q))graphicQuality=q;}catch{}
 let minDpr=Math.min(nativeDpr,graphicQuality==='low'?0.75:1.25);
 const maxDpr=()=>Math.min(nativeDpr,graphicQuality==='low'?1:2);
@@ -496,7 +498,7 @@ function render(now) {
   const cars=collectCars({...v,w:needed.w,h:needed.h,ox:v.ox-needed.x,oy:v.oy-needed.y},now);
   try{
     islandView.frame(renderMap,planned?planned.curves:curves,v,center,dpr,cars,
-      building||deleting||lotMode,showGrid||building||deleting,engine.getRenderViews().signals,sites,office.data?.signals, !landMode,minute);
+      building||deleting||lotMode,showGrid||building||deleting,engine.getRenderViews().signals,sites,office.data?.signals, !landMode,minute,now,paused||office.open||cloud.open||effects.open||!!staged,reduceLights);
     ctx.resetTransform();ctx.clearRect(0,0,width,height);
     // Air and warp cars are already rendered by islandView; no oversized progress rings.
     if(moodVisible&&!landMode){
@@ -1062,6 +1064,8 @@ office.connect({
  async importBackup(file){if(!ready||staged||skipping||cloudRequest)throw Error('รอให้เกมพร้อมก่อน');await openBackup(file);location.reload();},
  account:()=>openCloudMenu('account'),cloud:()=>openCloudMenu('saves'),land:()=>setMode(landMode?'':'land'),
  nudge(dir){if(dir==='left')yaw+=.10;else if(dir==='right')yaw-=.10;else if(dir==='up')tilt=clampElevation(Math.asin(tilt)+.06);else if(dir==='down')tilt=clampElevation(Math.asin(tilt)-.06);else{yaw=CITY_YAW;tilt=CITY_TILT;}},
+ reducedLights:()=>reduceLights,
+ setReducedLights(value){reduceLights=!!value;try{localStorage.setItem('smcity.reduceLights',reduceLights?'1':'0')}catch{}},
  graphicsQuality:()=>graphicQuality,setGraphicsQuality(q){if(!['veryHigh','medium','low'].includes(q))return false;graphicQuality=q;try{localStorage.setItem('smcity2.graphics',q)}catch{}minDpr=Math.min(nativeDpr,q==='low'?.75:1.25);targetDpr=maxDpr();islandView?.setQuality(q);markDirty();return true;},
  fit:fitIsland,top:()=>get('view-2d').click(),grid:()=>get('grid-toggle').click(),
  lessonCenter:()=>({...center}),lessonFocus(points){if(!points?.length)return;center={x:points.reduce((n,p)=>n+p.x,0)/points.length,y:points.reduce((n,p)=>n+p.y,0)/points.length};},

@@ -1,14 +1,15 @@
 import {cityDay,lightPainter} from '../render/city-day.js?v=r37';
 import {finishAtlas} from './venue-finishes.js?v=r36';
-import {signAtlas} from './city-venues.js?v=r38';
+import {showVertex,showFragment} from './festival-shaders.js?v=r39';
+import {signAtlas} from './city-venues.js?v=r39';
 import {vehicleVisualKind,vehicleDisplayColor} from '../core/vehicle-visuals.js';
 import {fleetBatch} from '../render/fleet-selection.js?v=r31';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
 import {renderDistrict,base,markDirty} from '../render/district.js?v=r37';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r27-graphics';
-import {random,landscape,campusMesh,venueLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r38';
+import {random,landscape,campusMesh,venueLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r39';
 import {signalVisualGroups} from './signal-visuals.js?v=r18';
-import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r38';
+import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r39';
 
 export function andaman(target){
  const canvas=document.createElement('canvas');
@@ -27,11 +28,11 @@ export function andaman(target){
    }
    G.linkProgram(p);if(!G.getProgramParameter(p,G.LINK_STATUS))throw Error(G.getProgramInfoLog(p));
    const loc={};G.useProgram(p);
-   for(const name of ['camera','screen','area','angle','pass','grid','dayCycle'])loc[name]=G.getUniformLocation(p,name);
+   for(const name of ['camera','screen','area','angle','pass','grid','dayCycle','show'])loc[name]=G.getUniformLocation(p,name);
    ['foliage','noiseMap','lightMap','shoreMap','groundMap','still','zMap','moodImage','venueSigns','venueFinishes','districtLights'].forEach((n,i)=>G.uniform1i(G.getUniformLocation(p,n),i));
    return {p,...loc};
  }
- const scene=program(vertex,fragment),sun=program(vertex,shadow);
+ const scene=program(vertex,fragment),sun=program(vertex,shadow),showProgram=program(showVertex,showFragment);
  const aiGlow=program(vertex,`#version 300 es
  precision highp float;
  in vec2 uv;
@@ -147,15 +148,44 @@ export function andaman(target){
      const id=key+'/'+level;
      let batch=campusCache.get(id);
      if(!batch){
-       const mesh=geometry();mesh.load(campusMesh(key,level));
-       const buffer=G.createBuffer();G.bindBuffer(G.ARRAY_BUFFER,buffer);
-       G.enableVertexAttribArray(4);G.vertexAttribPointer(4,4,G.FLOAT,false,16,0);G.vertexAttribDivisor(4,1);
-       batch={mesh,buffer,count:0};campusCache.set(id,batch);
+       const data=campusMesh(key,level),buffer=G.createBuffer();
+       // All three VAOs use the same instance transform buffer.
+       function stream(part){
+         if(!part?.indices.length)return null;
+         const mesh=geometry();mesh.load(part);
+         G.bindBuffer(G.ARRAY_BUFFER,buffer);
+         G.enableVertexAttribArray(4);G.vertexAttribPointer(4,4,G.FLOAT,false,16,0);G.vertexAttribDivisor(4,1);
+         return mesh;
+       }
+       batch={mesh:stream(data),motion:stream(data.motion),rays:stream(data.rays),buffer,count:0};
+       campusCache.set(id,batch);
      }
      batch.count=poses.length/4;
      G.bindBuffer(G.ARRAY_BUFFER,batch.buffer);
      G.bufferData(G.ARRAY_BUFFER,new Float32Array(poses),G.DYNAMIC_DRAW);
      campuses.push(batch);
+   }
+ }
+ let elapsed=0,lastShowTime=null,lastTick=-1,wasReduced=false;
+ function drawShows(v,center,W,H,ratio,night,reduceLights){
+   const p=showProgram;
+   G.useProgram(p.p);
+   G.uniform4f(p.camera,center.x,center.y,v.tilt,Math.sqrt(1-v.tilt*v.tilt));
+   G.uniform4f(p.screen,W,H,v.scale*ratio,v.perspective===false?-1:focalLength(v.h)*ratio);
+   G.uniform2f(p.angle,Math.cos(v.yaw),Math.sin(v.yaw));
+   G.uniform4f(p.show,elapsed,reduceLights?0:elapsed,night,reduceLights?0:1);
+   function draw(part){
+     for(const batch of campuses){
+       const mesh=batch[part];if(!mesh)continue;
+       G.bindVertexArray(mesh.vao);
+       G.drawElementsInstanced(G.TRIANGLES,mesh.count,G.UNSIGNED_INT,0,batch.count);
+     }
+   }
+   draw('motion');
+   if(night>.01){
+     G.depthMask(false);G.enable(G.BLEND);G.blendFunc(G.SRC_ALPHA,G.ONE);
+     draw('rays');
+     G.disable(G.BLEND);G.depthMask(true);
    }
  }
  function drawCampuses(program,pass){
@@ -288,7 +318,7 @@ export function andaman(target){
    G.drawElements(G.TRIANGLES,world.count,G.UNSIGNED_INT,0);
    drawCampuses(sun,6);
  }
- function frame(map,curves,v,center,pixelRatio,cars,edit,showGrid,signals,sites,details,showAI=true,minute=720){
+ function frame(map,curves,v,center,pixelRatio,cars,edit,showGrid,signals,sites,details,showAI=true,minute=720,now=performance.now(),paused=false,reduceLights=false){
    if(G.isContextLost())throw Error('WebGL context lost');
    const {w,h,scale,tilt,yaw}=v;
    const ratio=Math.min(pixelRatio,Math.sqrt(3550000/(w*h)),limit/w,limit/h);
@@ -306,7 +336,13 @@ export function andaman(target){
    const cycle=cityDay(minute);
    const key=[center.x,center.y,yaw,tilt,scale,w,h,showGrid,v.perspective,...cycle].join('/');
    const signalsChanged=updateSignals(signals,sites,details);
-   if(cached===key&&!cars.length&&!moving&&!signalsChanged&&!moodDirty)return;
+   const shows=campuses.some(b=>b.motion||(b.rays&&cycle[2]>.01));
+   if(!paused&&lastShowTime!==null)elapsed+=Math.min(.1,Math.max(0,(now-lastShowTime)/1000));
+   lastShowTime=now;
+   const tick=Math.floor(elapsed*(quality==='low'?20:30));
+   const showChanged=shows&&(lastTick!==tick||wasReduced!==reduceLights);
+   if(cached===key&&!cars.length&&!moving&&!signalsChanged&&!moodDirty&&!showChanged)return;
+   lastTick=tick;wasReduced=reduceLights;
    const dirty=key!==cached;
    G.viewport(0,0,W,H);G.enable(G.DEPTH_TEST);
    if(dirty){
@@ -382,6 +418,7 @@ export function andaman(target){
        G.drawElementsInstanced(G.TRIANGLES,b.mesh.count,G.UNSIGNED_INT,0,b.count);
      }
    }
+   if(shows)drawShows(v,center,W,H,ratio,cycle[2],reduceLights);
    if(showAI)drawAI(details,v,center,W,H,ratio);
    if(first&&G.getError()!==G.NO_ERROR)throw Error('Scene render failed');
    first=false;

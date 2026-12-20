@@ -405,6 +405,9 @@ void main(){
   if(mat==3||mat==4||mat==15)result=room(base,paneUV,paneLight,seedLight,business);
   if(P.z<1.12)result+=dayCycle.z*bounce(P.xy)*(.14+base*.61)*(1.-smoothstep(.06,1.12,P.z));
   if(mat==9)result+=vec3(.02,.29,.39)*dayCycle.z*(.77+.23*noise2d(P.xy*14.));
+  // Festival stone catches warm uplight. Saturated glass has a lit inner rim.
+  if(mat==50)result+=dayCycle.z*C*vec3(.45,.295,.221)*(.83+.17*cos(P.z*7.));
+  if(mat==49)result+=dayCycle.z*(.34*C+.13*vec3(.23,.34,1.))*(.69+.31*abs(N.z));
   if(mat==38)result+=vec3(.27,.23,.134)*dayCycle.z;
   if(pass==3){
    result+=base*.32*dayCycle.z;
