@@ -191,3 +191,15 @@ test('curve preview controls match built road and ledger uses arc length',async(
  assert.ok(c.length>Math.hypot(b.x-a.x,b.y-a.y));
  assert.ok(Math.abs(roadInfo(r.map).length-c.length)<1e-6);
 });
+
+test('oblique junction art and signal positions use finite actual road tangents',async()=>{
+ const {junctionArt,signalSites}=await import('../render/road-art.js');
+ const {edgeCurve}=await import('../play/roads.js');
+ const map={roadLab:true,roadStyle:'smcity',nodes:[{id:1,x:0,y:0},{id:2,x:20,y:0},{id:3,x:40,y:0},{id:4,x:32,y:18}],edges:[{id:1,startNodeId:1,endNodeId:2,roadType:'large'},{id:2,startNodeId:2,endNodeId:3,roadType:'large'},{id:3,startNodeId:2,endNodeId:4,roadType:'small'}],lots:[]};
+ const nodes=new Map(map.nodes.map(n=>[n.id,n])),curves=new Map(map.edges.map(e=>[e.id,edgeCurve(e,nodes.get(e.startNodeId),nodes.get(e.endNodeId))]));
+ const art=junctionArt(map,curves),layout=art.layouts.get(2);
+ assert.equal(layout.ports.length,3);
+ for(const poly of [layout.asphalt,layout.curb]){assert.ok(poly.length>=3);assert.ok(poly.flat().every(Number.isFinite));}
+ const sites=signalSites(map,curves,art).get(2);
+ assert.equal(sites.length,3);assert.ok(sites.every(p=>[p.x,p.y,p.dx,p.dy].every(Number.isFinite)));
+});
