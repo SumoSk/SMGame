@@ -7,7 +7,7 @@ import {fleetBatch} from '../render/fleet-selection.js?v=r31';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
 import {renderDistrict,base,markDirty} from '../render/district.js?v=r37';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r27-graphics';
-import {random,landscape,campusMesh,venueLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=roadlab23';
+import {random,landscape,campusMesh,venueLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=roadlab24';
 import {signalVisualGroups} from './signal-visuals.js?v=r18';
 import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r40';
 
@@ -302,7 +302,10 @@ export function andaman(target){
    }else{
      if(paint.width!==paintSize||paint.height!==paintSize)paint.width=paint.height=paintSize;
      else p.clearRect(0,0,paintSize,paintSize);
-     markDirty();renderDistrict(p,map,curves,paintSize,paintSize,1,paintSize/2-x*k,paintSize/2-y*k,k,1,true,0,false,true);base(p);
+     const groundNodes=map.roadLab?map.nodes.filter(n=>!(n.elevation||0)):map.nodes;
+     const groundIds=map.roadLab?new Set(groundNodes.map(n=>n.id)):null;
+     const groundMap=map.roadLab?{...map,nodes:groundNodes,edges:map.edges.filter(e=>groundIds.has(e.startNodeId)&&groundIds.has(e.endNodeId))}:map;
+     markDirty();renderDistrict(p,groundMap,curves,paintSize,paintSize,1,paintSize/2-x*k,paintSize/2-y*k,k,1,true,0,false,true);base(p);
    }
    upload(4,paint);
    const groups=new Map();
