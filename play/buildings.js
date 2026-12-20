@@ -1,12 +1,12 @@
 import {buildArcTable,projectPointOnCurve,evalCurve} from '../core/math-curves.js?v=gw4ghost';
-import {homeAccess,frontageRuns} from './home-frontage.js?v=roadlab17';
+import {homeAccess,frontageRuns} from './home-frontage.js?v=roadlab18';
 import {CATALOG} from '../core/catalog.js';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
 import {roadFootprints,plotTouchesRoad,frontageRow} from './grid.js?v=roadlab5';
-import {onIsland} from './roads.js?v=roadlab17';
+import {onIsland} from './roads.js?v=roadlab18';
 
-import {lotRect,lotPortal,lotCorners,lotRoadOverlap,lotsOverlap} from './lot-access.js?v=roadlab17';
-export {lotRect,lotPortal,roadEditLotError} from './lot-access.js?v=roadlab17';
+import {lotRect,lotPortal,lotCorners,lotRoadOverlap,lotsOverlap} from './lot-access.js?v=roadlab18';
+export {lotRect,lotPortal,roadEditLotError} from './lot-access.js?v=roadlab18';
 const overlap=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
 export function planBuilding(map,key,p,footprints=roadFootprints(map),moving=null){
  const t=CATALOG[key];if(!t)return {error:'เลือกอาคารก่อน'};
