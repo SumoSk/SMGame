@@ -21,10 +21,10 @@ import { mapOps } from '../render/scenarios.js?v=gw4ghost';
 import { markDirty } from '../render/district.js?v=r37';
 
 import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab5';
-import {demolitionTarget,planDemolition} from './demolition.js?v=junction-lots-2';
-import {lotRect} from './lot-access.js?v=roadlab5';
+import {demolitionTarget,planDemolition} from './demolition.js?v=roadlab6';
+import {lotRect,lotCorners} from './lot-access.js?v=roadlab5';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
-import {buildStraightCurve} from '../core/math-curves.js?v=gw4ghost';
+import {buildStraightCurve,evalCurve} from '../core/math-curves.js?v=gw4ghost';
 import {signalSites,junctionArt} from '../render/road-art.js?v=r18';
 
 import {CATALOG,lotSlots} from '../core/catalog.js';
@@ -629,10 +629,14 @@ function drawGuide(v,dpr) {
       if(!confirmation&&(preview?.point!==hover||preview?.scale!==scale))
         preview={point:hover,scale,target:demolitionTarget(map,hover,Math.min(1,7/scale))};
       const {edge,range,error,lots}=confirmation?.plan.target||preview.target;
-      if(edge)ghost(range.a,range.b,edge.roadType,v,error?'#e5ad42':'#d84949');
+      if(edge?.controlPoints&&!range.bridge){
+        const c=edgeCurve(edge,range.a,range.b),r=halfRoad(edge.roadType)+.19,n=Math.max(8,Math.min(96,Math.ceil(c.length))),points=[];
+        for(const side of [1,-1])for(let i=0;i<=n;i++){const p=evalCurve(c,c.length*(side===1?i:n-i)/n,{});points.push({x:p.x-p.dy*r*side,y:p.y+p.dx*r*side});}
+        worldPolygon(points,v,error?'#e5ad4266':'#e64b4b66',error?'#e5ad42':'#d84949');
+      }else if(edge)ghost(range.a,range.b,edge.roadType,v,error?'#e5ad42':'#d84949');
       for(const lot of lots||[]){
         const {x,y,width:w,height:h}=lotRect(lot);
-        worldPolygon([{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}],v,'#e64b4b66','#d84949');
+        worldPolygon(roadLab?lotCorners(lot).map(([x,y])=>({x,y})):[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}],v,'#e64b4b66','#d84949');
       }
     }
     ctx.restore();return;
