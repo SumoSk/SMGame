@@ -13,14 +13,14 @@ import {verifyRoadLab} from '../sm1/account.js?v=roadlab6';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r37';
 import {cityPanel} from '../sm1/ui.js?v=roadlab2';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
-import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=roadlab11';
+import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=roadlab12';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=r37';
 import {coast} from './phuket-coast.js?v=island4';
 import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
 import { markDirty } from '../render/district.js?v=r37';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab11';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab12';
 import {demolitionTarget,planDemolition} from './demolition.js?v=roadlab6';
 import {lotRect,lotCorners} from './lot-access.js?v=roadlab5';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
@@ -46,7 +46,7 @@ function labStorage(mode,blob){
 }
 const roadLab=new URLSearchParams(location.search).get('roadlab')==='1';
 if(roadLab&&!await verifyRoadLab())throw Error('ห้องทดลองสำหรับบัญชีผู้สร้างเท่านั้น');
-let labBend=0;
+let labBend=0,labOneWay=false;
 if(roadLab){
  const exit=document.createElement('button');exit.textContent='ROAD LAB · กลับเกมหลัก';exit.style.cssText='position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);z-index:10000;background:#6d4218;color:white;border:1px solid #ffc36a;border-radius:8px;padding:8px;font:inherit';
  const leave=()=>{const u=new URL(location.href);u.searchParams.delete('roadlab');location.replace(u.href);};
@@ -56,6 +56,8 @@ if(roadLab){
  bend.style.cssText=exit.style.cssText+';top:calc(env(safe-area-inset-top,0px) + 40px);';
  bend.onclick=()=>{labBend=labBend===0?.3:labBend>0?-.3:0;bend.textContent=labBend===0?'ถนน: อิสระ':labBend>0?'ถนน: โค้งซ้าย':'ถนน: โค้งขวา';preview=null;};
  document.body.append(bend);
+ const direction=document.createElement('button');direction.type='button';direction.textContent='ถนนสองทาง';direction.style.cssText=exit.style.cssText+';top:calc(env(safe-area-inset-top,0px) + 120px);';
+ direction.onclick=()=>{if(staged||confirmation)return;labOneWay=!labOneWay;direction.textContent=labOneWay?'วันเวย์ 2 เลน →':'ถนนสองทาง';direction.setAttribute('aria-pressed',String(labOneWay));preview=null;};document.body.append(direction);
  const save=document.createElement('button');save.type='button';save.textContent='บันทึกห้องทดลอง';save.style.cssText=exit.style.cssText+';top:calc(env(safe-area-inset-top,0px) + 80px);';
  save.onclick=async()=>{save.disabled=true;try{await openCloud();}finally{save.disabled=false;}};document.body.append(save);
  window.addEventListener('storage',e=>{if(e.key==='smcity2.session.v1'||e.key===null)leave();});
@@ -168,7 +170,7 @@ function showQuick(hit,p,signal=null){
  quickTarget={map,point:p,anchor:lot?{x:lot.x,y:lot.y}:signal?{x:signal.x,y:signal.y}:p,id:lot?.id,signal:signal?.id};
  quickMove.hidden=!lot||retiredKind(CATALOG[lot.key].kind);quickInfo.hidden=!lot&&!signal;quickDemolish.hidden=!!hit.error||(!lot&&!edge);
  if(quickInfo.hidden&&quickDemolish.hidden){hideQuick();return;}
- quickName.textContent=lot?CATALOG[lot.key].name:signal?'แยก #'+signal.id:'ถนน '+({small:2,medium:4,large:8}[edge?.roadType]||'')+' เลน';
+ quickName.textContent=lot?CATALOG[lot.key].name:signal?'แยก #'+signal.id:'ถนน '+({small:2,medium:4,large:8,oneway:2}[edge?.roadType]||'')+' เลน';
  quickBox.hidden=false;resetFloat(quickBox);positionFloat(quickBox,quickTarget.anchor,view());
 }
 quickMove.onclick=()=>{const t=quickTarget,l=t&&map.lots.find(l=>l.id===t.id);if(!l||retiredKind(CATALOG[l.key]?.kind)||!ready||staged||skipping)return;setMode('lot');movingLot=l;lotKey=l.key;catalog.hidden=true;get('cancelMoveBuilding').hidden=false;get('dock-idle').hidden=false;hint.textContent='ย้าย'+CATALOG[l.key].name+'ฟรี · เลือกตำแหน่งริมถนน';labeled(get('lot-confirm-yes'),'move','ย้าย');};
@@ -391,7 +393,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=roadlab11', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=roadlab12', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -587,7 +589,7 @@ function rebuildRoads() {
   preview=null;markDirty();const art=junctionArt(map,curves);sites=signalSites(map,curves,art);signalBounds=junctionBounds(art);
 }
 function project(p,v) {if(topDown)return {...projectGround(p.x,p.y,v.ox,v.oy,v.scale,v.tilt,v.yaw),depth:1};return perspectiveProject(p.x,p.y,0,v.w,v.h,v.ox,v.oy,v.scale,v.tilt,v.yaw);}
-function laneType(){return readLane();}
+function laneType(){return roadLab&&labOneWay?'oneway':readLane();}
 function worldLine(a,b,v,color,width=1){
   const p=project(a,v),q=project(b,v);if(p.depth<=0||q.depth<=0)return;
   ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
@@ -713,7 +715,7 @@ function requestDemolition(p){
     names.set(name,(names.get(name)||0)+1);
   }
   const list=Array.from(names,([name,count])=>name+(count>1?' × '+count:'')).join(' · ');
-  const road=edge?'ถนน '+({small:2,medium:4,large:8}[edge.roadType])+' เลน':'';
+  const road=edge?'ถนน '+({small:2,medium:4,large:8,oneway:2}[edge.roadType])+' เลน':'';
   confirmText.textContent=edge?road+(lots.length?' พร้อมอาคาร '+lots.length+' หลัง\n'+list:''):list;
   confirmation={plan};
   confirmPoint=p;confirmBox.classList.add('demolition');labeled(confirmYes,'trash','รื้อถอน');get('road-confirm-icon').textContent='×';get('road-confirm-caption').textContent='ยืนยันการรื้อถอน';
@@ -734,7 +736,7 @@ function requestConstruction(end){
   const q=quote({road},office.data);
   if(q.error){sound('deny');hint.textContent=q.error;return false;}
   sound('snap');hover=end;confirmation={plan,end,type,road};
-  confirmText.textContent='ถนน '+({small:2,medium:4,large:8}[type])+' เลน · '+(roadLab?Number((plan.addedLength+(plan.extraRoad?.length||0)).toFixed(2)):(plan.addedLength+(plan.extraRoad?.length||0)))+' ช่อง · '+money(q.cost);
+  confirmText.textContent='ถนน '+({small:2,medium:4,large:8,oneway:2}[type])+' เลน · '+(roadLab?Number((plan.addedLength+(plan.extraRoad?.length||0)).toFixed(2)):(plan.addedLength+(plan.extraRoad?.length||0)))+' ช่อง · '+money(q.cost);
   confirmPoint=plan.end||end;office.confirm('สร้างถนน',confirmText.textContent,()=>confirmYes.click(),()=>cancelConfirmation());hint.textContent='ตรวจแนวถนน แล้วกดสร้างหรือยกเลิก';
   return true;
 }
