@@ -50,6 +50,15 @@ void main(){
    float dance=sin(t*7.2+aux.y);
    p.x+=aux.z*.021*dance;
    p.z+=aux.z*(.012+.012*cos(t*7.2+aux.y));
+ }else if(effect==13){
+   float walk=t*.67+aux.x;
+   p.x+=sin(walk)*aux.y+aux.z*.028*cos(walk)*sin(walk*12.)*(1.-uv.y);
+   p.z+=.006*abs(cos(walk)*sin(walk*12.));
+ }else if(effect==14){
+   float age=fract(t*.56+aux.y+aux.z);
+   p.x+=aux.x*(.078*sin(age*5.+aux.y*6.)+(uv.x-.5)*(.28+.48*age));
+   p.z+=aux.x*(age+.59*(uv.y-.5));
+   energy=sin(age*3.141593);
  }else if(effect==8){
    energy=.76+.24*lively*sin(beat*7.1+aux.x);
  }else if(effect==9){
@@ -86,6 +95,10 @@ flat in int effect;
 out vec4 frag;
 void main(){
  float night=show.z;
+ if(effect==14){
+   vec2 q=(uv-.5)*2.;
+   frag=vec4(colour,.42*energy*pow(max(0.,1.-dot(q,q)),2.));return;
+ }
  if(effect==9){
    float d=abs(uv.x*2.-1.);
    float beam=(1.-smoothstep(.02,1.,d))*.59+.37*(1.-smoothstep(.0,.22,d));
@@ -115,7 +128,7 @@ void main(){
  }else if(effect==8){
    float bulb=1.-smoothstep(.2,.48,abs(fract(uv.x)-.5));
    c*=energy*(.72+.37*bulb);
- }else if(effect==6||effect==4){
+ }else if(effect==6||effect==4||effect==13){
    c*=mix(.94,.52,night);c+=vec3(.072,.024,.086)*night;
  }else{
    c*=mix(.87,1.1,night)*energy;

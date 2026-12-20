@@ -29,7 +29,7 @@ test('8 venues at 4 levels fit their original buildable area, with finite triang
    for(let j=0;j<v.length;j+=12){
     const [x,y,z]=v.subarray(j,j+3);
     materials.add(v[j+9]);
-    assert.ok(Math.abs(x)<=w/2+.0001&&y>=back-.0001&&y<=front+.0001&&z>=0&&z<2,
+    assert.ok(Math.abs(x)<=w/2+.0001&&y>=back-.0001&&y<=front+.0001&&z>=0&&z<(k==='restaurant_large'?2.6:2),
       [k,lod,x,y,z].join(' '));
    }
    if(lod===3)assert.ok(materials.has(11)&&materials.has(15)&&materials.has(t.kind==='restaurant'?33:37));
@@ -56,7 +56,7 @@ test('mixed district still emits every non-campus building',()=>{
  for(const t of Object.values(CATALOG)){
   const batches=new Map();
   const {vertices}=landscape({nodes:[],edges:[],lots:[{id:1,key:t.key,x:0,y:0,angle:0}],naturalOnly:true},0,0,25,1,false,false,batches);
-  assert.equal(batches.has(t.key),targets.includes(t)||['park','pub'].includes(t.kind)||(t.kind==='home'&&t.key!=='home_mahanakhon'),t.key);
+  assert.equal(batches.has(t.key),targets.includes(t)||['park','pub','shop'].includes(t.kind)||(t.kind==='home'&&t.key!=='home_mahanakhon'),t.key);
   assert.ok((vertices.length||batches.size)&&vertices.every(Number.isFinite),t.key);
  }
 });

@@ -1,5 +1,6 @@
 import {parkingMedian} from '../render/parking-lot.js?v=r37';
-import {venues,drawVenue} from './city-venues.js?v=r40';
+import {venues,drawVenue} from './city-venues.js?v=r41';
+import {isHighStreet} from './high-street.js?v=r41';
 import {isResidence} from './residences.js?v=r40';
 import {isFestival} from './festival.js?v=r39';
 import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js';
@@ -155,7 +156,7 @@ function block(m,x,y,z,w,d,f,r,kind,detail){
    m.box(x,y+j*d*.49,t,w,.055,.13,C);m.box(x+j*w*.49,y,t,.055,d,.13,C);
  }
  // Separate the lobby and roofline from residential or office floors.
- const trim=kind==='casino'?0xff997c:kind==='office'?0xaddcef:kind==='shop'?0xffca73:0xffdeb0;
+ const trim=kind==='casino'?0xff997c:kind==='office'?0xaddcef:0xffdeb0;
  const lobby=Math.min(w*.487,1.15);
  for(const side of [-1,1]){
   const v=y+side*(d/2+.042);
@@ -544,16 +545,6 @@ function shrub(m,x,y,z,size,leaf,flower=0){
 function starterGarden(m,l,kind){
  const r=random(seedAt(l.id,681)),petal=[0xec507a,0xffab43,0xfff6c9,0xea739d][Math.floor(r()*4)];
  const foliage=[0x52772d,0x6c9431,0x457035];
- const shop=kind==='shop';
- if(shop){
-   const tint=0x257567;
-   // Canopy over the shopfront, ending before the parking bank at y=-.22.
-   const a=-.58,b=.79,y=-.223;
-   m.quad([a,-.38,.52],[b,-.38,.52],[b,y,.45],[a,y,.45],[0,.42,.91],tint,14);
-   m.quad([a,y,.45],[b,y,.45],[b,y,.39],[a,y,.39],[0,1,0],tint,14);
-   m.box(.22,-.30,.015,.33,.025,.38,0x284149);
-   m.box(.22,-.28,.02,.014,.019,.37,0xe3dbc4);
- }
  if(kind==='office'||kind==='hotel'){
    // A planted ledge on one upper-floor bay, including the visible rear facade.
    for(const side of [-1,1]){
@@ -596,6 +587,12 @@ function frontageGarden(m,t,detail){
 export function campusMesh(key,lod){
  const m=new Mesh();
  if(key==='home_grand'&&lod>0){m.motion=new Mesh();if(lod>=2)m.rays=new Mesh()}
+ const t=CATALOG[key];
+ if(isHighStreet(t)){
+   const animatedTrim=t.modelTier===3&&lod>0;
+   if(animatedTrim||(lod>=2&&t.kind==='shop'&&!t.compactCottage))m.motion=new Mesh();
+   if(lod>=2&&(t.kind==='restaurant'||animatedTrim))m.rays=new Mesh();
+ }
  if(isFestival(CATALOG[key])){m.motion=new Mesh();m.rays=new Mesh()}
  drawVenue(m,CATALOG[key],lod>=2,lod===3,shrub,tree,palm,random(1927),lod===0);
  return {...m.end(),motion:m.motion?.end(),rays:m.rays?.end()};
@@ -619,9 +616,15 @@ function building(m,l,detail,close,radius,instances,lod){
  }
  if(venues.has(k)||isResidence(t)){
   if(lod>=2&&!t.compactCottage)frontageGarden(m,t,lod===3);
-  if(k==='factory'||k==='restaurant'||isFestival(t)||isResidence(t)){
+  if(k==='factory'||isHighStreet(t)||isFestival(t)||isResidence(t)){
    const mid=t.compactCottage?-.86:((t.parkingZoneDepth??6.5)+t.frontageV-.465-d)*.5;
    m.light(0,mid,t.compactCottage?.87:2.51,tone,.86);
+   if(isHighStreet(t)&&t.modelTier===3){
+    for(const s of [-1,1]){
+     m.light(s*1.897,mid+.887,2.154,k==='shop'?1:0,.79);
+     m.light(s*2.328,mid-.381,1.577,2,.472);
+    }
+   }
    if(!t.compactCottage){
     for(const s of [-1,1])m.light(s*w*.246,mid,1.936,tone,.7);
     if(lod>=2){
@@ -793,7 +796,7 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
    const w=t.plotWidth,h=t.plotHeight,turn=Math.abs(sin(l.angle))>.5;
    reserve(l.x,l.y,turn?h:w,turn?w:h);
    // Reserve first. Allow room for the castle and the projected sky show.
-   if(venues.has(t.kind)&&!near(l.x,l.y,.5*Math.hypot(w,h)+(isFestival(t)?14:6)))continue;
+   if(venues.has(t.kind)&&!near(l.x,l.y,.5*Math.hypot(w,h)+(isFestival(t)?14:isHighStreet(t)&&t.modelTier===3?8:6)))continue;
    // Keep tall residential silhouettes visible even at shallow tilt.
    if(isResidence(t)&&!near(l.x,l.y,.5*Math.hypot(w,h)+(t.key==='home_grand'?15:8)))continue;
    building(m,l,rich,rich&&radius<66&&!edit,radius,instances,lod);

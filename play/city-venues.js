@@ -1,11 +1,12 @@
+import {isHighStreet,highStreet} from './high-street.js?v=r41';
 import {isResidence,drawResidence,residentialBounds} from './residences.js?v=r40';
 import {drawFestival,isFestival} from './festival.js?v=r39';
-import {drawCampus} from './campus.js?v=r38';
+import {drawCampus} from './campus.js?v=r41';
 import {finish} from './venue-finishes.js?v=r36';
 // R39 venues. Axes: x across frontage, y from garden to street, z up.
 // 8 m per world unit, matching the R34 tower terrace and a .56-unit sedan.
 export const METRE=.125;
-export const venues=new Set(['factory','restaurant','mall','pub','park']);
+export const venues=new Set(['shop','factory','restaurant','mall','pub','park']);
 const labels=['WORKS','ASSEMBLY','GALLERIA','GRAND MALL','CAFE','KITCHEN','FOOD GARDEN','VELVET','LOCAL PUB','LIVE HOUSE','NOVA','BAR'];
 const ivory=0xf3ebd9,concrete=0xbeb9aa,ink=0x233340,bronze=0xb77b43,gold=0xefbd6d,
  glass=0x458597,teal=0x1b5364,navy=0x164c80,wood=0xa36339,warm=0xffdf99,plum=0x322442,
@@ -33,7 +34,8 @@ export function drawVenue(m,t,detail,close,shrub,tree,palm,rng,distant=false){
  const {w,back,front}=venueBounds(t),d=front-back,L=-w/2,R=w/2;
  const tier=t.compactCottage?0:t.modelTier,mini=tier===0,large=tier===3;
  if(isFestival(t))return drawFestival(m,t,{w,back,front},distant?0:close?3:detail?2:1,shrub,tree,rng);
- if(t.kind==='factory'||t.kind==='restaurant'){
+ if(isHighStreet(t))return highStreet(m,t,{w,back,front},distant?0:close?3:detail?2:1,shrub,palm,rng);
+ if(t.kind==='factory'){
   const lod=distant?0:close?3:detail?2:1;
   drawCampus(m,t,{w,back,front},lod,shrub,tree,palm,rng);
   return;
