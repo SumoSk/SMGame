@@ -1,9 +1,15 @@
-import {roadAt,removalRange,planRemoveRoad} from './roads.js?v=junction-lots-2';
-import {lotRect} from './lot-access.js?v=junction-lots-2';
+import {CATALOG} from '../core/catalog.js';
+import {roadAt,removalRange,planRemoveRoad} from './roads.js?v=roadlab5';
+import {lotRect} from './lot-access.js?v=roadlab5';
 
 // Use the ground footprint before the road's extra touch tolerance.
 export function demolitionTarget(map,p,radius=.2){
   for(const lot of map.lots){
+    if(map.roadLab){
+      const dx=p.x-lot.x,dy=p.y-lot.y,c=Math.cos(lot.angle),s=Math.sin(lot.angle),t=CATALOG[lot.key];
+      if(Math.abs(dx*c+dy*s)<t.plotWidth/2&&Math.abs(-dx*s+dy*c)<t.plotHeight/2)return {lots:[lot]};
+      continue;
+    }
     const r=lotRect(lot);
     if(p.x>=r.x&&p.x<r.x+r.width&&p.y>=r.y&&p.y<r.y+r.height)return {lots:[lot]};
   }
