@@ -1,5 +1,6 @@
 import {parkingMedian} from '../render/parking-lot.js?v=r37';
-import {venues,drawVenue} from './city-venues.js?v=r39';
+import {venues,drawVenue} from './city-venues.js?v=r40';
+import {isResidence} from './residences.js?v=r40';
 import {isFestival} from './festival.js?v=r39';
 import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js';
 // SM CITY II · world-space scenery. All coordinates remain in simulation units.
@@ -122,23 +123,6 @@ function palm(m,x,y,z,s,r){
    m.quad(v(0,-.015,h),v(0,.015,h),v(d*.46,.112,p),v(d*.46,-.112,p),[0,0,1],col,2);
    m.quad(v(d*.46,-.112,p),v(d*.46,.112,p),v(d,.01,k),v(d,-.01,k),[dx*.60,dy*.60,.80],col,2);
  }
-}
-function villa(m,x,y,z,w,d,r,col){
- const roof=[0xc26437,0x53738b,0xb45232,0x405e73][Math.floor(r()*4)];
- m.box(x,y,z,w,d,.56,col,3);
- m.box(x,y,z+.55,w+.16,d+.16,.055,0xf6eee3);
- const l=w*.54,b=d*.57,h=z+.61,H=h+.31;
- for(const j of [-1,1]){
-   m.quad([x-l,y+j*b,h],[x+l,y+j*b,h],[x+l*.42,y,H],[x-l*.42,y,H],[0,j*.42,.90],roof,5,w,d*.55);
-   m.quad([x+j*l,y-b,h],[x+j*l,y+b,h],[x+j*l*.42,y,H],[x+j*l*.42,y,H],[j*.56,0,.83],roof,5,d,w*.35);
- }
- m.box(x,y,H,.92*l,.05,.035,roof);
- m.box(x-.24*w,y+d*.5,z,.285,.06,.47,0x674c37);
- m.box(x-.24*w,y+d*.57,z+.46,.54,.28,.04,0xf2e7d1);
- for(const side of [-1,1])m.box(x-.24*w+.189*side,y+d*.5+.028,z+.314,.038,.051,.082,0xffdfa5,11);
- m.box(x+w*.239,y+d*.519,z+.063,w*.363,.068,.054,0xe4d1ae);
- m.box(x+w*.239,y+d*.526,z+.408,w*.388,.117,.031,0x725441);
- for(let i=0;i<4;i++)shrub(m,x+w*(.112+.086*i),y+d*.533,z+.107,.102,0x568241,i%2?0xe28268:0);
 }
 function block(m,x,y,z,w,d,f,r,kind,detail){
  const h=.56*f,C=[0xf4ebdc,0xe2dac6,0xe8ded0,0xc9c8bb,0xe0d3bf,0xfff9e9][Math.floor(r()*6)];
@@ -569,10 +553,6 @@ function starterGarden(m,l,kind){
    m.quad([a,y,.45],[b,y,.45],[b,y,.39],[a,y,.39],[0,1,0],tint,14);
    m.box(.22,-.30,.015,.33,.025,.38,0x284149);
    m.box(.22,-.28,.02,.014,.019,.37,0xe3dbc4);
- }else if(kind==='home'){
-   for(const x of [-.71,-.26])m.box(x,-.257,0,.033,.034,.478,0x80563a);
-   m.box(.46,-.302,.093,.64,.089,.075,0xb46943);
-   for(let i=0;i<3;i++)shrub(m,.25+i*.21,-.326,.155,.166,foliage[i],i!==1?petal:0);
  }
  if(kind==='office'||kind==='hotel'){
    // A planted ledge on one upper-floor bay, including the visible rear facade.
@@ -611,10 +591,11 @@ function frontageGarden(m,t,detail){
   m.box(x,y,.152,.096,.096,.035,0xffdfa2,11,0xaf8a50);
  }
 }
-// These two building families reuse one local-space buffer per model and LOD.
+// These building families reuse one local-space buffer per model and LOD.
 // Lights stay in world space so the street and parking atlas can be reused.
 export function campusMesh(key,lod){
  const m=new Mesh();
+ if(key==='home_grand'&&lod>0){m.motion=new Mesh();if(lod>=2)m.rays=new Mesh()}
  if(isFestival(CATALOG[key])){m.motion=new Mesh();m.rays=new Mesh()}
  drawVenue(m,CATALOG[key],lod>=2,lod===3,shrub,tree,palm,random(1927),lod===0);
  return {...m.end(),motion:m.motion?.end(),rays:m.rays?.end()};
@@ -625,7 +606,7 @@ function building(m,l,detail,close,radius,instances,lod){
  m.at(l.x,l.y,l.angle);
  // All 41 plots share gate and parking illumination. Coordinates are local
  // to the rotated plot, including the undercroft and the hotel forecourt.
- const tone=k==='pub'?2:k==='office'||k==='factory'?1:k==='mall'||k==='shop'?3:0;
+ const tone=k==='pub'||l.key==='home_grand'?2:k==='office'||k==='factory'?1:k==='mall'||k==='shop'?3:0;
  const curb=(t.stackedParking?t.frontageV:t.parkingAisle)-d/2;
  const landing=t.compactCottage?-.30:t.stackedParking?curb-.72:curb-t.parkingRowOffset-.67;
  m.light(0,landing,t.compactCottage?1.44:2.24,tone,.92);
@@ -636,10 +617,10 @@ function building(m,l,detail,close,radius,instances,lod){
   for(const aisle of (t.stackedParking&&t.parkingRearAisle!==t.parkingAisle?[t.parkingRearAisle,t.parkingAisle]:[t.parkingAisle]))
    for(let i=0;i<n;i++)m.light(w*((i+.5)/n-.5),aisle-d/2,2.63,3,.78);
  }
- if(venues.has(k)){
+ if(venues.has(k)||isResidence(t)){
   if(lod>=2&&!t.compactCottage)frontageGarden(m,t,lod===3);
-  if(k==='factory'||k==='restaurant'||isFestival(t)){
-   const mid=t.compactCottage?-.86:(t.parkingZoneDepth+t.frontageV-.465-d)*.5;
+  if(k==='factory'||k==='restaurant'||isFestival(t)||isResidence(t)){
+   const mid=t.compactCottage?-.86:((t.parkingZoneDepth??6.5)+t.frontageV-.465-d)*.5;
    m.light(0,mid,t.compactCottage?.87:2.51,tone,.86);
    if(!t.compactCottage){
     for(const s of [-1,1])m.light(s*w*.246,mid,1.936,tone,.7);
@@ -660,8 +641,7 @@ function building(m,l,detail,close,radius,instances,lod){
  if(detail&&!t.compactCottage&&radius<122)frontageGarden(m,t,close);
  if(l.key==='home_mahanakhon'){mahanakhon(m,detail);return;}
  if(t.compactCottage){
-   if(k==='home')villa(m,0,-.83,.015,2.03,1.02,r,0xf1e6d2);
-   else block(m,0,-.83,.015,2.13,1.04,2,r,k,detail);
+   block(m,0,-.83,.015,2.13,1.04,2,r,k,detail);
    if(close)starterGarden(m,l,k);
    else if(detail){
      tree(m,1.24,-.94,0,.51,r);
@@ -814,6 +794,8 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
    reserve(l.x,l.y,turn?h:w,turn?w:h);
    // Reserve first. Allow room for the castle and the projected sky show.
    if(venues.has(t.kind)&&!near(l.x,l.y,.5*Math.hypot(w,h)+(isFestival(t)?14:6)))continue;
+   // Keep tall residential silhouettes visible even at shallow tilt.
+   if(isResidence(t)&&!near(l.x,l.y,.5*Math.hypot(w,h)+(t.key==='home_grand'?15:8)))continue;
    building(m,l,rich,rich&&radius<66&&!edit,radius,instances,lod);
  }
  // Stable world seeds, clustered groves, and an empty construction corridor.

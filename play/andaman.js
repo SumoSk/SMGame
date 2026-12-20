@@ -1,15 +1,15 @@
 import {cityDay,lightPainter} from '../render/city-day.js?v=r37';
 import {finishAtlas} from './venue-finishes.js?v=r36';
-import {showVertex,showFragment} from './festival-shaders.js?v=r39';
-import {signAtlas} from './city-venues.js?v=r39';
+import {showVertex,showFragment} from './festival-shaders.js?v=r40';
+import {signAtlas} from './city-venues.js?v=r40';
 import {vehicleVisualKind,vehicleDisplayColor} from '../core/vehicle-visuals.js';
 import {fleetBatch} from '../render/fleet-selection.js?v=r31';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
 import {renderDistrict,base,markDirty} from '../render/district.js?v=r37';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r27-graphics';
-import {random,landscape,campusMesh,venueLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r39';
+import {random,landscape,campusMesh,venueLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r40';
 import {signalVisualGroups} from './signal-visuals.js?v=r18';
-import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r39';
+import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r40';
 
 export function andaman(target){
  const canvas=document.createElement('canvas');
@@ -157,7 +157,7 @@ export function andaman(target){
          G.enableVertexAttribArray(4);G.vertexAttribPointer(4,4,G.FLOAT,false,16,0);G.vertexAttribDivisor(4,1);
          return mesh;
        }
-       batch={mesh:stream(data),motion:stream(data.motion),rays:stream(data.rays),buffer,count:0};
+       batch={neonOnly:key==='home_grand',mesh:stream(data),motion:stream(data.motion),rays:stream(data.rays),buffer,count:0};
        campusCache.set(id,batch);
      }
      batch.count=poses.length/4;
@@ -340,7 +340,9 @@ export function andaman(target){
    if(!paused&&lastShowTime!==null)elapsed+=Math.min(.1,Math.max(0,(now-lastShowTime)/1000));
    lastShowTime=now;
    const tick=Math.floor(elapsed*(quality==='low'?20:30));
-   const showChanged=shows&&(lastTick!==tick||wasReduced!==reduceLights);
+   // A district with only residential lights can reuse its daytime frame.
+   const animate=shows&&campuses.some(b=>b.motion&&(!b.neonOnly||(cycle[2]>.01&&!reduceLights)));
+   const showChanged=(animate&&lastTick!==tick)||(shows&&wasReduced!==reduceLights);
    if(cached===key&&!cars.length&&!moving&&!signalsChanged&&!moodDirty&&!showChanged)return;
    lastTick=tick;wasReduced=reduceLights;
    const dirty=key!==cached;

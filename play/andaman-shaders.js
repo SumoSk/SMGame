@@ -251,7 +251,32 @@ void main(){
  float vis=shade(L),nd=max(0.,dot(N,sun)),ao=1.;
  vec3 view=vec3(angle.y*camera.w,angle.x*camera.w,camera.z);
  
- if(mat==1){
+ if(mat==51||mat==54){
+   // Repeated palace lancets with a radial fanlight or straight residential
+   // windows. Fade fine mullions as a bay shrinks to a few screen pixels.
+   vec2 v=fract(uv),u=vec2(v.x-.5,v.y);
+   float arch=mat==51?1.:0.;
+   float radius=length(vec2(u.x,2.13*max(0.,u.y-.715)));
+   float edge=max(mix(abs(u.x)-.463,radius-.348,arch),max(.079-u.y,u.y-.934));
+   float aa=clamp(fwidth(uv.x)*.54,.008,.13);
+   float opening=1.-smoothstep(-aa,aa,edge);
+   vec3 trim=mix(c,vec3(.85,.62,.316),1.-smoothstep(.014,.042,abs(edge-.037)));
+   float frame=min(abs(u.x),min(abs(u.y-.705),abs(u.y-.343)));
+   if(mat==51&&u.y>.715)frame=min(frame,abs(abs(u.x)-(u.y-.715)*2.13)*.63);
+   float bars=(1.-smoothstep(.008,.019+aa,frame))*(1.-smoothstep(.034,.166,aa));
+   float seed=hash(floor(uv)+floor(3.2*P.z-uv.y)*vec2(.138,.717));
+   vec3 sky=mix(vec3(.061,.128,.161),vec3(.362,.605,.687),.25+.62*v.y);
+   sky+=.152*(1.-smoothstep(.01,.165,abs(u.x-.529*v.y+.19)));
+   vec3 glow=mix(vec3(.89,.428,.155),vec3(1.,.906,.583),.47+.38*seed+.13*cos(9.*v.x));
+   vec3 pane=mix(sky,glow*(.76+.24*v.y),dayCycle.z);
+   pane=mix(pane,vec3(.294,.175,.081),bars*.843);
+   vec3 wall=weather(lit(trim,nd,vis))+trim*vec3(.45,.295,.221)*dayCycle.z;
+   frag=vec4(mix(wall,pane,opening),1.);return;
+ }else if(mat==52){
+   c+=.116*pow(max(0.,dot(N,normalize(view+sun))),11.);
+ }else if(mat==53){
+   c=mix(c,vec3(.372,.71,.767),.47)+.135*pow(1.-abs(dot(N,view)),2.);
+ }else if(mat==1){
    float l=texture(foliage,uv).r;
    // N.xy carries each crown card's horizontal axis. Light the high, sun-facing leaves.
    float facing=dot(N.xy,sun.xy)*(uv.x-.5);
@@ -406,6 +431,7 @@ void main(){
   if(P.z<1.12)result+=dayCycle.z*bounce(P.xy)*(.14+base*.61)*(1.-smoothstep(.06,1.12,P.z));
   if(mat==9)result+=vec3(.02,.29,.39)*dayCycle.z*(.77+.23*noise2d(P.xy*14.));
   // Festival stone catches warm uplight. Saturated glass has a lit inner rim.
+  if(mat==52||mat==53)result+=C*vec3(.195,.386,.445)*dayCycle.z;
   if(mat==50)result+=dayCycle.z*C*vec3(.45,.295,.221)*(.83+.17*cos(P.z*7.));
   if(mat==49)result+=dayCycle.z*(.34*C+.13*vec3(.23,.34,1.))*(.69+.31*abs(N.z));
   if(mat==38)result+=vec3(.27,.23,.134)*dayCycle.z;

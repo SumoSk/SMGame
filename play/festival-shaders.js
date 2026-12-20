@@ -1,4 +1,4 @@
-import {DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r39';
+import {DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r40';
 // R39. Each show uses cached, instanced geometry, independent of the world atlas.
 // aux carries a pivot or motion parameters. The shadow/terrain pass stays static.
 export const showVertex=`#version 300 es
@@ -25,6 +25,7 @@ void main(){
  float t=show.x+seed, beat=show.y+seed, lively=show.w;
  mat2 lot=mat2(pose.z,pose.w,-pose.w,pose.z);
  mat2 view=mat2(angle.x,angle.y,-angle.y,angle.x);
+ if(effect==11||effect==12)uv.x+=aux.x;
  if(effect==7&&aux.y>0.)uv.x=aux.x+uv.x*aux.y;
  if(effect==1||effect==2){
    // Wheel rim rotates as a rigid assembly. Cabins only translate.
@@ -96,7 +97,15 @@ void main(){
    frag=vec4(colour,night*energy*(halo+.22*max(0.,1.-min(p.x,p.y)*38.)*max(0.,1.-length(p))));return;
  }
  vec3 c=colour;
- if(effect==7){
+ if(effect==11||effect==12){
+   float d=abs(fract(uv.x*.217-show.y*.347)-.5);
+   float pulse=show.w*(1.-smoothstep(.018,.184,d));
+   if(effect==12){
+     float halo=1.-smoothstep(.0,.5,abs(uv.y-.5));
+     frag=vec4(c,halo*halo*night*(.48+.26*pulse));return;
+   }
+   c=mix(c*.72,c*(.93+.33*pulse)+vec3(.48*pulse),night);
+ }else if(effect==7){
    float x=uv.x*6.2831853,theta=show.y;
    float wave=uv.y-.48-.19*sin(x+theta*1.42)-.078*sin(x*2.2-theta*1.32);
    float glow=1.-smoothstep(.008,.106,abs(wave));

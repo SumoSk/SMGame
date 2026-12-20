@@ -1,3 +1,4 @@
+import {isResidence,drawResidence,residentialBounds} from './residences.js?v=r40';
 import {drawFestival,isFestival} from './festival.js?v=r39';
 import {drawCampus} from './campus.js?v=r38';
 import {finish} from './venue-finishes.js?v=r36';
@@ -22,11 +23,13 @@ export function signAtlas(){
  return c;
 }
 export function venueBounds(t){
+ if(isResidence(t))return residentialBounds(t);
  if(t.compactCottage)return {w:2.89,back:-1.45,front:-.24};
  const half=t.plotHeight/2;
  return {w:t.plotWidth-1.91,back:t.parkingZoneDepth+.06-half,front:t.frontageV-.465-half};
 }
 export function drawVenue(m,t,detail,close,shrub,tree,palm,rng,distant=false){
+ if(isResidence(t))return drawResidence(m,t,distant?0:close?3:detail?2:1,shrub,tree,palm,rng);
  const {w,back,front}=venueBounds(t),d=front-back,L=-w/2,R=w/2;
  const tier=t.compactCottage?0:t.modelTier,mini=tier===0,large=tier===3;
  if(isFestival(t))return drawFestival(m,t,{w,back,front},distant?0:close?3:detail?2:1,shrub,tree,rng);
