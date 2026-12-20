@@ -24,6 +24,7 @@ export const labels={home:'บ้าน',work:'ที่ทำงาน',office:
 export function quota(key,d){
  if(!CATALOG[key]||retiredKind(CATALOG[key].kind))return {cost:0,remaining:0,requires:''};
  const t=CATALOG[key],chain=CHAINS[t.kind],i=chain.indexOf(key);
+ if(d.roadLab===true)return {cost:0,remaining:Infinity,requires:''};
  return {cost:key==='home_mahanakhon'&&d.freeTower>0?0:t.cost,
    remaining:i?d.quota[key]||0:Infinity,requires:i?CATALOG[chain[i-1]].name:''};
 }
@@ -64,6 +65,7 @@ export function quote(action,d){
  if(!action)return {cost:0};
  const {lot,road,move}=action;
  let cost=0,rect;
+ if(d.roadLab===true){if(road&&(!Object.hasOwn(RATES,road.type)||!Number.isFinite(road.length)||road.length<=0||![road.a?.x,road.a?.y,road.b?.x,road.b?.y].every(Number.isFinite)))return {error:'ข้อมูลถนนไม่ถูกต้อง'};if((lot||move)&&(!CATALOG[(lot||move).key]||retiredKind(CATALOG[(lot||move).key].kind)))return {error:'อาคารไม่ถูกต้อง'};return {cost:0};}
  if(move){
   if(!CATALOG[move.key]||retiredKind(CATALOG[move.key].kind))return {error:'ไม่สามารถย้ายอาคารนี้'};
   rect=lotRect(move);
@@ -117,7 +119,8 @@ export function newLedger(map,start=360){
  }
  for(const chain of Object.values(CHAINS))for(let i=1;i<chain.length;i++)
   quota[chain[i]]=Math.max(0,(counts[chain[i-1]]||0)-(counts[chain[i]]||0));
- return {version:1,money:500000,quota,opened,purchased:0,roadUpkeep:info.upkeep,
+ if(map.roadLab===true)for(const id of landPlots())opened.add(id);
+ return {version:1,roadLab:map.roadLab===true,money:map.roadLab===true?1000000000:500000,quota,opened,purchased:0,roadUpkeep:info.upkeep,
   freeTower:0,ai:0,cars:0,level:1,peak:0,gifts:[],start,now:start,official:100,factor:1,
   current:{...newDay(start),openingMoney:500000},history:[],news:[],issues:new Map(),people:new Map(),nextId:1};
 }
@@ -128,7 +131,7 @@ export function purchase(d,a){
  const q=quote(a,d);if(q.error)return q;
  if(a?.lot){
   const key=a.lot.key,chain=CHAINS[CATALOG[key].kind],i=chain.indexOf(key);
-  if(i)d.quota[key]--;
+  if(i&&d.roadLab!==true)d.quota[key]--;
   if(key==='home_mahanakhon'&&d.freeTower)d.freeTower--;
   if(chain[i+1])d.quota[chain[i+1]]=(d.quota[chain[i+1]]||0)+1;
  }
