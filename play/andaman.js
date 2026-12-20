@@ -1,14 +1,14 @@
 import {cityDay,lightPainter} from '../render/city-day.js?v=r37';
 import {finishAtlas} from './venue-finishes.js?v=r36';
-import {signAtlas} from './city-venues.js?v=r37';
+import {signAtlas} from './city-venues.js?v=r38';
 import {vehicleVisualKind,vehicleDisplayColor} from '../core/vehicle-visuals.js';
 import {fleetBatch} from '../render/fleet-selection.js?v=r31';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
 import {renderDistrict,base,markDirty} from '../render/district.js?v=r37';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r27-graphics';
-import {random,landscape,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r37';
+import {random,landscape,campusMesh,venueLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r38';
 import {signalVisualGroups} from './signal-visuals.js?v=r18';
-import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r37';
+import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r38';
 
 export function andaman(target){
  const canvas=document.createElement('canvas');
@@ -139,6 +139,33 @@ export function andaman(target){
    }};
  }
  const world=geometry();
+ // Keep one copy of each campus mesh on the GPU. Only transforms change on pan.
+ const campusCache=new Map(),campuses=[];
+ function loadCampuses(groups,level){
+   campuses.length=0;
+   for(const [key,poses] of groups){
+     const id=key+'/'+level;
+     let batch=campusCache.get(id);
+     if(!batch){
+       const mesh=geometry();mesh.load(campusMesh(key,level));
+       const buffer=G.createBuffer();G.bindBuffer(G.ARRAY_BUFFER,buffer);
+       G.enableVertexAttribArray(4);G.vertexAttribPointer(4,4,G.FLOAT,false,16,0);G.vertexAttribDivisor(4,1);
+       batch={mesh,buffer,count:0};campusCache.set(id,batch);
+     }
+     batch.count=poses.length/4;
+     G.bindBuffer(G.ARRAY_BUFFER,batch.buffer);
+     G.bufferData(G.ARRAY_BUFFER,new Float32Array(poses),G.DYNAMIC_DRAW);
+     campuses.push(batch);
+   }
+ }
+ function drawCampuses(program,pass){
+   if(!campuses.length)return;
+   G.uniform1i(program.pass,pass);
+   for(const {mesh,count} of campuses){
+     G.bindVertexArray(mesh.vao);
+     G.drawElementsInstanced(G.TRIANGLES,mesh.count,G.UNSIGNED_INT,0,count);
+   }
+ }
  const aiMesh=geometry(),aiInstances=G.createBuffer();
  aiMesh.load({vertices:new Float32Array([[-1.15,-1.15],[1.15,-1.15],[1.15,1.15],[-1.15,1.15]].flatMap(([x,y])=>[x,y,.035,0,0,1,0,0,0,0,x,y])),indices:new Uint32Array([0,1,2,0,2,3])});
  G.bindBuffer(G.ARRAY_BUFFER,aiInstances);
@@ -223,14 +250,17 @@ export function andaman(target){
    // Rotation alone must not flip the geometry detail level at each threshold.
    const threshold=quality==='veryHigh'?225:148;
    const detail=quality==='low'?0:span<threshold*(atlas?(atlas.detail?1.12:.88):1)?1:0;
-   const covered=atlas&&atlas.detail===detail&&atlas.d<Math.max(20,span*2.65)&&
+   // Double architectural detail range independently of tree density and shadows.
+   const buildingDetail=quality!=='low'&&span<2*threshold*(atlas?(atlas.buildingDetail?1.12:.88):1);
+   const level=venueLevel(span*.775,buildingDetail,edit,atlas?.level);
+   const covered=atlas&&atlas.level===level&&atlas.buildingDetail===buildingDetail&&atlas.detail===detail&&atlas.d<Math.max(20,span*2.65)&&
      Math.max(Math.abs(x0-atlas.x),Math.abs(x1-atlas.x),Math.abs(y0-atlas.y),Math.abs(y1-atlas.y))<atlas.d*.494;
    const sameWorld=covered&&atlas.map===map&&atlas.edit===edit;
    if(sameWorld)return;
    if(!sameWorld){
    if(!covered){
      const d=Math.max(19,span*1.55),x=(x0+x1)/2,y=(y0+y1)/2;
-     atlas={x,y,d,detail};
+     atlas={x,y,d,detail,level,buildingDetail};
      upload(3,coastline(x,y,d));
    }
    atlas.map=map;atlas.edit=edit;cached='';
@@ -245,8 +275,10 @@ export function andaman(target){
      markDirty();renderDistrict(p,map,curves,paintSize,paintSize,1,paintSize/2-x*k,paintSize/2-y*k,k,1,true,0,false,true);base(p);
    }
    upload(4,paint);
-   const geometry=landscape(map,x,y,d*.5,detail,edit,quality!=='low');
+   const groups=new Map();
+   const geometry=landscape(map,x,y,d*.5,detail,edit,quality!=='low',groups,level,buildingDetail);
    world.load(geometry);
+   loadCampuses(groups,level);
    upload(10,paintLights(geometry.lights,x,y,d));
    }
    const {x,y,d}=atlas;cached='';
@@ -254,7 +286,7 @@ export function andaman(target){
    G.depthFunc(G.LESS);G.clear(G.DEPTH_BUFFER_BIT);G.useProgram(sun.p);
    G.uniform4f(sun.area,x,y,d,size);G.uniform1i(sun.pass,1);G.bindVertexArray(world.vao);
    G.drawElements(G.TRIANGLES,world.count,G.UNSIGNED_INT,0);
-
+   drawCampuses(sun,6);
  }
  function frame(map,curves,v,center,pixelRatio,cars,edit,showGrid,signals,sites,details,showAI=true,minute=720){
    if(G.isContextLost())throw Error('WebGL context lost');
@@ -291,7 +323,7 @@ export function andaman(target){
      G.enable(G.DEPTH_TEST);G.depthFunc(G.LESS);
      G.uniform1i(scene.pass,0);G.bindVertexArray(world.vao);
      G.drawElements(G.TRIANGLES,world.count,G.UNSIGNED_INT,0);
-
+     drawCampuses(scene,5);
    }
    // Copy the actual 24-bit depth attachment, not a shader approximation into
    // the implementation-dependent default framebuffer. All dynamic geometry

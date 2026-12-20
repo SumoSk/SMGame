@@ -28,6 +28,11 @@ void main(){
    gl_Position=vec4(ndc,0.,1.);
    return;
  }
+ // 5 = instanced buildings, 6 = their shadow map. Pose matches the lot basis.
+ if(pass==5||pass==6){
+   mat2 lot=mat2(pose.z,pose.w,-pose.w,pose.z);
+   P.xy=pose.xy+lot*P.xy;N.xy=lot*N.xy;
+ }
  if(pass==3){
    mat2 R=mat2(pose.z,pose.w,-pose.w,pose.z);
    P.xy=pose.xy+R*P.xy;P.z+=paint.w;N.xy=R*N.xy;
@@ -35,7 +40,7 @@ void main(){
  }
  vec3 a=P-vec3(area.xy,0.);
  L=vec3((a.xy+vec2(.93,-.55)*a.z)/area.z+.5,.75-P.z/80.);
- if(pass==1){gl_Position=vec4(2.*L-1.,1.);return;}
+ if(pass==1||pass==6){gl_Position=vec4(2.*L-1.,1.);return;}
  vec2 v=mat2(angle.x,angle.y,-angle.y,angle.x)*(P.xy-camera.xy);
  float z=screen.w/screen.z-v.y*camera.w-P.z*camera.z;
  vec2 p=vec2(v.x,P.z*camera.w-v.y*camera.z);

@@ -1,9 +1,10 @@
+import {drawCampus} from './campus.js?v=r38';
 import {finish} from './venue-finishes.js?v=r36';
-// Original R36 meshes. Axes: x across frontage, y from garden to street, z up.
+// R38 venues. Axes: x across frontage, y from garden to street, z up.
 // 8 m per world unit, matching the R34 tower terrace and a .56-unit sedan.
 export const METRE=.125;
 export const venues=new Set(['factory','restaurant','mall','pub']);
-const labels=['WORKS','ASSEMBLY','GALLERIA','GRAND MALL','BLUE','BLUE BISTRO','BLUE GARDEN','VELVET','LOCAL PUB','LIVE HOUSE','NOVA','BAR'];
+const labels=['WORKS','ASSEMBLY','GALLERIA','GRAND MALL','CAFE','KITCHEN','FOOD GARDEN','VELVET','LOCAL PUB','LIVE HOUSE','NOVA','BAR'];
 const ivory=0xf3ebd9,concrete=0xbeb9aa,ink=0x233340,bronze=0xb77b43,gold=0xefbd6d,
  glass=0x458597,teal=0x1b5364,navy=0x164c80,wood=0xa36339,warm=0xffdf99,plum=0x322442,
  violet=0xa66aff,pink=0xff6ac0,cyan=0x6be1fb;
@@ -27,6 +28,11 @@ export function venueBounds(t){
 export function drawVenue(m,t,detail,close,shrub,tree,palm,rng,distant=false){
  const {w,back,front}=venueBounds(t),d=front-back,L=-w/2,R=w/2;
  const tier=t.compactCottage?0:t.modelTier,mini=tier===0,large=tier===3;
+ if(t.kind==='factory'||t.kind==='restaurant'){
+  const lod=distant?0:close?3:detail?2:1;
+  drawCampus(m,t,{w,back,front},lod,shrub,tree,palm,rng);
+  return;
+ }
  const base=.036,box=(x,y,z,W,D,H,c,mat=0,cap=c)=>m.box(x,y+back,z+base,W,D,H,c,mat,cap);
  const flat=(x,y,z,W,D,c,mat=0)=>m.flat(x,y+back,z+base,W,D,c,mat);
  function face(x,y,z,W,H,c,mat=0){
@@ -161,21 +167,10 @@ export function drawVenue(m,t,detail,close,shrub,tree,palm,rng,distant=false){
  // At city scale, retain roof silhouettes and materials without the street furniture.
  if(distant){
   flat(0,d*.5,-.025,w,d,0xd9cfba);
-  if(t.kind==='factory'){
-   const n=[1,2,2,3][tier],W=.66*w/n,h=[.67,.807,.992,1.15][tier];
-   box(-.16*w,d*.45,0,.66*w,.66*d,h,0xd5dcd6,16);
-   for(let i=0;i<n;i++)gable(-.49*w+W*(i+.5),d*.45,h,W,.66*d,W*.144,0x91a7a8,ivory,true);
-   box(.34*w,.63*d,0,.28*w,.385*d,tier<2?.48:.945,teal,15,ivory);
-   drum(.34*w,.218*d,0,Math.min(.074*w,.14*d),h*1.37,0xc2cdca,6,0,bronze);
-  }else if(t.kind==='mall'){
+  if(t.kind==='mall'){
    const h=[.552,.717,.815,1.24][tier],r=Math.min(w*.174,d*.333);
    box(0,.455*d,0,.951*w,.54*d,h,glass,15,ivory);
    drum(0,.788*d-r,0,r,h+.235,teal,10,15,0x83b4bc);
-  }else if(t.kind==='restaurant'){
-   const D=d*(mini?.564:large?.382:.56),h=mini?.46:.54;
-   box(0,.14+D/2,0,.913*w,D,h,teal,15);
-   for(const side of sides)gable(side*.23*w,.14+D/2,h,w*.46,D+.08,Math.min(.446,w*.085),navy,ivory);
-   if(large)box(-w*.286,.712*d,0,.32*w,1.21,.52,wood,0,navy);
   }else if(tier===1){
    box(-w*.148,d*.408,0,w*.577,d*.637,.869,0x9f5540,18);
    gable(-w*.148,d*.408,.869,w*.577,d*.637,.539,0x344352,0x9c5940);
@@ -216,94 +211,7 @@ export function drawVenue(m,t,detail,close,shrub,tree,palm,rng,distant=false){
   drum(x,y,.004,.204,.084,ivory,8,0,0x66863d);
   palm(m,x,y+back,base+.088,S,rng);
  }
- if(t.kind==='factory'){
-  // Folded zinc sheds, a teal control block and insulated process tanks.
-  const bays=[1,2,2,3][tier],span=w*.666/bays,H=[.67,.807,.992,1.15][tier];
-  const frontY=.77*d,D=frontY-.12;
-  for(let i=0;i<bays;i++){
-   const x=L+.068+span*(i+.5);
-   box(x,.12+D/2,0,span-.027,D,H,0xd5dcd6,16);
-   gable(x,.12+D/2,H,span-.006,D+.095,span*.144,0x91a7a8,0xe1e6e1,true);
-   face(x,frontY+.005,H-.178,span-.064,.134,teal,15);
-   face(x,frontY+.012,H-.219,span-.038,.038,0xe67a34);
-   const gate=Math.min(.61,span*.53);
-   if(detail)face(x,frontY+.145,.449,gate+.12,.018,0xffdc95,11);
-   face(x,frontY+.01,.002,gate+.082,.466,ink);
-   face(x,frontY+.016,.005,gate,.424,0x77888b,17);
-   if(close){
-    panel(x,frontY+.018,.015,gate,.042,finish.hazard);
-    for(const s of [-1,0,1])face(x+s*.168,frontY+.019,.279,.133,.066,teal,15);
-    for(const s of sides){
-     face(x+s*(gate*.5+.029),frontY+.023,.002,.036,.432,0xe99835);
-     face(x+s*(gate*.5+.027),frontY+.026,.394,.023,.021,warm,11);
-    }
-    // Front wall vents, split clerestory and a high-level side window band.
-    panel(x+span*.36,frontY+.008,.206,.192,.138,finish.steel);
-    if(i===0||i===bays-1)for(const side of sides){
-     if(side<0?i>0:i<bays-1)continue;
-     const u=x+side*(span*.5-.011);
-     const n=mini?1:3;
-     for(let j=0;j<n;j++)panel(u,.12+D*(j+.5)/n,H-.327,D*.81/n,.246,finish.office,side);
-    }
-    if(!mini){
-     const y=.12+.5*D;
-     box(x,y,H+span*.144,.157,D*.67,.071,0x56626a,17,0xc1cccc);
-     box(x,y,H+span*.144+.07,.21,D*.69,.026,ivory);
-    }
-   }
-   if(detail){
-    for(const s of sides){
-     box(x+s*(span/2-.066),frontY+.015,0,.065,.066,H,0x425e61);
-     box(x+s*(gate*.5+.064),frontY+.072,0,.028,.028,.109,0xf2b52f);
-     const u=x+s*span*.207;
-     const panePoint=(a,b)=>[u+a,back+.12+D*(.5+b),base+H+.144*(span-.006)-.288*Math.abs(u+a-x)+.008];
-     m.quad(panePoint(-.065,-.332),panePoint(.065,-.332),panePoint(.065,.332),panePoint(-.065,.332),
-       [s*.277,0,.961],0x51969c);
-    }
-    box(x,frontY+.07,.46,gate+.17,.145,.028,0xe58b38);
-   }
-  }
-  const a=R-.16*w,B=w*.276,office=tier<2?.48:.945;
-  box(a,.63*d,0,B,.385*d,office,0x2e6270,15);
-  box(a,.63*d,office,B+.057,.385*d+.066,.043,ivory);
-  if(tier>=2)box(a,.63*d,.464,B+.035,.385*d+.02,.041,ivory);
-  if(close){
-   const z=office+.044;
-   ribbon(a,.63*d,z,B+.055,.385*d+.06,teal);
-   condenser(a-.28*B,.64*d,z,mini?.178:.294);
-   rack(a+.158*B,.62*d,z,B*.54,.234*d);
-   for(const side of sides)panel(a+side*B*.502,.641*d,.041,d*.267,.337,finish.office,side);
-   if(!mini)for(const side of sides)panel(a+side*.29*B,.824*d,.049,B*.319,.256,finish.office);
-  }
-  door(a,.823*d,0xe69542);
-  sign(a,.824*d,.317,Math.min(.68,B*.88),0,0xc55422);
-  for(let i=0;i<(mini?1:2);i++){
-   const X=a+(mini?0:(i-.5)*B*.49),r=Math.min(B*.198,d*.14),H2=H*(1.28+.23*i);
-   drum(X,.218*d,.018,r,H2,0xc2cdca,detail?12:6,0,0xe1e2d7);
-   drum(X,.218*d,H2-.133,r+.009,.079,0xd56a30,detail?12:6);
-   if(detail)drum(X,.218*d,H2+.02,r*.48,.041,0x576d6e,8);
-   if(close){
-    drum(X,.218*d,H2*.42,r+.006,.021,0x697777,10);
-    drum(X,.218*d,H2+.06,r*.26,.047,ink,8);
-    const u=X+r*.23,y=.218*d+r+.006;
-    for(const side of sides)face(u+side*.039,y,.04,.009,.97*H2,0x576665);
-    for(let j=.116;j<H2;j+=.078)face(u,y+.004,j,.092,.009,0x566063);
-   }
-  }
-  if(!mini){
-   plant(a,d-.145,B*.87);sign(L+.07+span*.5,frontY+.067,H+.017,span*.55,1,0x245361);
-   if(detail){
-    palmBed(a-B*.377,d-.447,.344);
-    palmBed(a+B*.377,d-.447,.344);
-    for(let j=0;j<bays;j++){
-     const u=L+.068+span*(j+.5);
-     for(const side of sides)flat(u+side*.352,frontY+.355,.008,.029,.558,0xdea34e);
-    }
-   }
-   if(detail)for(let i=0;i<4;i++)box(L+.2+i*.166,d-.247,0,.147,.156,.151,i%2?wood:0xc29361);
-  }
-  guest(a-.217,.899*d,0xfaab2c);
- }else if(t.kind==='mall'){
+ if(t.kind==='mall'){
   // Curved daylit entrance between slim glazed galleries.
   const H=[.552,.717,.815,1.24][tier],r=Math.min(w*.174,d*.333);
   const Y=d*.455,D=d*.54,B=w*.409;
@@ -404,114 +312,6 @@ export function drawVenue(m,t,detail,close,shrub,tree,palm,rng,distant=false){
    }
   }
   guest(.214,d*.929,0xb95443);guest(-.31,d*.939,0x197fa7);
- }else if(t.kind==='restaurant'){
-  // Indigo seaside dining rooms and a timber courtyard. Roof silhouette
-  // changes independently of floor height and the furniture scale.
-  const H=mini?.415:.503;
-  const pavilion=(x,y,B,D,roof,open)=>{
-   const f=y+D/2;
-   if(!open){
-    box(x,y,0,B,D,H,0x306074,15);
-    if(close){
-     for(const side of sides){
-      const n=mini?1:tier===1?2:3;
-      const bw=(B*.5-.235)/n;
-      for(let i=0;i<n;i++)panel(x+side*(.176+bw*(i+.5)),f+.006,.058,bw-.012,H-.139,finish.dining);
-      const N=mini?1:3;
-      for(let j=0;j<N;j++)panel(x+side*(B*.5+.003),y+D*((j+.5)/N-.5),.058,D/N-.045,H-.139,finish.dining,side);
-      box(x+side*(.5*B-.068),y,.039,.062,D,.039,bronze);
-      box(x+side*.285*B,f+.017,.024,B*.39,.048,.038,wood);
-     }
-     // Slim exhaust flue above the kitchen at the back of the tiled roof.
-     const top=H+.037+Math.min(.446,B*.181);
-     const u=x-B*.272,v=y-D*.29;
-     box(u,v,top-.31,.115,.118,.314,0x7b8281,17);
-     box(u,v,top+.005,.156,.15,.032,0x554b43);
-     if(!mini){
-      awning(x,f+.048,.386,Math.min(1.11,B*.72),navy);
-      placard(x-.372,f+.247,finish.menu);
-     }
-    }
-    door(x,f+.016,wood);
-   }else flat(x,y,.006,B,D,0xb9916b,19);
-   for(const s of sides){
-    box(x+s*(B/2-.03),f,0,.054,.057,H,wood);
-    if(open)box(x+s*(B/2-.03),y-D/2,0,.054,.057,H,wood);
-   }
-   box(x,y,H,B+.064,D+.087,.037,ivory);
-   gable(x,y,H+.037,B+.102,D+.133,Math.min(.446,B*.181),roof,ivory);
-   if(detail)face(x,f+.049,H-.051,B+.062,.026,warm,11);
-   if(close&&open){
-    lanterns(x,f+.009,H-.102,B-.074,9);
-    surface(x,y,.009,B,D,finish.timber);
-    for(const side of sides)box(x+side*(B*.5-.037),y,.12,.024,D,.027,wood);
-    // Back counter with wood facing and a shelf, visible between columns.
-    box(x,y-D*.318,.009,B*.808,.138,.139,wood);
-    for(let i=-1;i<=1;i++)panel(x+i*B*.269,y-D*.318+.072,.016,B*.267,.127,finish.timber);
-   }
-  };
-  const X=-w*.227,B=w*.465,F=mini?.687*d:large?.424*d:.625*d;
-  pavilion(X,(.14+F)/2,B,F-.14,navy,false);
-  sign(X,F+.054,H+.062,Math.min(B*.68,1.46),mini?4:large?6:5,navy);
-  if(mini&&close)awning(X,F+.04,.376,.847,navy);
-  if(tier>=2)pavilion(w*.242,(.14+F)/2,w*.403,F-.14,0x2e6c96,true);
-  else{
-   const x=.245*w,b=w*.374;
-   for(const s of sides)for(const e of sides)box(x+s*b*.469,.456*d+e*.306*d,0,.043,.043,.413,wood);
-   for(const e of sides)box(x,.456*d+e*.306*d,.414,b,.061,.047,wood);
-   for(let i=0;i<(detail?9:4);i++)box(x+b*(i/(detail?8:3)-.5)*.94,.457*d,.462,.052,.70*d,.034,0xb68251);
-   if(detail)for(let i=0;i<2;i++)table(x+(.5-i)*b*.47,d*.502);
-   if(close){
-    surface(x,d*.456,.008,b,.693*d,finish.timber);
-    lanterns(x,d*.762,.372,b*.941,mini?5:7);
-    for(const side of sides)box(x+side*.469*b,d*.456,.113,.022,d*.61,.022,wood);
-    if(mini)placard(x-b*.369,.857*d,finish.menu);
-    else for(const side of sides)table(x+side*b*.234,d*.278);
-   }
-  }
-  if(large){
-   const x=L+.214*w,y=d*.712;
-   flat(x,y,.007,w*.336,1.847,0xc49d72,19);
-   box(x,y-.16,0,w*.285,.186,.14,teal,0,wood);
-   for(const s of sides)for(const j of sides)box(x+s*.137*w,y+j*.514,0,.051,.051,.496,wood);
-   box(x,y,.492,w*.321,1.21,.037,navy);
-   sign(x,y+.611,.379,.66,11,teal);
-   if(close){
-    for(const side of sides){
-     panel(x+side*.446,y-.283,.091,.881,.346,finish.bottles);
-     surface(x+side*.633,y,.533,1.246,1.197,finish.solar);
-    }
-    lanterns(x,y+.515,.434,w*.271,8);
-    ribbon(x,y,.519,w*.322,1.211,bronze);
-   }
-   for(let i=0;i<5;i++)box(x+.38*(i-2),y+.078,0,.103,.103,.088,wood);
-   for(const s of sides){
-    const u=X+s*B*.39;
-    drum(u,.399*d,0,.27,.813,ivory,8);
-    drum(u,.399*d,.811,.323,.607,navy,8,0,navy,0);
-    drum(u,.399*d,1.411,.028,.087,gold,6);
-   }
-  }
-  if(!mini&&detail){
-   const cols=tier===1?3:4;
-   for(let i=0;i<cols;i++){
-    const x=large?w*(.078+i*.105):w*((i+.5)/cols-.5)*.839,y=d*(large?.68:.818);
-    table(x,y);sunshade(x,y,i%2?0x2c72a2:0xb4773d);
-    if(large){
-     table(x,y+.629);
-     if(i%2===0)guest(x+.261,y+.633,i?teal:bronze);
-    }
-   }
-  }
-  if(large&&detail){
-   for(const u of [.087,.279,.437])palmBed(w*u,d-.457,.482);
-   for(const u of [-.447,-.134,.042,.436])palmBed(w*u,.522*d,.407);
-   plant(w*.173,d-.213,w*.127);
-   for(let i=0;i<3;i++)table(w*(.114+i*.122),d*.323);
-  }
-  if(tier===2&&detail)for(let i=0;i<3;i++)table(w*(.128+i*.117),d*.447);
-  for(const s of sides)plant(s*w*.41,d-.131,w*.142);
-  guest(X+.234,F+.192,0xe08348);
  }else{
   const local=tier===1;
   if(local){

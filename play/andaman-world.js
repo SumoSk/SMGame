@@ -1,5 +1,5 @@
 import {parkingMedian} from '../render/parking-lot.js?v=r37';
-import {venues,drawVenue} from './city-venues.js?v=r37';
+import {venues,drawVenue} from './city-venues.js?v=r38';
 import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js';
 // SM CITY II · world-space scenery. All coordinates remain in simulation units.
 import {CATALOG} from '../core/catalog.js';
@@ -610,7 +610,14 @@ function frontageGarden(m,t,detail){
   m.box(x,y,.152,.096,.096,.035,0xffdfa2,11,0xaf8a50);
  }
 }
-function building(m,l,detail,close=false,radius=0){
+// These two building families reuse one local-space buffer per model and LOD.
+// Lights stay in world space so the street and parking atlas can be reused.
+export function campusMesh(key,lod){
+ const m=new Mesh();
+ drawVenue(m,CATALOG[key],lod>=2,lod===3,shrub,tree,palm,random(1927),lod===0);
+ return m.end();
+}
+function building(m,l,detail,close,radius,instances,lod){
  const t=CATALOG[l.key];if(!t)return;
  const w=t.plotWidth,d=t.plotHeight,r=random(seedAt(l.id,1927)),k=t.kind;
  m.at(l.x,l.y,l.angle);
@@ -627,8 +634,28 @@ function building(m,l,detail,close=false,radius=0){
   for(const aisle of (t.stackedParking&&t.parkingRearAisle!==t.parkingAisle?[t.parkingRearAisle,t.parkingAisle]:[t.parkingAisle]))
    for(let i=0;i<n;i++)m.light(w*((i+.5)/n-.5),aisle-d/2,2.63,3,.78);
  }
- if(detail&&!t.compactCottage&&radius<61)frontageGarden(m,t,close);
- if(venues.has(k)){drawVenue(m,t,detail&&radius<61,close,shrub,tree,palm,r,radius>=110);return;}
+ if(venues.has(k)){
+  if(lod>=2&&!t.compactCottage)frontageGarden(m,t,lod===3);
+  if(k==='factory'||k==='restaurant'){
+   const mid=t.compactCottage?-.86:(t.parkingZoneDepth+t.frontageV-.465-d)*.5;
+   m.light(0,mid,t.compactCottage?.87:2.51,tone,.86);
+   if(!t.compactCottage){
+    for(const s of [-1,1])m.light(s*w*.246,mid,1.936,tone,.7);
+    if(lod>=2){
+     const count=Math.floor(w/1.36),v=.391-d*.5;
+     for(let i=0;i<count;i++)tree(m,w*((i+.5)/count-.5),v,.008,.402+.048*r(),r);
+    }
+   }
+   if(instances){
+    let batch=instances.get(l.key);
+    if(!batch){batch=[];instances.set(l.key,batch);}
+    batch.push(l.x,l.y,m.c,m.s);
+    return;
+   }
+  }
+  drawVenue(m,t,lod>=2,lod===3,shrub,tree,palm,r,lod===0);return;
+ }
+ if(detail&&!t.compactCottage&&radius<122)frontageGarden(m,t,close);
  if(l.key==='home_mahanakhon'){mahanakhon(m,detail);return;}
  if(t.compactCottage){
    if(k==='park'){
@@ -735,7 +762,16 @@ function ruralParcel(x,y){
  const fx=u/12-i,fy=v/9-j;
  return hash(Math.floor(i/3),Math.floor(j/3))>=.37&&hash(i,j)>=.22&&Math.min(fx,1-fx,fy,1-fy)>.035;
 }
-export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true){
+// Use the visible span, not the padded terrain cache size. The four bands
+// keep the original close, detailed, standard and silhouette order.
+export function venueLevel(radius,detail,edit,previous){
+ // A small overlap prevents a pinch or rotation from thrashing the scene cache.
+ const within=(distance,level)=>radius<distance*(previous==null?1:previous>=level?1.045:.955);
+ if(!within(220,1))return 0;
+ if(!detail||!within(122,2))return 1;
+ return !edit&&within(66,3)?3:2;
+}
+export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instances=null,lod=venueLevel(radius,detail,edit),buildingDetail=detail){
  const m=new Mesh(),avoid=new Map(),nodes=new Map(map.nodes.map(n=>[n.id,n])),hidden=new Set(map.hiddenDecorCells||[]);
  const near=(x,y,pad)=>Math.abs(x-cx)<radius+pad&&Math.abs(y-cy)<radius+pad;
  const id=(x,y)=>x+y*1048576;
@@ -796,16 +832,16 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true){
      }
    }
  }
- const rich=detail&&map.lots.length<2500;
+ const rich=buildingDetail&&map.lots.length<2500;
  for(const l of map.lots){
    const t=CATALOG[l.key];if(!t||!near(l.x,l.y,24))continue;
    const w=t.plotWidth,h=t.plotHeight,turn=Math.abs(sin(l.angle))>.5;
    reserve(l.x,l.y,turn?h:w,turn?w:h);
-   // Reserve the footprint even if no building is emitted. These four types
+   // Reserve the footprint even when no building is emitted. These four types
    // stay under 2 world units tall. Six extra units cover the roof projection
    // at minimum camera tilt as well as its shadow beyond the atlas boundary.
    if(venues.has(t.kind)&&!near(l.x,l.y,.5*Math.hypot(w,h)+6))continue;
-   building(m,l,rich,rich&&radius<33&&!edit,radius);
+   building(m,l,rich,rich&&radius<66&&!edit,radius,instances,lod);
  }
  // Stable world seeds, clustered groves, and an empty construction corridor.
  m.at(0,0);
