@@ -29,7 +29,7 @@ export function planBuilding(map,key,p,footprints=roadFootprints(map),moving=nul
  for(const e of map.edges){
   const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
   const bounds=roadBounds.get(e.id);
-  const run=runs.get(e.id),forward=a[run.axis]<b[run.axis];
+  const run=runs.get(e.id);if(!run||Math.abs(dx)>1e-8&&Math.abs(dy)>1e-8)continue;const forward=a[run.axis]<b[run.axis];
   const lo=Math.max(0,t.plotWidth/2-(forward?run.lo-run.start:run.end-run.hi));
   const hi=len-Math.max(0,t.plotWidth/2-(forward?run.end-run.hi:run.lo-run.start));
   if(hi<lo||Math.abs(dx)>1e-8&&Math.abs(dy)>1e-8)continue;
