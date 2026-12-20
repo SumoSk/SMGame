@@ -11,6 +11,62 @@ try{enabled=localStorage.getItem(key)!=='off'}catch{}
 export const audioEnabled=()=>enabled;
 const clamp=x=>Math.max(0,Math.min(1,x));
 
+const mixKey='smcity.volume.v1';
+const volume={master:90,music:40,effects:85,ambience:80};
+try{
+ const saved=JSON.parse(localStorage.getItem(mixKey));
+ for(const k of Object.keys(volume))if(Number.isFinite(saved?.[k]))volume[k]=Math.round(100*clamp(saved[k]/100));
+}catch{}
+export const getVolume=k=>volume[k];
+let musicBus,effectsBus,ambientBus,theme=null,loadingTheme=false,retryAt=0;
+function bus(value){
+ const gain=ctx.createGain();
+ gain.gain.value=value;gain.connect(master);
+ return gain;
+}
+function applyVolume(){
+ if(!ctx)return;
+ const now=ctx.currentTime;
+ master.gain.setTargetAtTime(enabled&&!document.hidden?volume.master/100:0,now,.015);
+ effectsBus.gain.setTargetAtTime(volume.effects*.0155,now,.02);
+ ambientBus.gain.setTargetAtTime(volume.ambience*.02,now,.03);
+ musicBus.gain.setTargetAtTime(volume.music*.0025,now,.04);
+}
+export function setVolume(channel,value){
+ if(!Object.hasOwn(volume,channel)||!Number.isFinite(value))return;
+ volume[channel]=Math.round(100*clamp(value/100));
+ try{localStorage.setItem(mixKey,JSON.stringify(volume))}catch{}
+ applyVolume();
+ startTheme();
+}
+
+// A single loop belongs to the city session, independent of simulation time,
+// camera and tool changes. The shared context also handles background pause.
+async function startTheme(){
+ if(theme||loadingTheme||!ctx||!playing||!enabled||document.hidden||
+    !volume.master||!volume.music||performance.now()<retryAt)return;
+ loadingTheme=true;
+ try{
+  const response=await fetch(new URL('./audio/smcity_build_mode_bgm.mp3',import.meta.url));
+  if(!response.ok)throw Error('HTTP '+response.status);
+  let reader=ctx;
+  try{reader=new OfflineAudioContext(2,1,32000)}catch{}
+  const buffer=await reader.decodeAudioData(await response.arrayBuffer());
+  // Short fades on both ends avoid a click without changing the loop length.
+  const n=Math.min(Math.floor(buffer.sampleRate*.005),Math.floor(buffer.length/2));
+  for(let ch=0;ch<buffer.numberOfChannels;ch++){
+   const data=buffer.getChannelData(ch);
+   for(let i=0;i<n;i++){data[i]*=i/n;data[data.length-1-i]*=i/n}
+  }
+  const src=ctx.createBufferSource();
+  src.buffer=buffer;src.loop=true;src.loopEnd=buffer.duration;
+  src.connect(musicBus);src.start();theme=src;
+ }catch(error){
+  retryAt=performance.now()+60000;
+  console.warn('City theme unavailable',error);
+ }finally{loadingTheme=false}
+}
+
 function init(){
  const Context=window.AudioContext||window.webkitAudioContext;
  if(!Context)return;
@@ -18,8 +74,11 @@ function init(){
  compressor.threshold.value=-8;compressor.knee.value=6;compressor.ratio.value=12;
  compressor.attack.value=.003;compressor.release.value=.18;
  compressor.connect(c.destination);
- master=c.createGain();master.gain.value=.5;master.connect(compressor);
+ master=c.createGain();master.gain.value=volume.master/100;master.connect(compressor);
  ctx=c;
+ effectsBus=bus(volume.effects*.0155);
+ ambientBus=bus(volume.ambience*.02);
+ musicBus=bus(volume.music*.0025);
  if(c.createConvolver){
   const impulse=c.createBuffer(2,Math.floor(c.sampleRate*.24),c.sampleRate);
   for(let j=0;j<2;j++){
@@ -30,7 +89,7 @@ function init(){
    }
   }
   const convolver=c.createConvolver();convolver.buffer=impulse;
-  wet=c.createGain();wet.gain.value=.5;wet.connect(convolver);convolver.connect(master);
+  wet=c.createGain();wet.gain.value=.5;wet.connect(convolver);convolver.connect(effectsBus);
  }
 }
 
@@ -57,7 +116,7 @@ async function loadBeds(){
     }
     const src=ctx.createBufferSource(),gain=ctx.createGain();
     src.buffer=buffer;src.loop=true;src.loopStart=n/buffer.sampleRate;src.loopEnd=buffer.duration;
-    gain.gain.value=0;gain.connect(master);
+    gain.gain.value=0;gain.connect(ambientBus);
     let filter;
     if(i===3){
      filter=ctx.createBiquadFilter();filter.type='lowpass';filter.Q.value=.5;
@@ -84,7 +143,7 @@ export function soundscape(now,cars,zoom,paused){
  const traffic=paused?0:clamp(Math.sqrt(cars/65));
  detail=clamp((zoom-8)/68);
  targets=[.35*(1-.65*traffic),.35*(1-.6*detail),traffic*(1-.7*detail),traffic*detail];
- if(enabled&&ctx&&!document.hidden){mix();if(layers.size<beds.length)void loadBeds()}
+ if(enabled&&ctx&&!document.hidden){startTheme();mix();if(layers.size<beds.length)void loadBeds()}
 }
 function unlock(){
  if(!enabled||document.hidden)return;
@@ -92,13 +151,14 @@ function unlock(){
   if(!ctx)init();
   if(!ctx)return;
   if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume().catch(()=>{});
+  startTheme();
   if(playing&&layers.size<beds.length)void loadBeds();
  }catch{}
 }
 function sync(){
  if(!ctx)return;
  const active=enabled&&!document.hidden;
- master.gain.setTargetAtTime(active ? .5 : 0,ctx.currentTime,.015);
+ applyVolume();
  if(active)unlock();else ctx.suspend().catch(()=>{});
 }
 export function toggleAudio(){
@@ -109,7 +169,7 @@ export function toggleAudio(){
  if(enabled)sound('toggleOn');
 }
 export function sound(name,weight=.5){
- if(!ctx||!enabled||document.hidden)return;
+ if(!ctx||!enabled||!volume.effects||!volume.master||document.hidden)return;
  const fx=presets[name],now=performance.now();
  if(!fx||now-(last.get(name)??-Infinity)<(fx.minGap??50))return;
  while(recent.length&&recent[0]<now-220)recent.shift();
@@ -118,7 +178,7 @@ export function sound(name,weight=.5){
  try{
   const gain=ctx.createGain();
   gain.gain.value=fx.gain*(fx.bus==='ui' ? .85 : 1);
-  gain.connect(master);
+  gain.connect(effectsBus);
   if(fx.send&&wet){
    const send=ctx.createGain();send.gain.value=fx.send;
    gain.connect(send);send.connect(wet);
@@ -134,7 +194,7 @@ const pressed=new WeakMap();
 function press(event){
  if(!event.isTrusted||event.button>0)return;
  const b=event.target.closest?.('button,[role="button"],input[type="checkbox"],input[type="radio"],select,summary');
- if(!b||b.disabled||b.dataset.hud==='sound'||b.getAttribute('aria-disabled')==='true')return;
+ if(!b||b.disabled||b.dataset.hud==='mute'||b.getAttribute('aria-disabled')==='true')return;
  const now=performance.now();
  if(event.type==='pointerdown')pressed.set(b,now);
  else if(event.detail>0&&now-(pressed.get(b)??-Infinity)<1500)return;

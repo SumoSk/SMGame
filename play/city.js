@@ -1,4 +1,4 @@
-import {sound,soundscape} from '../sm1/city-sound.js?v=r42.3';
+import {sound,soundscape} from '../sm1/city-sound.js?v=r42.4';
 import {TOURIST_TAXI_COLOR,vehicleMotionKind,vehicleDisplayColor} from '../core/vehicle-visuals.js';
 import {pickSignal,signalOutline,junctionBounds} from './signal-hit.js?v=r18';
 import {nextDrawTime,overlayDpr,panAnchor} from './frame-pacing.js';
@@ -10,7 +10,7 @@ import {createMoodOverlay} from './mood-overlay.js?v=r33.2';
 import {createEffects} from '../sm1/effects.js?v=r42';
 import {setupCloud,creatorActivity} from '../sm1/account.js?v=r37.1';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r37';
-import {cityPanel} from '../sm1/ui.js?v=r42.3';
+import {cityPanel} from '../sm1/ui.js?v=r42.4';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r26-mayor';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=r37';
