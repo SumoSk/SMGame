@@ -51,3 +51,13 @@ export function perspectiveSource(w,h,tilt){
  const x=Math.floor(Math.min(a.x,b.x,c.x,d.x))-2,y=Math.floor(Math.min(a.y,b.y,c.y,d.y))-2;
  return {x,y,w:Math.ceil(Math.max(a.x,b.x,c.x,d.x))-x+2,h:Math.ceil(Math.max(a.y,b.y,c.y,d.y))-y+2};
 }
+
+// Inverse projection on a horizontal plane at the selected road height.
+export function perspectiveUnprojectHeight(x,y,height,w,h,ox,oy,scale,tilt,yaw){
+ if(!height)return perspectiveUnproject(x,y,w,h,ox,oy,scale,tilt,yaw);
+ const f=focalLength(h),lift=Math.sqrt(Math.max(0,1-tilt*tilt)),R=f/scale;
+ const X=(x-w/2)/f,Y=(y-h/2)/f;
+ const v=(Y*R+height*(lift-Y*tilt))/(tilt+Y*lift);
+ const u=X*(R-v*lift-height*tilt);
+ return unprojectGround(w/2+u*scale,h/2+v*scale*tilt,ox,oy,scale,tilt,yaw);
+}
