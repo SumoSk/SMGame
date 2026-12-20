@@ -138,7 +138,7 @@ export function snapRoadTarget(map,anchor,p,radius=0){
 
 // Centerline distance is sufficient for capsule clearance (pavement + curb).
 // Connected segments are exempt only after the planner has split the real junction.
-export export function edgeCurve(e,a,b){
+export function edgeCurve(e,a,b){
  const c=e.controlPoints;return c?buildArcTable(a.x,a.y,c.c1x,c.c1y,c.c2x,c.c2y,b.x,b.y,64):buildStraightCurve(a.x,a.y,b.x,b.y);
 }
 function curvedConflict(nodes,one,two){
@@ -153,7 +153,7 @@ function curvedConflict(nodes,one,two){
  for(let i=1;i<a.length;i++)for(let j=1;j<b.length;j++)if(segmentsDistance2D(a[i-1].x,a[i-1].y,a[i].x,a[i].y,b[j-1].x,b[j-1].y,b[j].x,b[j].y)<gap)return true;
  return false;
 }
-function roadConflict(nodes,one,two){
+export function roadConflict(nodes,one,two){
   if(one.controlPoints||two.controlPoints)return curvedConflict(nodes,one,two);
   if([one.startNodeId,one.endNodeId].some(id=>id===two.startNodeId||id===two.endNodeId))return false;
   const a=nodes.get(one.startNodeId),b=nodes.get(one.endNodeId),c=nodes.get(two.startNodeId),d=nodes.get(two.endNodeId);
@@ -468,51 +468,61 @@ export function planRemoveRoad(map,edgeId,p){
   const nodes=new Map(map.nodes.map(n=>[n.id,n]));let best=gridPoint(p),score=Infinity;
   for(const e of map.edges){const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId),q=e.controlPoints?projectPointOnCurve(edgeCurve(e,a,b),p.x,p.y,64):along(a,b,project(a,b,p)),d=distance(q,p);
    if(d>halfRoad(e.roadType)+.25||d>=score)continue;score=d;
-   best=distance(p,a)<halfRoad(e.roadType)+.25?a:distance(p,b)<halfRoad(e.roadType)+.25?b:e.controlPoints?gridPoint(p):q;
+   best=distance(p,a)<halfRoad(e.roadType)+.25?a:distance(p,b)<halfRoad(e.roadType)+.25?b:q;
   }return best;
  }
- export function planLabRoad(map,a,b,roadType='small'){
-  if(!['small','medium','large'].includes(roadType))return {error:'เลือกขนาดถนน'};
-  const dx=b.x-a.x,dy=b.y-a.y,len=distance(a,b);
-  if(!Number.isFinite(len)||len<3)return {error:'ถนนต้องยาวอย่างน้อย 3 ช่อง'};
-  const pad=halfRoad(roadType)+.3;
-  for(let i=0;i<=Math.ceil(len);i++){const p=along(a,b,i/Math.ceil(len));
-   if(!onIsland({x:p.x-dy/len*pad,y:p.y+dx/len*pad})||!onIsland({x:p.x+dy/len*pad,y:p.y-dx/len*pad}))return {error:'สร้างถนนบนพื้นเกาะเท่านั้น'};
-  }
-  const g=editGraph(map),cuts=[{t:0,n:g.at(a)},{t:1,n:g.at(b)}];
-  for(const e of map.edges){
-   if(e.controlPoints){g.keep(e);continue;}
-   const u=g.nodes.get(e.startNodeId),v=g.nodes.get(e.endNodeId),ex=v.x-u.x,ey=v.y-u.y,qx=u.x-a.x,qy=u.y-a.y,det=cross(dx,dy,ex,ey);
-   if(Math.abs(det)<1e-8){
-    if(Math.abs(cross(qx,qy,dx,dy))<1e-7){
-     const t0=(qx*dx+qy*dy)/(len*len),t1=t0+(ex*dx+ey*dy)/(len*len);
-     if(Math.min(1,Math.max(t0,t1))-Math.max(0,Math.min(t0,t1))>1e-7)return {error:'ถนนซ้อนแนวเดิม'};
-    }g.keep(e);continue;
-   }
-   const t=cross(qx,qy,ex,ey)/det,k=cross(qx,qy,dx,dy)/det;
-   if(t< -1e-7||t>1+1e-7||k< -1e-7||k>1+1e-7){g.keep(e);continue;}
-   const n=k<1e-7?u:k>1-1e-7?v:t<1e-7?cuts[0].n:t>1-1e-7?cuts[1].n:g.at(along(a,b,t));
-   if(n.y<PROTECTED_LANDING_Y&&u.x===195&&v.x===195&&Math.min(u.y,v.y)<PROTECTED_LANDING_Y)return {error:'ห้ามแก้สะพานทางเข้า'};
-   cuts.push({t:Math.max(0,Math.min(1,t)),n});
-   if(n.id===u.id||n.id===v.id)g.keep(e);else{g.part(u,n,e.roadType,e);g.part(n,v,e.roadType,e);}
-  }
-  cuts.sort((a,b)=>a.t-b.t);
-  const ordered=[];for(const c of cuts){if(ordered.length&&Math.abs(c.t-ordered.at(-1).t)<1e-7){ordered[ordered.length-1]=c;}else ordered.push(c);}
-  for(let i=1;i<ordered.length;i++)g.part(ordered[i-1].n,ordered[i].n,roadType);
-  const result=g.finish();return result.error?result:{...result,start:a,end:b,addedLength:len};
- }
 
-// Native cubic Bezier: a single road edge, shared by renderer and traffic.
-export function planLabCurve(map,a,b,type='small',bend=.25){
- const len=distance(a,b);
- if(!['small','medium','large'].includes(type)||!Number.isFinite(len)||len<12)return {error:'ถนนโค้งต้องยาวอย่างน้อย 12 ช่อง'};
- const c={x:(a.x+b.x)/2-(b.y-a.y)*bend,y:(a.y+b.y)/2+(b.x-a.x)*bend};
- const cp={c1x:a.x+2*(c.x-a.x)/3,c1y:a.y+2*(c.y-a.y)/3,c2x:b.x+2*(c.x-b.x)/3,c2y:b.y+2*(c.y-b.y)/3};
- const curve=edgeCurve({controlPoints:cp},a,b),pad=halfRoad(type)+.3,n=Math.ceil(curve.length);
- for(let i=0;i<=n;i++){const p=evalCurve(curve,curve.length*i/n,{});
-  if(!onIsland({x:p.x-p.dy*pad,y:p.y+p.dx*pad})||!onIsland({x:p.x+p.dy*pad,y:p.y-p.dx*pad}))return {error:'สร้างถนนบนพื้นเกาะเท่านั้น'};
+const mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+function controls(a,b,cp){return [a,cp?{x:cp.c1x,y:cp.c1y}:mix(a,b,1/3),cp?{x:cp.c2x,y:cp.c2y}:mix(a,b,2/3),b];}
+function splitC(p,t){const a=mix(p[0],p[1],t),b=mix(p[1],p[2],t),c=mix(p[2],p[3],t),d=mix(a,b,t),e=mix(b,c,t),f=mix(d,e,t);return [[p[0],a,d,f],[f,e,c,p[3]]];}
+function subC(p,a,b){return splitC(splitC(p,b)[0],a/b)[1];}
+function atC(p,t){return splitC(p,t)[0][3];}
+function tangent(p,t){const u=1-t;return {x:3*(u*u*(p[1].x-p[0].x)+2*u*t*(p[2].x-p[1].x)+t*t*(p[3].x-p[2].x)),y:3*(u*u*(p[1].y-p[0].y)+2*u*t*(p[2].y-p[1].y)+t*t*(p[3].y-p[2].y))};}
+function intersections(p,q,np,nq){
+ const a=Array.from({length:np+1},(_,i)=>atC(p,i/np)),b=Array.from({length:nq+1},(_,i)=>atC(q,i/nq)),out=[];
+ const add=(t,u)=>{if(!out.some(v=>Math.abs(v.t-t)<1e-5&&Math.abs(v.u-u)<1e-5))out.push({t,u});};
+ for(let i=0;i<np;i++)for(let j=0;j<nq;j++){
+  const x=a[i],y=b[j],dx=a[i+1].x-x.x,dy=a[i+1].y-x.y,ex=b[j+1].x-y.x,ey=b[j+1].y-y.y,det=cross(dx,dy,ex,ey);
+  if(Math.abs(det)<1e-10)continue;
+  const rx=y.x-x.x,ry=y.y-x.y,t0=cross(rx,ry,ex,ey)/det,u0=cross(rx,ry,dx,dy)/det;
+  if(t0<-.001||t0>1.001||u0<-.001||u0>1.001)continue;
+  let t=(i+t0)/np,u=(j+u0)/nq;
+  for(let k=0;k<8;k++){const v=atC(p,t),w=atC(q,u),d=tangent(p,t),e=tangent(q,u),den=cross(d.x,d.y,e.x,e.y);if(Math.abs(den)<1e-10)break;const rx=w.x-v.x,ry=w.y-v.y;t+=cross(rx,ry,e.x,e.y)/den;u+=cross(rx,ry,d.x,d.y)/den;}
+  if(t>=-1e-6&&t<=1+1e-6&&u>=-1e-6&&u<=1+1e-6&&distance(atC(p,t),atC(q,u))<1e-5)add(Math.max(0,Math.min(1,t)),Math.max(0,Math.min(1,u)));
  }
- const g=editGraph(map);for(const e of map.edges)g.keep(e);
- g.part(g.at(a),g.at(b),type,null,cp);
- const result=g.finish();return result.error?result:{...result,start:a,end:b,addedLength:curve.length};
+ // Snap endpoints projected onto the host, including tangential joins.
+ for(const [t,x] of [[0,p[0]],[1,p[3]]]){
+  let u=0,best=Infinity;for(let i=0;i<=nq;i++){const d=distance(x,b[i]);if(d<best){best=d;u=i/nq;}}
+  for(let k=0;k<12;k++){const v=atC(q,u),d=tangent(q,u),den=d.x*d.x+d.y*d.y;if(den<1e-9)break;u=Math.max(0,Math.min(1,u+((x.x-v.x)*d.x+(x.y-v.y)*d.y)/den));}
+  if(distance(x,atC(q,u))<.08)add(t,u);
+ }
+ return out;
+}
+function planLabPath(map,a,b,type,cp=null){
+ const curve=edgeCurve({controlPoints:cp},a,b),len=curve.length;
+ if(!['small','medium','large'].includes(type)||!Number.isFinite(len)||len<3)return {error:'ถนนต้องยาวอย่างน้อย 3 ช่อง'};
+ const pad=halfRoad(type)+.3,n=Math.ceil(len);
+ for(let i=0;i<=n;i++){const p=evalCurve(curve,len*i/n,{});if(!onIsland({x:p.x-p.dy*pad,y:p.y+p.dx*pad})||!onIsland({x:p.x+p.dy*pad,y:p.y-p.dx*pad}))return {error:'สร้างถนนบนพื้นเกาะเท่านั้น'};}
+ const g=editGraph(map),p=controls(a,b,cp),cuts=[{t:0,n:g.at(a)},{t:1,n:g.at(b)}];
+ const unique=arr=>arr.sort((a,b)=>a.t-b.t).filter((v,i,all)=>!i||Math.abs(v.t-all[i-1].t)>1e-5);
+ const parts=(arr,poly,type,original,curved)=>{const ordered=unique(arr);for(let i=1;i<ordered.length;i++){const l=ordered[i-1],r=ordered[i],s=subC(poly,l.t,r.t);g.part(l.n,r.n,type,original,curved?{c1x:s[1].x,c1y:s[1].y,c2x:s[2].x,c2y:s[2].y}:null);}};
+ for(const e of map.edges){
+  const u=g.nodes.get(e.startNodeId),v=g.nodes.get(e.endNodeId),q=controls(u,v,e.controlPoints);
+  const hits=intersections(p,q,cp?64:1,e.controlPoints?64:1),host=[{t:0,n:u},{t:1,n:v}];
+  for(const h of hits){
+   const point=atC(q,h.u),node=h.u<1e-6?u:h.u>1-1e-6?v:g.at(point);
+   if(node.y<PROTECTED_LANDING_Y&&u.x===195&&v.x===195&&Math.min(u.y,v.y)<PROTECTED_LANDING_Y)return {error:'ห้ามแก้สะพานทางเข้า'};
+   if(h.t<1e-6)cuts[0].n=node;else if(h.t>1-1e-6)cuts[1].n=node;else cuts.push({t:h.t,n:node});
+   if(h.u>1e-6&&h.u<1-1e-6)host.push({t:h.u,n:node});
+  }
+  if(host.length===2)g.keep(e);else parts(host,q,e.roadType,e,!!e.controlPoints);
+ }
+ parts(cuts,p,type,null,!!cp);
+ const result=g.finish();return result.error?result:{...result,start:a,end:b,addedLength:len};
+}
+export function planLabRoad(map,a,b,type='small'){return planLabPath(map,a,b,type);}
+export function planLabCurve(map,a,b,type='small',bend=.25){
+ if(distance(a,b)<12)return {error:'ถนนโค้งต้องยาวอย่างน้อย 12 ช่อง'};
+ const c={x:(a.x+b.x)/2-(b.y-a.y)*bend,y:(a.y+b.y)/2+(b.x-a.x)*bend};
+ return planLabPath(map,a,b,type,{c1x:a.x+2*(c.x-a.x)/3,c1y:a.y+2*(c.y-a.y)/3,c2x:b.x+2*(c.x-b.x)/3,c2y:b.y+2*(c.y-b.y)/3});
 }
