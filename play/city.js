@@ -19,17 +19,17 @@ import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
 import { markDirty } from '../render/district.js?v=r37';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab4';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab5';
 import {demolitionTarget,planDemolition} from './demolition.js?v=junction-lots-2';
-import {lotRect} from './lot-access.js?v=roadlab4';
+import {lotRect} from './lot-access.js?v=roadlab5';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
 import {buildStraightCurve} from '../core/math-curves.js?v=gw4ghost';
 import {signalSites,junctionArt} from '../render/road-art.js?v=r18';
 
 import {CATALOG,lotSlots} from '../core/catalog.js';
 import {point} from '../core/plots.js?v=gw4ghost';
-import {roadFootprints} from './grid.js?v=roadlab4';
-import {planBuilding,lotPortal} from './buildings.js?v=roadlab4';
+import {roadFootprints} from './grid.js?v=roadlab5';
+import {planBuilding,lotPortal} from './buildings.js?v=roadlab5';
 import {takeCloudSave} from './local-save.js?v=junction-lots-2';
 import {unpackCity} from './cloud-codec.js?v=r15';
 function labStorage(mode,blob){
