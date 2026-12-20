@@ -282,3 +282,27 @@ test('elevation planner rejects excessive ramp grade and preserves ramp endpoint
  assert.ok(deck.map,deck.error);
  assert.equal(deck.map.edges.length,3);
 });
+
+test('lab rejects overlapping acute junction arms but accepts perpendicular approaches',()=>{
+ const base=planLabRoad({...starterCity(),roadLab:true},{x:195,y:55},{x:195,y:115},'large');
+ assert.ok(base.map,base.error);
+ const before=JSON.stringify(base.map);
+ const acute=planLabRoad(base.map,{x:195,y:85},{x:201,y:110},'small');
+ assert.match(acute.error,/มุมทางแยกแคบ|ถนนซ้อน/);
+ assert.equal(JSON.stringify(base.map),before);
+ const right=planLabRoad(base.map,{x:195,y:85},{x:215,y:85},'small');
+ assert.ok(right.map,right.error);
+});
+test('lab rejects nonfinite coordinates and excessive drag before sampling',()=>{
+ const map={...starterCity(),roadLab:true};
+ assert.ok(planLabRoad(map,{x:195,y:55},{x:Infinity,y:80},'small').error);
+ assert.match(planLabRoad(map,{x:195,y:55},{x:195,y:355},'small').error,/240/);
+});
+test('lab rejects same-level duplicate pavement but permits separated decks',async()=>{
+ const {planLabElevatedRoad}=await import('../play/roads.js');
+ const a={x:220,y:85},b={x:250,y:85},map={...starterCity(),roadLab:true};
+ const ground=planLabRoad(map,a,b,'small');assert.ok(ground.map,ground.error);
+ assert.ok(planLabRoad(ground.map,a,b,'small').error);
+ const deck=planLabElevatedRoad(ground.map,a,b,'small',1);assert.ok(deck.map,deck.error);
+ assert.ok(planLabElevatedRoad(deck.map,a,b,'small',1).error);
+});
