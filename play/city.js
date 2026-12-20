@@ -20,7 +20,7 @@ import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
 import { markDirty } from '../render/district.js?v=r37';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab13';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab14';
 import {demolitionTarget,planDemolition} from './demolition.js?v=roadlab6';
 import {lotRect,lotCorners} from './lot-access.js?v=roadlab5';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
@@ -46,18 +46,29 @@ function labStorage(mode,blob){
 }
 const roadLab=new URLSearchParams(location.search).get('roadlab')==='1';
 if(roadLab&&!await verifyRoadLab())throw Error('ห้องทดลองสำหรับบัญชีผู้สร้างเท่านั้น');
-let labBend=0,labOneWay=false;
+let labBend=0,labOneWay=false,labTools=null;
 if(roadLab){
  const exit=document.createElement('button');exit.textContent='ROAD LAB · กลับเกมหลัก';exit.style.cssText='position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);z-index:10000;background:#6d4218;color:white;border:1px solid #ffc36a;border-radius:8px;padding:8px;font:inherit';
  const leave=()=>{const u=new URL(location.href);u.searchParams.delete('roadlab');location.replace(u.href);};
  exit.onclick=()=>{if(confirm('ออกจากห้องทดลอง? การเปลี่ยนแปลงหลังเซฟล่าสุดจะหายไป'))leave();};
  document.body.append(exit);
- const bend=document.createElement('button');bend.type='button';bend.textContent='ถนน: อิสระ';
- bend.style.cssText=exit.style.cssText+';top:calc(env(safe-area-inset-top,0px) + 40px);';
- bend.onclick=()=>{labBend=labBend===0?.3:labBend===.3?-.3:labBend===-.3?2:0;bend.textContent=labBend===2?'วงเวียน: ลากกำหนดรัศมี':labBend===0?'ถนน: อิสระ':labBend>0?'ถนน: โค้งซ้าย':'ถนน: โค้งขวา';preview=null;};
- document.body.append(bend);
- const direction=document.createElement('button');direction.type='button';direction.textContent='ถนนสองทาง';direction.style.cssText=exit.style.cssText+';top:calc(env(safe-area-inset-top,0px) + 120px);';
- direction.onclick=()=>{if(staged||confirmation)return;labOneWay=!labOneWay;direction.textContent=labOneWay?'วันเวย์ 2 เลน →':'ถนนสองทาง';direction.setAttribute('aria-pressed',String(labOneWay));preview=null;};document.body.append(direction);
+ labTools=document.createElement('section');labTools.id='lab-road-tools';labTools.className='hud-glass';labTools.dataset.noLocalize='';labTools.hidden=true;labTools.setAttribute('aria-label','เครื่องมือวาดถนน');
+ labTools.style.cssText='display:none;align-items:center;justify-content:center;gap:4px;padding:5px;max-width:100%;overflow-x:auto;pointer-events:auto;';
+ const buttons=[];
+ const sync=()=>{for(const {button,active} of buttons){const on=active();button.setAttribute('aria-pressed',String(on));button.style.background=on?'#267a8b':'transparent';button.style.color=on?'white':'inherit';}};
+ const tool=(id,label,svg,active,action)=>{
+  const button=document.createElement('button');button.type='button';button.id='lab-road-'+id;button.title=label;button.setAttribute('aria-label',label);
+  button.style.cssText='display:flex;flex:0 0 auto;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:42px;min-height:42px;border:1px solid #82949a55;border-radius:7px;padding:3px 5px;font:inherit;font-size:10px;cursor:pointer;touch-action:manipulation';
+  button.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+svg+'</svg><span>'+label+'</span>';
+  button.onclick=()=>{if(!building||staged||confirmation)return;cancelConfirmation();roadDrag=null;action();sync();};buttons.push({button,active});labTools.append(button);
+ };
+ tool('free','อิสระ','<path d="M4 20L20 4M4 15v5h5M15 4h5v5"/>',()=>labBend===0,()=>{labBend=0;});
+ tool('left','โค้งซ้าย','<path d="M5 20Q5 5 20 5M15 2l5 3-3 5"/>',()=>labBend===.3,()=>{labBend=.3;});
+ tool('right','โค้งขวา','<path d="M4 5Q19 5 19 20M14 16l5 4 3-5"/>',()=>labBend===-.3,()=>{labBend=-.3;});
+ tool('ring','วงเวียน','<circle cx="12" cy="12" r="8"/><path d="M12 4l4 3-4 3M12 20l-4-3 4-3"/>',()=>labBend===2,()=>{labBend=2;});
+ tool('two','สองทาง','<path d="M4 8h16l-4-4M20 16H4l4 4"/>',()=>!labOneWay&&labBend!==2,()=>{labOneWay=false;if(labBend===2)labBend=0;});
+ tool('one','วันเวย์','<path d="M4 8h16l-4-4M4 16h16l-4-4"/>',()=>labOneWay||labBend===2,()=>{labOneWay=true;});
+ sync();document.getElementById('hudDeck').prepend(labTools);
  const save=document.createElement('button');save.type='button';save.textContent='บันทึกห้องทดลอง';save.style.cssText=exit.style.cssText+';top:calc(env(safe-area-inset-top,0px) + 80px);';
  save.onclick=async()=>{save.disabled=true;try{await openCloud();}finally{save.disabled=false;}};document.body.append(save);
  window.addEventListener('storage',e=>{if(e.key==='smcity2.session.v1'||e.key===null)leave();});
@@ -769,6 +780,7 @@ function setMode(mode) {
   }
   lotMode=mode==='lot';catalog.hidden=!lotMode;lotButton.setAttribute('aria-pressed',String(lotMode));
   building=mode==='build';deleting=mode==='erase';anchor=hover=preview=null;
+  if(labTools){labTools.hidden=!building;labTools.style.display=building?'flex':'none';}
   build.setAttribute('aria-pressed',String(building));erase.setAttribute('aria-pressed',String(deleting));
   get('erase-shortcut').setAttribute('aria-pressed',String(deleting));
   get('dock-idle').hidden=building||lotMode;
