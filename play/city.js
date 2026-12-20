@@ -659,7 +659,7 @@ function labGhostArc(a,b,controlPoints,type,v,color){
   const c=edgeCurve({controlPoints},a,b);
   if(!Number.isFinite(c.length)||c.length<.001)return;
   const r=halfRoad(type)+.19,n=Math.max(8,Math.min(96,Math.ceil(c.length))),left=[],right=[];
-  for(let i=0;i<=n;i++){const p=evalCurve(c,c.length*i/n,{});left.push({x:p.x-p.dy*r,y:p.y+p.dx*r});right.push({x:p.x+p.dy*r,y:p.y-p.dx*r});}
+  for(let i=0;i<=n;i++){const p=evalCurve(c,c.length*i/n,{}),elevation=(a.elevation||0)+((b.elevation||0)-(a.elevation||0))*i/n;left.push({x:p.x-p.dy*r,y:p.y+p.dx*r,elevation});right.push({x:p.x+p.dy*r,y:p.y-p.dx*r,elevation});}
   worldPolygon(left.concat(right.reverse()),v,color+'66',color);
 }
 function drawGuide(v,dpr) {
@@ -702,6 +702,7 @@ function drawGuide(v,dpr) {
        }
       else {
         // The actual planned topology is painted by the same renderer as the final map.
+         if(roadLab&&((anchor.elevation||0)<0||(hover.elevation||0)<0))labGhost(anchor,hover,type,v,'#57b8e6');
          if(preview.quoteError){if(roadLab)labGhost(anchor,hover,type,v,'#d84949');else ghost(hover.sourceJoin||anchor,hover,type,v,'#d84949');if(plan.extraRoad)ghost(plan.extraRoad.a,plan.extraRoad.b,plan.extraRoad.type,v,'#d84949');}
         for(const end of [plan.start||anchor,plan.end||hover]){
           const p=project(end,v);if(p.depth<=0)continue;
