@@ -19,7 +19,7 @@ import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
 import { markDirty } from '../render/district.js?v=r37';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, onIsland, compactRoads} from './roads.js?v=roadlab3';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab4';
 import {demolitionTarget,planDemolition} from './demolition.js?v=junction-lots-2';
 import {lotRect} from './lot-access.js?v=junction-lots-2';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
@@ -28,7 +28,7 @@ import {signalSites,junctionArt} from '../render/road-art.js?v=r18';
 
 import {CATALOG,lotSlots} from '../core/catalog.js';
 import {point} from '../core/plots.js?v=gw4ghost';
-import {roadFootprints} from './grid.js?v=r17';
+import {roadFootprints} from './grid.js?v=roadlab4';
 import {planBuilding,lotPortal} from './buildings.js?v=roadlab2';
 import {takeCloudSave} from './local-save.js?v=junction-lots-2';
 import {unpackCity} from './cloud-codec.js?v=r15';
@@ -571,7 +571,7 @@ function rebuildRoads() {
   curves.clear();
   for (const e of map.edges) {
     const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);
-    curves.set(e.id,buildStraightCurve(a.x,a.y,b.x,b.y));
+    curves.set(e.id,edgeCurve(e,a,b));
   }
   lotFootprints=roadFootprints(map);
   heatGeometry=map.edges.map(e=>{const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId),len=Math.hypot(b.x-a.x,b.y-a.y)||1,r=halfRoad(e.roadType)*.80,dx=(b.x-a.x)/len*r,dy=(b.y-a.y)/len*r;return {id:e.id,points:[{x:a.x-dy,y:a.y+dx},{x:b.x-dy,y:b.y+dx},{x:b.x+dy,y:b.y-dx},{x:a.x+dy,y:a.y-dx}]};});
@@ -678,7 +678,7 @@ function makePreview(key,a,b,type){
   const nodes=new Map(plan.map.nodes.map(n=>[n.id,n])),cs=new Map();
   for(const e of plan.map.edges){
     const u=nodes.get(e.startNodeId),v=nodes.get(e.endNodeId);
-    cs.set(e.id,curves.get(e.id)||buildStraightCurve(u.x,u.y,v.x,v.y));
+    cs.set(e.id,curves.get(e.id)||edgeCurve(e,u,v));
   }
   const q=office.data?quote({road:roadAction(plan,a,b,type)},office.data):{};
   return {key,plan,curves:cs,quoteError:q.error};
