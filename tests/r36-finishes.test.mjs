@@ -40,7 +40,8 @@ test('R36 finishes use normalized UVs, match the venue and disappear at city sca
    const v=landscape(map,0,0,radius,detail,false,false).vertices;
    const ids=new Set();
    for(let i=0;i<v.length;i+=12){
-    if(v[i+9]<32)continue;
+    // Only atlas IDs 32–47 are finishes; R41 procedural materials 48+ use different UV rules.
+    if(!Object.values(finish).includes(v[i+9]))continue;
     ids.add(v[i+9]);
     assert.ok([0,1].includes(v[i+10])&&[0,1].includes(v[i+11]));
    }
