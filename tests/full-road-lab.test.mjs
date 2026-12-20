@@ -251,3 +251,34 @@ test('roundabout rejects small radius and overlap without modifying existing cit
  assert.ok(planLabRoundabout(map,{x:195,y:45},{x:205,y:45}).error);
  assert.equal(JSON.stringify(map),before);
 });
+
+test('elevated and underground crossings retain independent graph nodes and lanes',async()=>{
+ const {planLabElevatedRoad}=await import('../play/roads.js');
+ const {createRoadNetwork,addNode,addEdge,rebuildNetwork}=await import('../core/road-network.js');
+ const ground=planLabRoad({...starterCity(),roadLab:true},{x:195,y:55},{x:195,y:115},'large');
+ assert.ok(ground.map,ground.error);
+ const bridge=planLabElevatedRoad(ground.map,{x:180,y:85},{x:210,y:85},'small',1);
+ assert.ok(bridge.map,bridge.error);
+ const tunnel=planLabElevatedRoad(bridge.map,{x:180,y:85},{x:210,y:85},'small',-1);
+ assert.ok(tunnel.map,tunnel.error);
+ assert.equal(tunnel.map.edges.length,ground.map.edges.length+2);
+ assert.equal(tunnel.map.nodes.filter(n=>n.x===180&&n.y===85).length,2);
+ const net=createRoadNetwork();
+ for(const n of tunnel.map.nodes)addNode(net,n.x,n.y,n.elevation||0,null,n.id);
+ for(const e of tunnel.map.edges)addEdge(net,e.startNodeId,e.endNodeId,e.roadType,e.controlPoints??null,e.id);
+ rebuildNetwork(net);
+ assert.ok(!net.junctions.some(j=>j.x===195&&j.y===85));
+ const raised=[...net.edges.values()].filter(e=>e.elevation!==0);
+ assert.deepEqual(raised.map(e=>e.elevation).sort((a,b)=>a-b),[-5,5]);
+});
+test('elevation planner rejects excessive ramp grade and preserves ramp endpoints',async()=>{
+ const {planLabElevatedRoad}=await import('../play/roads.js');
+ const map={...starterCity(),roadLab:true};
+ assert.ok(planLabElevatedRoad(map,{x:220,y:85},{x:225,y:85},'small',0,1).error);
+ const ramp=planLabElevatedRoad(map,{x:220,y:85},{x:240,y:85},'small',0,1);
+ assert.ok(ramp.map,ramp.error);
+ assert.ok(ramp.map.nodes.some(n=>n.x===240&&n.elevation===5));
+ const deck=planLabElevatedRoad(ramp.map,{x:240,y:85},{x:260,y:85},'small',1);
+ assert.ok(deck.map,deck.error);
+ assert.equal(deck.map.edges.length,3);
+});
