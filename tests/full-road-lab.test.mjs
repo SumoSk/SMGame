@@ -121,3 +121,12 @@ test('curved road demolition selects actual pavement, protects bridge and remove
  assert.ok(d.ops.some(o=>o.op==='removePortal'&&o.portalId===b.lot.id));
  assert.equal(b.map.lots.length,1);
 });
+
+test('production save validator refuses lab-only markers even on an orthogonal starter map',async()=>{
+ const {validateCitySave}=await import('../play/local-save.js');
+ const map=starterCity(),v={version:1,seconds:0,speed:1,map,camera:{center:{x:195,y:55},scale:1,yaw:0,tilt:.7}};
+ assert.equal(validateCitySave(v),true);
+ assert.equal(validateCitySave({...v,map:{...map,roadLab:true}}),false);
+ assert.equal(validateCitySave({...v,management:{roadLab:true}}),false);
+ assert.equal(validateCitySave({...v,map:{...map,edges:map.edges.map(e=>({...e,controlPoints:{c1x:195,c1y:0,c2x:195,c2y:30}}))}}),false);
+});
