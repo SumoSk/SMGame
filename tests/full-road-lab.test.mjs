@@ -397,3 +397,13 @@ test('vehicle render buffer carries ramp height without changing its stride',asy
  }
  assert.equal(RENDER_STRIDE_BYTES,24);
 });
+
+test('height-aware road picking inverts camera projection at all seven levels',async()=>{
+ const {perspectiveProject,perspectiveUnprojectHeight}=await import('../render/camera.js');
+ for(const tilt of [.35,.65,.9])for(const yaw of [0,.7,2.1])for(let level=-3;level<=3;level++){
+  const h=level*5/8,args=[1440,900,720,450,14,tilt,yaw];
+  const p=perspectiveProject(12,-8,h,...args);
+  const q=perspectiveUnprojectHeight(p.x,p.y,h,...args);
+  assert.ok(Math.hypot(q.x-12,q.y+8)<1e-8);
+ }
+});
