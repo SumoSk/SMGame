@@ -14,7 +14,7 @@ test('R34 starter gardens stay outside bay and drive surfaces, and are omitted i
     const lot={key:t.key,x:0,y:0,angle:0,id};
     const map={lots:[lot],nodes:[],edges:[]},original=structuredClone(map);
     const mesh=(radius,detail=1,edit=false)=>landscape(map,0,0,radius,detail,edit,false).vertices;
-    const close=mesh(22),far=mesh(55),edit=mesh(22,1,true);
+    const close=mesh(22),far=mesh(90),edit=mesh(22,1,true);
     assert.ok(close.every(Number.isFinite));
     assert.deepEqual(close,mesh(22));
     assert.deepEqual(map,original);
