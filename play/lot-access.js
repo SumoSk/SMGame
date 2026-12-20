@@ -49,8 +49,8 @@ export function roadEditLotError(before,after,geometry=null){
   if(after.roadLab?lotRoadOverlap(l,fp):plotTouchesRoad(r.x,r.y,r.width,r.height,fp))return 'ถนนทับพื้นที่อาคาร';
   // Protect the driveway corridor against a separate road; host is permitted.
   const g=curbGates(l),n={x:-Math.sin(l.angle),y:Math.cos(l.angle)};
-  for(const p of Object.values(g)){
-   const q={x:p.x+n.x*l.frontageGap,y:p.y+n.y*l.frontageGap};
+  for(const [key,p] of Object.entries(g)){
+   const q=l.labGates?.[key]??{x:p.x+n.x*l.frontageGap,y:p.y+n.y*l.frontageGap};
    if(plotTouchesRoad(Math.min(p.x,q.x)-.30,Math.min(p.y,q.y)-.30,Math.abs(p.x-q.x)+.60,Math.abs(p.y-q.y)+.60,fp,l.edge))return 'ถนนทับทางเข้าออกอาคาร';
   }
  }
