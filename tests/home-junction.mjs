@@ -28,16 +28,22 @@ for(const type of ['small','medium','large']){
  const map=starterCity();map.nodes.push({id:3,...pos(-30,0)},{id:4,...pos(30,0)});map.edges.push({id:2,startNodeId:3,endNodeId:4,roadType:type});
  const target=pos((t.plotWidth%2)*.5,side*(frontageRow(type)+t.plotHeight/2));
  const road=m=>planRoad(m,pos(0,0),pos(0,-side*20),arm);
- for(const mode of ['first','after','corner']){
+ for(const mode of ['first','after','grid','corner','cross']){
  total++;try{
  let result;
  if(mode==='first'){
  const house=planBuilding(map,t.key,target);assert(!house.error,house.error);
  result=road(house.map);
  }else{
- const r=road(map);assert(!r.error,r.error);
- const corner=pos(Math.ceil(frontageRow(arm))+t.plotWidth/2,-side*(frontageRow(type)+t.plotHeight/2));
+ const r=mode==="cross"?planRoad(map,pos(0,side*20),pos(0,-side*20),arm):road(map);assert(!r.error,r.error);
+ const offset=mode==="grid"?Math.ceil(frontageRow(arm)):frontageRow(arm);
+ const corner=pos((mode==="cross"?-1:1)*(offset+t.plotWidth/2),-side*(frontageRow(type)+t.plotHeight/2));
  result=planBuilding(r.map,t.key,mode==='after'?target:corner);
+  if((mode==='corner'||mode==='cross')&&result.lot){
+  assert(result.lot.x===corner.x&&result.lot.y===corner.y,'shifted');
+  const {rect}=result;
+  assert.equal(rect.width,vertical?t.plotHeight:t.plotWidth);
+ }
  }
  assert(!result.error,result.error);verify(JSON.parse(JSON.stringify(result.map)));
  }catch(e){fail[mode+e.message]??=[];fail[mode+e.message].push([type,arm,t.key,side,vertical]);}

@@ -17,6 +17,15 @@ export function planBuilding(map,key,p,footprints=roadFootprints(map),moving=nul
  if(id>=2147483001)return {error:'จำนวนรหัสอาคารเกินขีดจำกัด'};
  const roadBounds=new Map(footprints.filter(f=>f.edgeId!==null).map(f=>[f.edgeId,f]));
  const runs=frontageRuns(map.edges,nodes);
+ // Record which side of a junction is paved. The open side of a T
+ // must still accept a building centred across the junction.
+ const arms=new Map();
+ for(const e of map.edges){
+  const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);
+  const dx=Math.sign(b.x-a.x),dy=Math.sign(b.y-a.y),row=frontageRow(e.roadType);
+  arms.set(a.id+'/'+dx+'/'+dy,row);
+  arms.set(b.id+'/'+(-dx)+'/'+(-dy),row);
+ }
  for(const e of map.edges){
   const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
   const bounds=roadBounds.get(e.id);
@@ -34,35 +43,55 @@ export function planBuilding(map,key,p,footprints=roadFootprints(map),moving=nul
    const phase=(t.plotWidth%2)/2,min=Math.ceil(lo-phase-1e-7)+phase,max=Math.floor(hi-phase+1e-7)+phase;
    if(min>max)continue;
    const raw=((p.x-a.x)*dx+(p.y-a.y)*dy)/len;
-   const along=Math.max(min,Math.min(max,Math.round(raw-phase)+phase));
-   const centerX=a.x+dx/len*along+nx*depth,centerY=a.y+dy/len*along+ny*depth;
-   // Along-road cells stay on the integer grid. Across the road, the
-   // whole plot is snapped to its road-local row rather than rounded back
-   // to a whole-world-cell boundary.
-   const vertical=Math.abs(dy)>1e-8,width=vertical?t.plotHeight:t.plotWidth,height=vertical?t.plotWidth:t.plotHeight;
-   const quantize=n=>Math.round(n*8)/8;
-   const rect={x:quantize(centerX-width/2),y:quantize(centerY-height/2),width,height,centerX:quantize(centerX),centerY:quantize(centerY),angle:((turn%4+4)%4)*Math.PI/2};
-   const score=Math.hypot(p.x-rect.centerX,p.y-rect.centerY);
-   if(score>Math.max(4,t.plotHeight/2+2))continue;
-   const alongSnap=((rect.centerX-a.x)*dx+(rect.centerY-a.y)*dy)/len;
-   if(alongSnap<lo-1e-7||alongSnap>hi+1e-7)continue;
-   const lot={id,key,x:rect.centerX,y:rect.centerY,angle:rect.angle,edge:e.id,capacity:t.parkingCapacity,
-     parked:t.kind==='home'?Math.min(t.parkingCapacity,t.residents||0):0,frontageGap:row-halfRoad(e.roadType),portalGap:.35};
-   const bound=homeAccess(lot,t,e,nodes,run,id=>(id===a.id?bounds?.startTrim:bounds?.endTrim)||0);
-   if(bound)candidates.push({lot:bound,rect,score});
+   const grid=Math.max(min,Math.min(max,Math.round(raw-phase)+phase));
+   const direction='/'+Math.round(nx)+'/'+Math.round(ny);
+   const start=arms.get(a.id+direction),end=arms.get(b.id+direction);
+   const positions=[grid];
+   // Curb rows use eighths of a cell. Integer snapping alone either
+   // overlaps the perpendicular road or wastes space next to it.
+   if(start)positions.push(start+t.plotWidth/2);
+   if(end)positions.push(len-end-t.plotWidth/2);
+   for(const along of new Set(positions)){
+    if(along!==grid&&Math.abs(along-raw)>1.125)continue;
+    const centerX=a.x+dx/len*along+nx*depth,centerY=a.y+dy/len*along+ny*depth;
+    // Both edges of the lot use the same precision as the curb rows.
+    const vertical=Math.abs(dy)>1e-8,width=vertical?t.plotHeight:t.plotWidth,height=vertical?t.plotWidth:t.plotHeight;
+    const quantize=n=>Math.round(n*8)/8;
+    const rect={x:quantize(centerX-width/2),y:quantize(centerY-height/2),width,height,centerX:quantize(centerX),centerY:quantize(centerY),angle:((turn%4+4)%4)*Math.PI/2};
+    const score=Math.hypot(p.x-rect.centerX,p.y-rect.centerY);
+    if(score>Math.max(4,t.plotHeight/2+2))continue;
+    const alongSnap=((rect.centerX-a.x)*dx+(rect.centerY-a.y)*dy)/len;
+    if(alongSnap<lo-1e-7||alongSnap>hi+1e-7)continue;
+    const lot={id,key,x:rect.centerX,y:rect.centerY,angle:rect.angle,edge:e.id,capacity:t.parkingCapacity,
+      parked:t.kind==='home'?Math.min(t.parkingCapacity,t.residents||0):0,frontageGap:row-halfRoad(e.roadType),portalGap:.35};
+    const bound=homeAccess(lot,t,e,nodes,run,id=>(id===a.id?bounds?.startTrim:bounds?.endTrim)||0);
+    if(bound)candidates.push({lot:bound,rect,score});
+   }
   }
  }
  candidates.sort((a,b)=>a.score-b.score);
  if(!candidates.length)return {error:'เลือกพื้นที่ริมถนนที่ยาวพอสำหรับอาคาร'};
- const {lot,rect}=candidates[0];
- // Grid-aligned footprint: sample all vertices including the final edge.
- const xs=Array.from({length:Math.ceil(rect.width)+1},(_,i)=>rect.x+Math.min(i,rect.width));
- const ys=Array.from({length:Math.ceil(rect.height)+1},(_,i)=>rect.y+Math.min(i,rect.height));
- for(const x of xs)for(const y of ys)if(!onIsland({x,y}))return {error:'พื้นที่อาคารต้องอยู่บนเกาะ',rect};
- if(plotTouchesRoad(rect.x,rect.y,rect.width,rect.height,footprints))return {error:'พื้นที่อาคารทับถนน',rect};
- if(map.lots.some(l=>l.id!==moving?.id&&overlap(rect,lotRect(l))))return {error:'พื้นที่อาคารทับอาคารเดิม',rect};
- // The access strip remains private to the host road.
- const op=lotPortal(lot);
- if(moving){if(lot.x===moving.x&&lot.y===moving.y&&lot.angle===moving.angle&&lot.edge===moving.edge)return {error:'อาคารอยู่ตำแหน่งนี้แล้ว',rect};const next={...moving,...lot,parked:moving.parked};return {lot:next,rect,op:lotPortal(next),map:{...map,lots:map.lots.map(l=>l.id===id?next:l)}};}
- return {lot,rect,op,map:{...map,nextLotId:id+1,lots:[...map.lots,lot]}};
+ // An invalid snap on one street must not hide the free corner on
+ // the other street. Keep alternatives near the pointer.
+ let firstError;
+ for(const {lot,rect,score} of candidates){
+  if(score>candidates[0].score+1.125)break;
+  let error;
+  if(plotTouchesRoad(rect.x,rect.y,rect.width,rect.height,footprints))error='พื้นที่อาคารทับถนน';
+  else if(map.lots.some(l=>l.id!==moving?.id&&overlap(rect,lotRect(l))))error='พื้นที่อาคารทับอาคารเดิม';
+  else {
+   outer:for(let x=0;x<=rect.width;x++)for(let y=0;y<=rect.height;y++){
+    if(!onIsland({x:rect.x+x,y:rect.y+y})){error='พื้นที่อาคารต้องอยู่บนเกาะ';break outer;}
+   }
+  }
+  if(error){firstError??={error,rect};continue;}
+  if(moving){
+   if(lot.x===moving.x&&lot.y===moving.y&&lot.angle===moving.angle&&lot.edge===moving.edge)
+    return {error:'อาคารอยู่ตำแหน่งนี้แล้ว',rect};
+   const next={...moving,...lot,parked:moving.parked};
+   return {lot:next,rect,op:lotPortal(next),map:{...map,lots:map.lots.map(l=>l.id===id?next:l)}};
+  }
+  return {lot,rect,op:lotPortal(lot),map:{...map,nextLotId:id+1,lots:[...map.lots,lot]}};
+ }
+ return firstError;
 }
