@@ -1,3 +1,4 @@
+import {sound,soundscape} from '../sm1/city-sound.js?v=r42.3';
 import {TOURIST_TAXI_COLOR,vehicleMotionKind,vehicleDisplayColor} from '../core/vehicle-visuals.js';
 import {pickSignal,signalOutline,junctionBounds} from './signal-hit.js?v=r18';
 import {nextDrawTime,overlayDpr,panAnchor} from './frame-pacing.js';
@@ -9,7 +10,7 @@ import {createMoodOverlay} from './mood-overlay.js?v=r33.2';
 import {createEffects} from '../sm1/effects.js?v=r42';
 import {setupCloud,creatorActivity} from '../sm1/account.js?v=r37.1';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r37';
-import {cityPanel} from '../sm1/ui.js?v=r42.2';
+import {cityPanel} from '../sm1/ui.js?v=r42.3';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r26-mayor';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveSource} from '../render/camera.js?v=r37';
@@ -69,7 +70,7 @@ function replaceDecor(decorations,hiddenDecorCells=map.hiddenDecorCells||[]){
 function decorPosition(p){if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!onIsland(p)||effects.locked(p))return null;const q=decorationPoint(p,decorSnap);return onIsland(q)&&!effects.locked(q)?q:null;}
 function plantDecor(points){const list=[...(map.decorations||[])];let changed=false;
  for(const p of points){if(list.length>=MAX_DECORATIONS)break;const q=decorPosition(p);if(!q)continue;list.push({...q,kind:decorKind,rotation:decorRotation});changed=true;}
- if(changed)replaceDecor(list);else notifySave(list.length>=MAX_DECORATIONS?'จำนวนของตกแต่งเต็มแล้ว':'เลือกพื้นที่บนเกาะที่ซื้อแล้ว');
+ if(changed){sound('node');replaceDecor(list);}else notifySave(list.length>=MAX_DECORATIONS?'จำนวนของตกแต่งเต็มแล้ว':'เลือกพื้นที่บนเกาะที่ซื้อแล้ว');
 }
 function decorPick(p){const items=map.decorations||[],hits=[];for(let i=items.length-1;i>=0;i--){const t=items[i],d=Math.hypot(t.x-p.x,t.y-p.y);if(d<Math.max(.65,Math.min(1.8,16/scale)))hits.push({i,d});}hits.sort((a,b)=>a.d-b.d);if(!hits.length)return -1;const old=hits.findIndex(t=>t.i===decorSelection);return hits[(old+1)%hits.length].i;}
 function decorTap(p){
@@ -308,6 +309,8 @@ exitLand.onclick=()=>setMode('');
 function refreshState(state,receipt=null){
  if(!state)return;
  const previous=office.data;
+ if(receipt?.gift||receipt?.land!=null)sound('register');
+ else if(previous&&state.level>previous.level)sound('upgrade');
  office.update(state);effects.update(state,receipt);
  creatorActivity(state);
  if(lotMode&&!movingLot&&state.opened&&previous)refreshCatalog();
@@ -369,6 +372,11 @@ const engine = createCoreBridge(new URL('./city-worker.js?v=junction-lots-2', im
         lotCars=lotCars.filter(c=>!staged.removed.has(c.facility));
       }
       const wasMove=!!staged.move;
+      if(staged.lot)sound('commit',Math.min(1,CATALOG[staged.lot.key].plotWidth/12));
+      else if(wasMove)sound('node');
+      else if(staged.road)sound('commit',Math.min(1,staged.road.length/18));
+      else if(staged.removed?.size)sound('doze');
+      else if(staged.map!==map)sound('dozeSmall');
       map=staged.map;deferredRoads=null;
 
       clearLot();
@@ -411,8 +419,8 @@ const engine = createCoreBridge(new URL('./city-worker.js?v=junction-lots-2', im
     }
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state,message.receipt);
-    if(message.type==='refused'){staged=null;hint.textContent=message.error;notifySave(message.error);}
-    if(message.type==='notice'){effects.error();notifySave(message.message);}
+    if(message.type==='refused'){sound('deny');staged=null;hint.textContent=message.error;notifySave(message.error);}
+    if(message.type==='notice'){sound('deny');effects.error();notifySave(message.message);}
     if(message.type==='daySkipped'||message.type==='daySkipRefused'){
       hideQuick();mood.clear();effects.clearMood();skipping=false;skipDayBtn.disabled=false;debt=0;lastTime=null;
       if(message.type==='daySkipped'){
@@ -439,6 +447,7 @@ const engine = createCoreBridge(new URL('./city-worker.js?v=junction-lots-2', im
 });
 
 function advanceClock(now){
+  if(ready)soundscape(now,roadIds?.length||0,scale,paused||skipping);
   if(effects.due&&!office.open&&!cloud.open&&!effects.open&&!staged&&!landMode&&!pointers.size&&!confirmation&&!lotLocked)effects.celebrate();
   if(skipping||paused||office.open||cloud.open||effects.open||staged){lastTime=null;return;}
   if (ready && !document.hidden) {
@@ -650,7 +659,7 @@ function makePreview(key,a,b,type){
 function requestDemolition(p){
   const plan=planDemolition(map,p,Math.min(1,7/scale));
   hover=p;
-  if(plan.error){hint.textContent=plan.error;return;}
+  if(plan.error){sound('deny');hint.textContent=plan.error;return;}
   const {edge,lots}=plan.target;
   const names=new Map();
   for(const lot of lots){
@@ -673,12 +682,12 @@ function cancelConfirmation(clear=true){
 function requestConstruction(end){
   const type=laneType(),key=roadPreviewKey(anchor,end,type);
   if(preview?.key!==key)preview=makePreview(key,anchor,end,type);
-  if(preview.plan.error){hover=end;hint.textContent=preview.plan.error;return false;}
+  if(preview.plan.error){sound('deny');hover=end;hint.textContent=preview.plan.error;return false;}
   const plan=preview.plan;
   const road=roadAction(plan,anchor,end,type);
   const q=quote({road},office.data);
-  if(q.error){hint.textContent=q.error;return false;}
-  hover=end;confirmation={plan,end,type,road};
+  if(q.error){sound('deny');hint.textContent=q.error;return false;}
+  sound('snap');hover=end;confirmation={plan,end,type,road};
   confirmText.textContent='ถนน '+({small:2,medium:4,large:8}[type])+' เลน · '+(plan.addedLength+(plan.extraRoad?.length||0))+' ช่อง · '+money(q.cost);
   confirmPoint=plan.end||end;office.confirm('สร้างถนน',confirmText.textContent,()=>confirmYes.click(),()=>cancelConfirmation());hint.textContent='ตรวจแนวถนน แล้วกดสร้างหรือยกเลิก';
   return true;
@@ -803,8 +812,8 @@ function drawSignalOutline(v,dpr){
 }
 function place(x,y) {
   if(!ready||staged||skipping||office.open||document.documentElement.dataset.hud==='view')return;
-  if(landMode){effects.choose(world(x,y));return;}
-  if(decorTool){decorTap(world(x,y));return;}
+  if(landMode){sound('node');effects.choose(world(x,y));return;}
+  if(decorTool){sound('snap');decorTap(world(x,y));return;}
   if(!building&&!deleting&&!lotMode){
    if(office.buildMode)return;
    const point=world(x,y);
@@ -814,8 +823,9 @@ function place(x,y) {
    // No requirement to hit a road segment first; keep actual building footprints selectable.
    if(!hit.lots?.length||hit.edge){
     const chosen=signalAt(x,y,point,hit);
-    if(chosen){hideQuick();office.show('signals',chosen.id);return;}
+    if(chosen){sound('signalChange');hideQuick();office.show('signals',chosen.id);return;}
    }
+   if(hit.lots?.length||hit.edge)sound('node');
    showQuick(hit,point);
    return;
   }
@@ -893,11 +903,11 @@ canvas.onpointerdown=e=>{
   canvas.setPointerCapture(e.pointerId);
   if(pointers.size===2){beginTouchOrbit();return;}
   if(e.pointerType!=='touch'&&(e.buttons&3)===3){mouseChord=true;dragged=true;cancelCameraConstruction();return;}
-  if(e.button===0&&!e.shiftKey&&['treeRow','treeBrush'].includes(decorTool)&&!staged)decorDrag={id:e.pointerId,start:world(e.clientX,e.clientY)};
-  if(e.button===0&&!e.shiftKey&&lotMode&&lotKey&&!staged){lotDrag=e.pointerId;lotLocked=false;lotConfirm.hidden=true;previewLot(e.clientX,e.clientY);}
+  if(e.button===0&&!e.shiftKey&&['treeRow','treeBrush'].includes(decorTool)&&!staged){sound('penDown');decorDrag={id:e.pointerId,start:world(e.clientX,e.clientY)};}
+  if(e.button===0&&!e.shiftKey&&lotMode&&lotKey&&!staged){sound('equip');lotDrag=e.pointerId;lotLocked=false;lotConfirm.hidden=true;previewLot(e.clientX,e.clientY);}
   if(e.button===0&&!e.shiftKey&&building&&ready&&!staged&&!confirmation){
     const start=snap(map,world(e.clientX,e.clientY),Math.min(4,12/scale)),origin=anchor||start;
-    if(onIsland(origin)){roadDrag={id:e.pointerId,start,previous:anchor};anchor=origin;hover=roadDrag.previous?target(e.clientX,e.clientY):null;preview=null;}
+    if(onIsland(origin)){sound('penDown');roadDrag={id:e.pointerId,start,previous:anchor};anchor=origin;hover=roadDrag.previous?target(e.clientX,e.clientY):null;preview=null;}
   }
 };
 canvas.onpointermove=e=>{
@@ -949,7 +959,7 @@ canvas.onpointerup=e=>{
   if(multiGesture||mouseChord){if(!pointers.size){multiGesture=false;pinch=null;mouseChord=false;}roadDrag=null;lotDrag=null;return;}
   if(p.idleRight){office.deselect();return;}
   if(decorDrag?.id===e.pointerId){const d=decorDrag;decorDrag=null;plantDecor(strokePoints(d.start,world(e.clientX,e.clientY),decorTool==='treeBrush'));return;}
-  if(lotDrag===e.pointerId){lotDrag=null;previewLot(e.clientX,e.clientY);if(lotPreview?.lot){lotLocked=true;lotConfirmPoint={x:lotPreview.lot.x,y:lotPreview.lot.y};office.confirm(movingLot?'ย้ายอาคาร':'สร้างอาคาร',get('lot-confirm-text').textContent,()=>get('lot-confirm-yes').click(),()=>clearLot());resetFloat(lotConfirm);positionFloat(lotConfirm,lotConfirmPoint,view());}return;}
+  if(lotDrag===e.pointerId){lotDrag=null;previewLot(e.clientX,e.clientY);if(lotPreview?.error)sound('deny');if(lotPreview?.lot){sound('snap');lotLocked=true;lotConfirmPoint={x:lotPreview.lot.x,y:lotPreview.lot.y};office.confirm(movingLot?'ย้ายอาคาร':'สร้างอาคาร',get('lot-confirm-text').textContent,()=>get('lot-confirm-yes').click(),()=>clearLot());resetFloat(lotConfirm);positionFloat(lotConfirm,lotConfirmPoint,view());}return;}
   if(roadDrag?.id===e.pointerId){
     const d=roadDrag;roadDrag=null;
     const moved=dragged||Math.hypot(e.clientX-p.startX,e.clientY-p.startY)>=5;
