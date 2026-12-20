@@ -23,3 +23,26 @@ test('curved road uses one native Bezier edge',()=>{
  assert.ok(result.ops.filter(o=>o.op==='addEdge').every(o=>finalIds.has(o.id)));
  assert.equal(map.edges.length,1);
 });
+
+test('native curve is accepted by the traffic network and has a curved footprint',async()=>{
+ const {createRoadNetwork,addNode,addEdge,rebuildNetwork}=await import('../core/road-network.js');
+ const {roadFootprints}=await import('../play/grid.js');
+ const result=planLabCurve({...starterCity(),roadLab:true},{x:195,y:55},{x:195,y:95},'small',.3);
+ assert.equal(result.error,undefined);
+ const net=createRoadNetwork();
+ for(const n of result.map.nodes)addNode(net,n.x,n.y,n.id);
+ for(const e of result.map.edges)addEdge(net,e.startNodeId,e.endNodeId,e.roadType,e.controlPoints??null,e.id);
+ rebuildNetwork(net);
+ assert.ok(net.edgeGroups.length>=4);
+ const edge=result.map.edges.find(e=>e.controlPoints);
+ assert.ok(roadFootprints(result.map).find(f=>f.edgeId===edge.id).points.length>4);
+});
+test('diagonal street supports rotated home with two curb gates',async()=>{
+ const {planBuilding}=await import('../play/buildings.js');
+ const r=planLabRoad({...starterCity(),roadLab:true},{x:195,y:55},{x:225,y:85},'small');
+ assert.equal(r.error,undefined);
+ const b=planBuilding(r.map,'home_starter',{x:213,y:67});
+ assert.equal(b.error,undefined);
+ assert.ok(Math.abs(Math.sin(2*b.lot.angle))>.5);
+ assert.ok(b.lot.curbExit-b.lot.curbEntry>=1-1e-7);
+});
