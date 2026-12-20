@@ -361,7 +361,7 @@ test('curved elevated road preserves native cubic and correct grade scale',async
 });
 test('elevated demolition selection ignores ground buildings beneath deck',async()=>{
  const {demolitionTarget}=await import('../play/demolition.js');
- const map={roadLab:true,lots:[{id:1,key:'home_starter',x:15,y:0,angle:0}],nodes:[{id:1,x:0,y:0,elevation:5},{id:2,x:30,y:0,elevation:5}],edges:[{id:1,startNodeId:1,endNodeId:2,roadType:'small'}]};
+ const map={roadLab:true,lots:[{id:1,key:'home_starter',x:15,y:0,angle:0}],nodes:[{id:10,x:0,y:0,elevation:5},{id:11,x:30,y:0,elevation:5}],edges:[{id:1,startNodeId:10,endNodeId:11,roadType:'small'}]};
  assert.equal(demolitionTarget(map,{x:15,y:0}).lots[0].id,1);
  const target=demolitionTarget(map,{x:15,y:0,elevation:5});
  assert.equal(target.edge?.id,1);assert.equal(target.lots.length,0);
