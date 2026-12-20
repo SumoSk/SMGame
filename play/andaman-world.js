@@ -7,7 +7,7 @@ import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js'
 // SM CITY II · world-space scenery. All coordinates remain in simulation units.
 import {CATALOG} from '../core/catalog.js';
 import {halfRoad,gates} from '../core/plots.js?v=gw4ghost';
-import {laneMarkOffsets} from '../render/road-art.js?v=roadlab25';
+import {laneMarkOffsets,junctionArt} from '../render/road-art.js?v=roadlab28';
 import {buildArcTable,evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=gw4ghost';
 import {coast} from './phuket-coast.js?v=island4';
 
@@ -770,8 +770,20 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
    if(!a||!b||a.elevation||b.elevation)return [];
    const p=e.controlPoints||{c1x:a.x+(b.x-a.x)/3,c1y:a.y+(b.y-a.y)/3,c2x:a.x+2*(b.x-a.x)/3,c2y:a.y+2*(b.y-a.y)/3};
    const pad=halfRoad(e.roadType)+.35;
-   return [{curve:buildArcTable(a.x,a.y,p.c1x,p.c1y,p.c2x,p.c2y,b.x,b.y,64),pad,minX:Math.min(a.x,b.x,p.c1x,p.c2x)-pad,maxX:Math.max(a.x,b.x,p.c1x,p.c2x)+pad,minY:Math.min(a.y,b.y,p.c1y,p.c2y)-pad,maxY:Math.max(a.y,b.y,p.c1y,p.c2y)+pad}];
+   return [{edge,curve:buildArcTable(a.x,a.y,p.c1x,p.c1y,p.c2x,p.c2y,b.x,b.y,64),pad,minX:Math.min(a.x,b.x,p.c1x,p.c2x)-pad,maxX:Math.max(a.x,b.x,p.c1x,p.c2x)+pad,minY:Math.min(a.y,b.y,p.c1y,p.c2y)-pad,maxY:Math.max(a.y,b.y,p.c1y,p.c2y)+pad}];
  }):[];
+ // Use the same pavement cuts as the ground atlas, including skew junctions.
+ const cuts=new Map();
+ if(map.roadLab&&radius<225){
+  const curves=new Map(groundObstacles.map(o=>[o.edge.id,o.curve]));
+  const art=junctionArt(map,curves);
+  for(const layout of art.layouts.values())for(const port of layout.ports){
+   const bounds=cuts.get(port.edge.id)||[0,port.curve.length];
+   if(port.start)bounds[0]=port.extent+.55;
+   else bounds[1]=port.curve.length-port.extent-.55;
+   cuts.set(port.edge.id,bounds);
+  }
+ }
  const pierBlocked=(x,y)=>groundObstacles.some(o=>x>=o.minX&&x<=o.maxX&&y>=o.minY&&y<=o.maxY&&projectPointOnCurve(o.curve,x,y,32).dist<o.pad)||map.lots.some(l=>{
    const t=CATALOG[l.key];if(!t)return false;
    const dx=x-l.x,dy=y-l.y,c=cos(l.angle),s=sin(l.angle);
@@ -781,6 +793,7 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
  for(const edge of map.edges){
    const a=nodes.get(edge.startNodeId),b=nodes.get(edge.endNodeId);if(!a||!b)continue;
    const width=halfRoad(edge.roadType)*2+.32;
+   const cut=cuts.get(edge.id);
    if(map.roadLab&&((a.elevation||0)!==0||(b.elevation||0)!==0)){
      const z0=(a.elevation||0)/8,z1=(b.elevation||0)/8;
      if(Math.max(z0,z1)<=0)continue;
@@ -827,6 +840,7 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
        prev=q;
      }
      if(radius<225)for(let i=2.5;i<c.length-2;i+=4.3){
+       if(cut&&(i<cut[0]||i>cut[1]))continue;
        const q=evalCurve(c,i,{});if(!near(q.x,q.y,1))continue;
        m.at(q.x,q.y,Math.atan2(q.dy,q.dx));
        for(const j of [-1,1]){
@@ -835,8 +849,10 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
          if(inOpening(q.x-y*m.s,q.y+y*m.c))continue;
          const h=edge.roadType==='small'?.693:1.29;
          m.box(0,y,0,.034,.034,h,0x454f52);
-         m.box(0,y,h,.092,.074,.055,0xffebc2,11);
-         m.light(0,y*.56,2.49,0,.82);
+         const arm=Math.min(.37,halfRoad(edge.roadType)*.5);
+         m.box(0,y-j*arm/2,h-.035,.045,arm+.035,.035,0x59666c);
+         m.box(0,y-j*arm,h-.055,.092,.10,.055,0xffebc2,11);
+         m.light(0,y-j*arm,2.49,0,.82);
        }
      }
      continue;
@@ -846,6 +862,7 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
      m.at(a.x,a.y,Math.atan2(b.y-a.y,b.x-a.x));
      const L=Math.hypot(a.x-b.x,a.y-b.y);
      for(let i=2.5;i<L-2;i+=4.3){
+       if(cut&&(i<cut[0]||i>cut[1]))continue;
        if(!near(a.x+i*m.c,a.y+i*m.s,1))continue;
        for(const j of [-1,1]){
          const y=j*(width*.5-.09);
