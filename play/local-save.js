@@ -18,6 +18,7 @@ export function validateCitySave(v){
  if(![1,2].includes(v?.version)||!Number.isFinite(v.seconds)||v.seconds<0||
     !Number.isSafeInteger(Math.floor(v.seconds*30))||![1,2,5,10].includes(v.speed))return false;
  const m=v.map,c=v.camera;
+ if(m?.roadLab===true||v.management?.roadLab===true||m?.edges?.some?.(e=>e?.controlPoints)||m?.lots?.some?.(l=>l?.labGates))return false;
  if(m?.roadStyle!=='smcity'||!validDecorationState(m)||![m.nodes,m.edges,m.lots].every(a=>Array.isArray(a)&&a.length<=100000))return false;
  if(![c?.center?.x,c?.center?.y,c?.scale,c?.yaw,c?.tilt].every(Number.isFinite)||
     !Number.isSafeInteger(Math.trunc(c.center.x))||!Number.isSafeInteger(Math.trunc(c.center.y))||
