@@ -1,5 +1,5 @@
 import {buildArcTable,buildStraightCurve,evalCurve,projectPointOnCurve,segmentsDistance2D} from '../core/math-curves.js?v=gw4ghost';
-import {frontageRuns} from './home-frontage.js?v=roadlab5';
+import {frontageRuns} from './home-frontage.js?v=roadlab12';
 import {gridPoint,roadEnd,roadFootprints} from './grid.js?v=roadlab5';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
 import {coast} from './phuket-coast.js?v=island4';
