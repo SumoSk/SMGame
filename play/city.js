@@ -20,7 +20,7 @@ import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
 import { markDirty } from '../render/district.js?v=r37';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab9';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab10';
 import {demolitionTarget,planDemolition} from './demolition.js?v=roadlab6';
 import {lotRect,lotCorners} from './lot-access.js?v=roadlab5';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
@@ -577,7 +577,13 @@ function rebuildRoads() {
     curves.set(e.id,edgeCurve(e,a,b));
   }
   lotFootprints=roadFootprints(map);
-  heatGeometry=map.edges.map(e=>{const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId),len=Math.hypot(b.x-a.x,b.y-a.y)||1,r=halfRoad(e.roadType)*.80,dx=(b.x-a.x)/len*r,dy=(b.y-a.y)/len*r;return {id:e.id,points:[{x:a.x-dy,y:a.y+dx},{x:b.x-dy,y:b.y+dx},{x:b.x+dy,y:b.y-dx},{x:a.x+dy,y:a.y-dx}]};});
+  heatGeometry=map.edges.map(e=>{
+    if(roadLab&&e.controlPoints){
+      const c=curves.get(e.id),r=halfRoad(e.roadType)*.80,n=Math.max(8,Math.min(96,Math.ceil(c.length))),left=[],right=[];
+      for(let i=0;i<=n;i++){const p=evalCurve(c,c.length*i/n,{});left.push({x:p.x-p.dy*r,y:p.y+p.dx*r});right.push({x:p.x+p.dy*r,y:p.y-p.dx*r});}
+      return {id:e.id,points:left.concat(right.reverse())};
+    }
+    const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId),len=Math.hypot(b.x-a.x,b.y-a.y)||1,r=halfRoad(e.roadType)*.80,dx=(b.x-a.x)/len*r,dy=(b.y-a.y)/len*r;return {id:e.id,points:[{x:a.x-dy,y:a.y+dx},{x:b.x-dy,y:b.y+dx},{x:b.x+dy,y:b.y-dx},{x:a.x+dy,y:a.y-dx}]};});
   preview=null;markDirty();const art=junctionArt(map,curves);sites=signalSites(map,curves,art);signalBounds=junctionBounds(art);
 }
 function project(p,v) {if(topDown)return {...projectGround(p.x,p.y,v.ox,v.oy,v.scale,v.tilt,v.yaw),depth:1};return perspectiveProject(p.x,p.y,0,v.w,v.h,v.ox,v.oy,v.scale,v.tilt,v.yaw);}
