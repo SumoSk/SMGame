@@ -9,8 +9,8 @@ import {createLiveParking} from '../core/live-parking.js?v=junction-home-1';
 import {PHASE,PATH_STATE} from '../core/traffic-kernel.js?v=r21';
 import {removeBuildingPortal} from '../core/road-network.js?v=gw4ghost';
 import {writePlaySave} from './local-save.js?v=junction-lots-2';
-import {createManagement} from './management.js?v=r33.3';
-import {quote,purchase} from './city-rules.js?v=r25-guide';
+import {createManagement} from './management.js?v=roadlab2';
+import {quote,purchase} from './city-rules.js?v=roadlab2';
 
 let city,seconds=0,lastView=-Infinity,lastLevel=0;
 let heatEnabled=false,lastHeat=-Infinity;
