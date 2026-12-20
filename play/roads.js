@@ -453,12 +453,14 @@ export function planSnappedRoad(map,a,b,type='small'){
 }
 
 // Pick the nearest actual carriageway, not an arbitrary grid point.
-export function roadAt(map,p,radius=.2) {
+export function roadAt(map,p,radius=.2,elevation=p.elevation||0) {
   const nodes=new Map(map.nodes.map(n=>[n.id,n]));
   let best=null,score=Infinity;
   for(const edge of map.edges) {
     const a=nodes.get(edge.startNodeId),b=nodes.get(edge.endNodeId);
-    const d=edge.controlPoints?projectPointOnCurve(edgeCurve(edge,a,b),p.x,p.y,64).dist:distance(p,along(a,b,project(a,b,p)));
+    const c=edgeCurve(edge,a,b),q=projectPointOnCurve(c,p.x,p.y,64);
+    if(map.roadLab&&Math.abs((a.elevation||0)+((b.elevation||0)-(a.elevation||0))*q.s/Math.max(c.length,1e-9)-elevation)>.5)continue;
+    const d=q.dist;
     if(d<=halfRoad(edge.roadType)+radius && d<score){best=edge;score=d;}
   }
   return best;
@@ -469,7 +471,7 @@ export function roadAt(map,p,radius=.2) {
 export function removalRange(map,e,p){
   if(!e)return {error:'เลือกช่วงถนนที่ต้องการลบ'};
   let a=map.nodes.find(n=>n.id===e.startNodeId),b=map.nodes.find(n=>n.id===e.endNodeId);
-  if(a.x===195&&b.x===195){
+  if(a.x===195&&b.x===195&&!(a.elevation||b.elevation)){
     if(a.y>b.y)[a,b]=[b,a];
     if(a.y<PROTECTED_LANDING_Y&&b.y>-8){
       const stop=Math.max(PROTECTED_LANDING_Y,a.y+3);
@@ -499,20 +501,25 @@ export function planRemoveRoad(map,edgeId,p){
 }
 
  // Experimental free-angle road tool; production planner remains unchanged.
- export function snapLabRoad(map,p){
+ export function snapLabRoad(map,p,elevation=p.elevation||0){
   const nodes=new Map(map.nodes.map(n=>[n.id,n])),arms=new Map();
-  let best={x:Math.round(p.x*64)/64,y:Math.round(p.y*64)/64},score=Infinity,joint=null,jointScore=Infinity;
+  let best={x:Math.round(p.x*64)/64,y:Math.round(p.y*64)/64,...(elevation?{elevation}:{})},score=Infinity,joint=null,jointScore=Infinity;
   for(const e of map.edges){
     const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId),limit=halfRoad(e.roadType)+.25;
     for(const n of [a,b]){
+      if((n.elevation||0)!==elevation)continue;
       const v=arms.get(n.id)||{count:0,width:0};
       v.count++;v.width=Math.max(v.width,limit);arms.set(n.id,v);
+    }
+    if((a.elevation||0)!==elevation||(b.elevation||0)!==elevation){
+      for(const n of [a,b]){const d=distance(p,n);if((n.elevation||0)===elevation&&d<=limit&&d<score){best=n;score=d;}}
+      continue;
     }
     const q=e.controlPoints?projectPointOnCurve(edgeCurve(e,a,b),p.x,p.y,64):along(a,b,project(a,b,p)),d=distance(q,p);
     if(d>limit||d>=score)continue;
     score=d;
     const da=distance(p,a),db=distance(p,b);
-    best=Math.min(da,db)<=limit?(da<=db?a:b):{x:q.x,y:q.y};
+    best=Math.min(da,db)<=limit?(da<=db?a:b):{x:q.x,y:q.y,...(elevation?{elevation}:{})};
   }
   // Prefer the existing junction when the pointer touches its paved area.
   // This prevents a tiny extra arm beside a wide or oblique intersection.
