@@ -29,7 +29,7 @@ import {signalSites,junctionArt} from '../render/road-art.js?v=r18';
 import {CATALOG,lotSlots} from '../core/catalog.js';
 import {point} from '../core/plots.js?v=gw4ghost';
 import {roadFootprints} from './grid.js?v=r17';
-import {planBuilding,lotPortal} from './buildings.js?v=curb-snap-3';
+import {planBuilding,lotPortal} from './buildings.js?v=roadlab2';
 import {takeCloudSave} from './local-save.js?v=junction-lots-2';
 const roadLab=new URLSearchParams(location.search).get('roadlab')==='1';
 if(roadLab&&!await verifyRoadLab())throw Error('ห้องทดลองสำหรับบัญชีผู้สร้างเท่านั้น');
