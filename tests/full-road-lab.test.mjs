@@ -30,7 +30,7 @@ test('native curve is accepted by the traffic network and has a curved footprint
  const result=planLabCurve({...starterCity(),roadLab:true},{x:195,y:55},{x:195,y:95},'small',.3);
  assert.equal(result.error,undefined);
  const net=createRoadNetwork();
- for(const n of result.map.nodes)addNode(net,n.x,n.y,n.id);
+ for(const n of result.map.nodes)addNode(net,n.x,n.y,0,null,n.id);
  for(const e of result.map.edges)addEdge(net,e.startNodeId,e.endNodeId,e.roadType,e.controlPoints??null,e.id);
  rebuildNetwork(net);
  assert.ok(net.edgeGroups.length>=4);
