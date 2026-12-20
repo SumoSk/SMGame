@@ -267,7 +267,7 @@ function editGraph(map){
     }
     for(const e of edges){
       if(!touched.has(e.startNodeId)&&!touched.has(e.endNodeId))continue;
-      const len=distance(nodes.get(e.startNodeId),nodes.get(e.endNodeId));
+      const len=map.roadLab?edgeCurve(e,nodes.get(e.startNodeId),nodes.get(e.endNodeId)).length:distance(nodes.get(e.startNodeId),nodes.get(e.endNodeId));
       if(len<3)return {error:'ช่วงถนนระหว่างจุดเชื่อมจริงต้องยาวอย่างน้อย 3 ช่อง'};
       if(len<need(e.startNodeId)+need(e.endNodeId)+.10-1e-7)
         return {error:'ช่วงถนนสั้นเกินไปสำหรับมุมโค้งหรือทางแยก · เว้นระยะเพิ่ม'};
@@ -474,7 +474,7 @@ export function planRemoveRoad(map,edgeId,p){
  // Experimental free-angle road tool; production planner remains unchanged.
  export function snapLabRoad(map,p){
   const nodes=new Map(map.nodes.map(n=>[n.id,n])),arms=new Map();
-  let best=gridPoint(p),score=Infinity,joint=null,jointScore=Infinity;
+  let best={x:Math.round(p.x*64)/64,y:Math.round(p.y*64)/64},score=Infinity,joint=null,jointScore=Infinity;
   for(const e of map.edges){
     const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId),limit=halfRoad(e.roadType)+.25;
     for(const n of [a,b]){
@@ -557,8 +557,11 @@ function planLabPath(map,a,b,type,cp=null){
  const result=g.finish();return result.error?result:{...result,start:a,end:b,addedLength:len};
 }
 export function planLabRoad(map,a,b,type='small'){return planLabPath(map,a,b,type);}
+export function labCurveControls(a,b,bend=.25){
+ const c={x:(a.x+b.x)/2-(b.y-a.y)*bend,y:(a.y+b.y)/2+(b.x-a.x)*bend};
+ return {c1x:a.x+2*(c.x-a.x)/3,c1y:a.y+2*(c.y-a.y)/3,c2x:b.x+2*(c.x-b.x)/3,c2y:b.y+2*(c.y-b.y)/3};
+}
 export function planLabCurve(map,a,b,type='small',bend=.25){
  if(distance(a,b)<12)return {error:'ถนนโค้งต้องยาวอย่างน้อย 12 ช่อง'};
- const c={x:(a.x+b.x)/2-(b.y-a.y)*bend,y:(a.y+b.y)/2+(b.x-a.x)*bend};
- return planLabPath(map,a,b,type,{c1x:a.x+2*(c.x-a.x)/3,c1y:a.y+2*(c.y-a.y)/3,c2x:b.x+2*(c.x-b.x)/3,c2y:b.y+2*(c.y-b.y)/3});
+ return planLabPath(map,a,b,type,labCurveControls(a,b,bend));
 }
