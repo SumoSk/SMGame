@@ -1,8 +1,9 @@
+import {frontageRuns} from './home-frontage.js';
 import {gridPoint,roadEnd,roadFootprints} from './grid.js?v=r17';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
 import {coast} from './phuket-coast.js?v=island4';
 
-import {rebindFrontages,roadEditLotError,lotRect} from './lot-access.js?v=r17';
+import {rebindFrontages,roadEditLotError,lotRect} from './lot-access.js?v=junction-home-1';
 
 // The coast reaches the bridge at y=19.6. Keep a short dry landing
 // (including the widest road's curb), not the entire starter avenue.
@@ -221,9 +222,13 @@ function editGraph(map){
     const touched=new Set(),radii=new Map();
     const geometry=map.lots.length?roadFootprints({...map,nodes:finalNodes,edges}):[];
     const footprintByEdge=new Map(geometry.filter(f=>f.edgeId!==null).map(f=>[f.edgeId,f]));
+    const runs=map.lots.length?frontageRuns(edges,nodes):null;
+    // Recheck retained halves too: removing a neighbouring segment must
+    // never leave a home spanning a gap or a save that cannot be loaded.
+    for(const e of edges)if(retained.has(e.id))hosts.set(e.id,[e]);
     const access=rebindFrontages(map.lots,hosts,nodes,(id,e)=>{
       const f=footprintByEdge.get(e.id);return f?(id===e.startNodeId?f.startTrim:f.endTrim):need(id);
-    });
+    },runs,retained);
     if(access.error)return access;
     for(const op of access.ops)ops.push(op);
     const next={...map,nodes:finalNodes,edges,lots:access.lots};

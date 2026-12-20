@@ -1,3 +1,4 @@
+import {frontageRuns} from './home-frontage.js';
 import {validGateSave} from './city-gate.js?v=r14';
 import {validDecorationState} from '../sm1/decoration.js';
 import {createVehiclesSoA,createOccupancyPool,MAX_VEHICLES} from '../core/traffic-kernel.js?v=gw4ghost';
@@ -39,6 +40,7 @@ export function validateCitySave(v){
   pairs.add(pair);edges.set(e.id,e);used.add(a.id);used.add(b.id);
  }
  if(used.size!==nodes.size)return false;
+ let runs;
  for(const l of m.lots){
   if(!validId(l?.id)||lots.has(l.id)||typeof l.key!=='string'||!Object.hasOwn(CATALOG,l.key)||!edges.has(l.edge))return false;
   if(![l.x,l.y,l.angle,l.frontageGap,l.portalGap].every(Number.isFinite)||
@@ -49,8 +51,19 @@ export function validateCitySave(v){
   const road=edges.get(l.edge),a=nodes.get(road.startNodeId),b=nodes.get(road.endNodeId);
   const vertical=a.x===b.x,along=vertical?'y':'x';
   const half=CATALOG[l.key].plotWidth/2;
-  if(vertical!==(l.angle===Math.PI/2||l.angle===3*Math.PI/2)||
-     l[along]-half<Math.min(a[along],b[along])||l[along]+half>Math.max(a[along],b[along]))return false;
+  if(vertical!==(l.angle===Math.PI/2||l.angle===3*Math.PI/2))return false;
+  const lo=Math.min(a[along],b[along]),hi=Math.max(a[along],b[along]);
+  if(l.curbEntry!==undefined||l.curbExit!==undefined){
+   const sign=Math.round(vertical?Math.sin(l.angle):Math.cos(l.angle));
+   if(CATALOG[l.key].kind!=='home'||![l.curbEntry,l.curbExit].every(u=>Number.isFinite(u)&&
+      l[along]+sign*u>=lo&&l[along]+sign*u<=hi)||l.curbExit-l.curbEntry<.9)return false;
+  }
+  if(l[along]-half<lo||l[along]+half>hi){
+   if(l.curbEntry===undefined||l[along]<lo||l[along]>hi)return false;
+   runs??=frontageRuns(m.edges,nodes);
+   const run=runs.get(l.edge);
+   if(l[along]-half<run.start||l[along]+half>run.end)return false;
+  }
   lots.add(l.id);
  }
  return true;

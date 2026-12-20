@@ -30,6 +30,9 @@ export function rearMergeSafe(rear,exitS,gap){
 
 // Separate identity pool for physical lots, not a second traffic engine.
 // A real road slot is handed off to an actual reserved bay, then returned to the road only at a safe gap.
+export function residentSpeedLimit(person,target,lane,mul){
+ return person&&!person.tourist&&!person.tech?Math.min(target,lane.speedLimit*mul*.5):target;
+}
 export function createLiveParking(intel,journeyResult=null){
  const mgr=createParkingManager(32768),lots=new Map(),trips=new Map(),departures=new Map(),claimed=new Set(),sourceBySlot=new Map(),destBySlot=new Map();
  const free=Array.from({length:mgr.resFacility.length},(_,i)=>mgr.resFacility.length-i-1),gen=new Uint32Array(mgr.resFacility.length),pendingRecycle=[];
@@ -350,7 +353,10 @@ export function createLiveParking(intel,journeyResult=null){
     if(f.plot)f.plot={...f.plot,edge:bound(f.id).access?.edge??f.plot.edge};
     rebase(f);
    }
-   exitGrants.clear();exitWait.clear();barriers.clear();const prev=r.hooks.limitSpeed,prevLane=r.hooks.allowLaneChange;r.hooks.allowLaneChange=(i,target,now)=>allowParkingLaneChange(i,target)&&(!prevLane||prevLane(i,target,now));r.hooks.canApproachArrival=canArrive;r.hooks.canArrive=canArrive;r.hooks.smoothPortalApproach=()=>daily;r.hooks.anticipateArrival=id=>!departures.get(id)?.length&&!(lots.get(id)&&exitCandidate(lots.get(id)));r.hooks.limitPosition=cap;r.hooks.limitSpeed=(i,v,dt)=>{let z=prev?prev(i,v,dt):v;const list=barriers.get(r.soa.laneId[i]);if(list)for(const b of list){const pos=r.soa.s[i];if(applies(i,b,pos))z=Math.min(z,getMaxBrakingSpeed(BASE_BRAKING*Math.max(.1,r.soa.speedMul[i]||1),Math.max(0,b.stopS-pos),0,dt+.25));}return z;};},
+   exitGrants.clear();exitWait.clear();barriers.clear();const prev=r.hooks.limitSpeed,prevLane=r.hooks.allowLaneChange;r.hooks.allowLaneChange=(i,target,now)=>allowParkingLaneChange(i,target)&&(!prevLane||prevLane(i,target,now));r.hooks.canApproachArrival=canArrive;r.hooks.canArrive=canArrive;r.hooks.smoothPortalApproach=()=>daily;r.hooks.anticipateArrival=id=>!departures.get(id)?.length&&!(lots.get(id)&&exitCandidate(lots.get(id)));r.hooks.limitPosition=cap;r.hooks.limitSpeed=(i,v,dt)=>{let z=prev?prev(i,v,dt):v;
+    const person=trips.get(r.soa.agentId[i])?.resident;
+    if(person&&!person.tourist&&!person.tech)z=residentSpeedLimit(person,z,r.getNet().lanes[r.soa.laneId[i]],r.soa.speedMul[i]);
+    const list=barriers.get(r.soa.laneId[i]);if(list)for(const b of list){const pos=r.soa.s[i];if(applies(i,b,pos))z=Math.min(z,getMaxBrakingSpeed(BASE_BRAKING*Math.max(.1,r.soa.speedMul[i]||1),Math.max(0,b.stopS-pos),0,dt+.25));}return z;};},
   onPreStep(dt,frame,now,r,motionDt=dt){
    rt=r;
    commute(dt);if(airborne.size)for(const t of airborne)if(elapsed>=t.air.start+t.air.duration)land(t);startDepartures();updateExitGrants();updateBarriers();
