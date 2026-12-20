@@ -66,7 +66,7 @@ export function quote(action,d){
  if(!action)return {cost:0};
  const {lot,road,move}=action;
  let cost=0,rect;
- if(d.roadLab===true){if(road&&(!Object.hasOwn(RATES,road.type)||!Number.isFinite(road.length)||road.length<=0||![road.a?.x,road.a?.y,road.b?.x,road.b?.y].every(Number.isFinite)))return {error:'ข้อมูลถนนไม่ถูกต้อง'};if((lot||move)&&(!CATALOG[(lot||move).key]||retiredKind(CATALOG[(lot||move).key].kind)))return {error:'อาคารไม่ถูกต้อง'};return {cost:0};}
+ if(d.roadLab===true){if(road&&(!(Object.hasOwn(RATES,road.type)||road.type==='oneway')||!Number.isFinite(road.length)||road.length<=0||![road.a?.x,road.a?.y,road.b?.x,road.b?.y].every(Number.isFinite)))return {error:'ข้อมูลถนนไม่ถูกต้อง'};if((lot||move)&&(!CATALOG[(lot||move).key]||retiredKind(CATALOG[(lot||move).key].kind)))return {error:'อาคารไม่ถูกต้อง'};return {cost:0};}
  if(move){
   if(!CATALOG[move.key]||retiredKind(CATALOG[move.key].kind))return {error:'ไม่สามารถย้ายอาคารนี้'};
   rect=lotRect(move);
@@ -103,7 +103,7 @@ export function roadInfo(map){
   const c=map.roadLab&&e.controlPoints;
   let size=c?buildArcTable(a.x,a.y,c.c1x,c.c1y,c.c2x,c.c2y,b.x,b.y,64).length:Math.hypot(a.x-b.x,a.y-b.y);
   if(!c&&a.x===195&&b.x===195)size-=Math.max(0,Math.min(Math.max(a.y,b.y),55)-Math.max(Math.min(a.y,b.y),-8));
-  length+=size;upkeep+=size*RATES[e.roadType][1];
+  length+=size;upkeep+=size*(map.roadLab&&e.roadType==='oneway'?.5:RATES[e.roadType][1]);
   for(const id of sheetsFor(roadPlot(a,b)))opened.add(id);
  }
  return {upkeep,length,opened};
