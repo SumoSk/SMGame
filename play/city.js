@@ -30,7 +30,7 @@ import {signalSites,junctionArt} from '../render/road-art.js?v=r18';
 import {CATALOG,lotSlots} from '../core/catalog.js';
 import {point} from '../core/plots.js?v=gw4ghost';
 import {roadFootprints} from './grid.js?v=roadlab5';
-import {planBuilding,lotPortal} from './buildings.js?v=roadlab5';
+import {planBuilding,lotPortal} from './buildings.js?v=roadlab12';
 import {takeCloudSave} from './local-save.js?v=roadlab8';
 import {unpackCity} from './cloud-codec.js?v=r15';
 function labStorage(mode,blob){
