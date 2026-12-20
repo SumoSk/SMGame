@@ -20,7 +20,7 @@ import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
 import { markDirty } from '../render/district.js?v=r37';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab10';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab11';
 import {demolitionTarget,planDemolition} from './demolition.js?v=roadlab6';
 import {lotRect,lotCorners} from './lot-access.js?v=roadlab5';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
@@ -537,7 +537,7 @@ function render(now) {
   const cars=collectCars({...v,w:needed.w,h:needed.h,ox:v.ox-needed.x,oy:v.oy-needed.y},now);
   try{
     islandView.frame(renderMap,planned?planned.curves:curves,v,center,dpr,cars,
-      building||deleting||lotMode,showGrid||building||deleting,engine.getRenderViews().signals,sites,office.data?.signals, !landMode,minute,now,paused||office.open||cloud.open||effects.open||!!staged,reduceLights);
+      building||deleting||lotMode,showGrid||(!roadLab&&(building||deleting)),engine.getRenderViews().signals,sites,office.data?.signals, !landMode,minute,now,paused||office.open||cloud.open||effects.open||!!staged,reduceLights);
     ctx.resetTransform();ctx.clearRect(0,0,width,height);
     // Air and warp cars are already rendered by islandView; no oversized progress rings.
     if(moodVisible&&!landMode){
@@ -630,6 +630,13 @@ function ghost(a,b,type,v,color,real=false){
   const p=project(a,v),q=project(b,v);
   ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();ctx.setLineDash([]);
 }
+function labGhost(a,b,type,v,color){
+  const c=edgeCurve({controlPoints:labBend?labCurveControls(a,b,labBend):null},a,b);
+  if(!Number.isFinite(c.length)||c.length<.001)return;
+  const r=halfRoad(type)+.19,n=Math.max(8,Math.min(96,Math.ceil(c.length))),left=[],right=[];
+  for(let i=0;i<=n;i++){const p=evalCurve(c,c.length*i/n,{});left.push({x:p.x-p.dy*r,y:p.y+p.dx*r});right.push({x:p.x+p.dy*r,y:p.y-p.dx*r});}
+  worldPolygon(left.concat(right.reverse()),v,color+'66',color);
+}
 function drawGuide(v,dpr) {
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.lineWidth=2;
   if(deleting){
@@ -664,14 +671,13 @@ function drawGuide(v,dpr) {
       const plan=preview.plan;
       if(plan.error){
          const start=hover.sourceJoin||anchor;
-         ghost(start,hover,type,v,'#d84949',true);
-         ghost(start,hover,type,v,'#d84949');
+         if(roadLab)labGhost(start,hover,type,v,'#d84949');else{ghost(start,hover,type,v,'#d84949',true);ghost(start,hover,type,v,'#d84949');}
          if(hover.sourceJoin){const e=map.edges.find(e=>e.id===hover.sourceJoin.edgeId);if(e)ghost(anchor,start,e.roadType,v,'#d84949',true);}
          if(hover.terminalJoin){const n=map.nodes.find(n=>n.id===hover.terminalJoin.nodeId),e=map.edges.find(e=>e.id===hover.terminalJoin.edgeId);if(n&&e)ghost(n,hover,e.roadType,v,'#d84949',true);}
        }
       else {
         // The actual planned topology is painted by the same renderer as the final map.
-         if(preview.quoteError){ghost(hover.sourceJoin||anchor,hover,type,v,'#d84949');if(plan.extraRoad)ghost(plan.extraRoad.a,plan.extraRoad.b,plan.extraRoad.type,v,'#d84949');}
+         if(preview.quoteError){if(roadLab)labGhost(anchor,hover,type,v,'#d84949');else ghost(hover.sourceJoin||anchor,hover,type,v,'#d84949');if(plan.extraRoad)ghost(plan.extraRoad.a,plan.extraRoad.b,plan.extraRoad.type,v,'#d84949');}
         for(const end of [plan.start||anchor,plan.end||hover]){
           const p=project(end,v);if(p.depth<=0)continue;
           ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fillStyle='#76d497';ctx.fill();
@@ -728,7 +734,7 @@ function requestConstruction(end){
   const q=quote({road},office.data);
   if(q.error){sound('deny');hint.textContent=q.error;return false;}
   sound('snap');hover=end;confirmation={plan,end,type,road};
-  confirmText.textContent='ถนน '+({small:2,medium:4,large:8}[type])+' เลน · '+(plan.addedLength+(plan.extraRoad?.length||0))+' ช่อง · '+money(q.cost);
+  confirmText.textContent='ถนน '+({small:2,medium:4,large:8}[type])+' เลน · '+(roadLab?Number((plan.addedLength+(plan.extraRoad?.length||0)).toFixed(2)):(plan.addedLength+(plan.extraRoad?.length||0)))+' ช่อง · '+money(q.cost);
   confirmPoint=plan.end||end;office.confirm('สร้างถนน',confirmText.textContent,()=>confirmYes.click(),()=>cancelConfirmation());hint.textContent='ตรวจแนวถนน แล้วกดสร้างหรือยกเลิก';
   return true;
 }
@@ -1063,10 +1069,10 @@ function previewLot(x,y){
 function drawLotGuide(v,dpr){
   const {x,y,width,height}=lotPreview.rect,ok=!lotPreview.error;
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
-  worldPolygon([{x,y},{x:x+width,y},{x:x+width,y:y+height},{x,y:y+height}],v,ok?'#65d89b25':'#e64b4b66',ok?'#76d497':'#e64b4b');
+  worldPolygon(roadLab&&lotPreview.lot?lotCorners(lotPreview.lot).map(([x,y])=>({x,y})):[{x,y},{x:x+width,y},{x:x+width,y:y+height},{x,y:y+height}],v,ok?'#65d89b25':'#e64b4b66',ok?'#76d497':'#e64b4b');
   // While placing buildings, preview the actual road-local one-unit cells.
   // The road centerline retains its integer grid; only the lot row shifts.
-  if(v.scale>=8){
+  if(!roadLab&&v.scale>=8){
    ctx.beginPath();
    const line=(a,b)=>{const p=project(a,v),q=project(b,v);if(p.depth>0&&q.depth>0){ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);}};
    for(let i=1;i<width;i++)line({x:x+i,y},{x:x+i,y:y+height});
