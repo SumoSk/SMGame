@@ -153,3 +153,18 @@ test('sub-minimum connector is rejected without changing the existing road graph
  const r=planLabRoad(map,{x:195,y:55},{x:197,y:55},'small');
  assert.ok(r.error);assert.deepEqual(map,before);
 });
+
+test('free road snapping prefers the existing wide junction over a nearby arm',async()=>{
+ const {snapLabRoad}=await import('../play/roads.js');
+ const map={nodes:[{id:1,x:0,y:0},{id:2,x:20,y:0},{id:3,x:20,y:20},{id:4,x:40,y:0}],edges:[
+ {id:1,startNodeId:1,endNodeId:2,roadType:'large'},
+ {id:2,startNodeId:2,endNodeId:3,roadType:'small'},
+ {id:3,startNodeId:2,endNodeId:4,roadType:'large'}],lots:[],roadLab:true};
+ assert.equal(snapLabRoad(map,{x:21.2,y:1.2}).id,2);
+ assert.deepEqual(snapLabRoad(map,{x:30,y:1}),{x:30,y:0});
+});
+test('free road snapping selects the nearer terminal on a short wide road',async()=>{
+ const {snapLabRoad}=await import('../play/roads.js');
+ const map={nodes:[{id:1,x:0,y:0},{id:2,x:3,y:0}],edges:[{id:1,startNodeId:1,endNodeId:2,roadType:'large'}],lots:[],roadLab:true};
+ assert.equal(snapLabRoad(map,{x:1.8,y:0}).id,2);
+});
