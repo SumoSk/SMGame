@@ -225,3 +225,29 @@ test('one-way frontage refuses the curb without a traffic lane',async()=>{
  assert.ok(homeAccess({x:15,y:-3,angle:0},t,e,nodes,run,()=>0));
  assert.equal(homeAccess({x:15,y:3,angle:Math.PI},t,e,nodes,run,()=>0),null);
 });
+
+test('roundabout creates an atomic clockwise ring with real forward-only lanes',async()=>{
+ const {planLabRoundabout}=await import('../play/roads.js');
+ const {createRoadNetwork,addNode,addEdge,rebuildNetwork}=await import('../core/road-network.js');
+ const map={...starterCity(),roadLab:true},center={x:220,y:85},rim={x:230,y:85};
+ const result=planLabRoundabout(map,center,rim);
+ assert.ok(result.map,result.error);assert.equal(map.edges.length,1);
+ const ring=result.map.edges.filter(e=>e.roadType==='oneway');assert.equal(ring.length,4);
+ assert.ok(Math.abs(result.addedLength-2*Math.PI*10)<.1);
+ const nodes=new Map(result.map.nodes.map(n=>[n.id,n]));
+ for(const e of ring){const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);assert.ok((a.x-center.x)*(b.y-center.y)-(a.y-center.y)*(b.x-center.x)>0);assert.ok(ring.some(f=>f.startNodeId===e.endNodeId));}
+ const net=createRoadNetwork();
+ for(const n of result.map.nodes)addNode(net,n.x,n.y,0,null,n.id);
+ for(const e of result.map.edges)addEdge(net,e.startNodeId,e.endNodeId,e.roadType,e.controlPoints??null,e.id);
+ rebuildNetwork(net);
+ for(const e of ring){assert.ok(net.edges.get(e.id).forwardGroupId>=0);assert.equal(net.edges.get(e.id).backwardGroupId,-1);}
+ const approach=planLabRoad(result.map,{x:230,y:85},{x:245,y:85},'small');
+ assert.ok(approach.map,approach.error);
+});
+test('roundabout rejects small radius and overlap without modifying existing city',async()=>{
+ const {planLabRoundabout}=await import('../play/roads.js');
+ const map={...starterCity(),roadLab:true},before=JSON.stringify(map);
+ assert.ok(planLabRoundabout(map,{x:220,y:85},{x:222,y:85}).error);
+ assert.ok(planLabRoundabout(map,{x:195,y:45},{x:205,y:45}).error);
+ assert.equal(JSON.stringify(map),before);
+});
