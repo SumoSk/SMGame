@@ -1,10 +1,10 @@
 import {buildArcTable,buildStraightCurve,evalCurve,projectPointOnCurve,segmentsDistance2D} from '../core/math-curves.js?v=gw4ghost';
-import {frontageRuns} from './home-frontage.js?v=roadlab16';
+import {frontageRuns} from './home-frontage.js?v=roadlab17';
 import {gridPoint,roadEnd,roadFootprints} from './grid.js?v=roadlab5';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
 import {coast} from './phuket-coast.js?v=island4';
 
-import {rebindFrontages,roadEditLotError,lotRect,lotPortal} from './lot-access.js?v=roadlab16';
+import {rebindFrontages,roadEditLotError,lotRect,lotPortal} from './lot-access.js?v=roadlab17';
 
 // The coast reaches the bridge at y=19.6. Keep a short dry landing
 // (including the widest road's curb), not the entire starter avenue.
@@ -458,9 +458,12 @@ export function roadAt(map,p,radius=.2,elevation=p.elevation||0) {
   let best=null,score=Infinity;
   for(const edge of map.edges) {
     const a=nodes.get(edge.startNodeId),b=nodes.get(edge.endNodeId);
-    const c=edgeCurve(edge,a,b),q=projectPointOnCurve(c,p.x,p.y,64);
-    if(map.roadLab&&Math.abs((a.elevation||0)+((b.elevation||0)-(a.elevation||0))*q.s/Math.max(c.length,1e-9)-elevation)>.5)continue;
-    const d=q.dist;
+    let d;
+    if(map.roadLab){
+      const c=edgeCurve(edge,a,b),q=projectPointOnCurve(c,p.x,p.y,64);
+      if(Math.abs((a.elevation||0)+((b.elevation||0)-(a.elevation||0))*q.s/Math.max(c.length,1e-9)-elevation)>.5)continue;
+      d=q.dist;
+    }else d=edge.controlPoints?projectPointOnCurve(edgeCurve(edge,a,b),p.x,p.y,64).dist:distance(p,along(a,b,project(a,b,p)));
     if(d<=halfRoad(edge.roadType)+radius && d<score){best=edge;score=d;}
   }
   return best;
