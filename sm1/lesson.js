@@ -19,11 +19,11 @@ export const LESSON_STEPS=[
  {"title":"กฎประชาชน","message":"ประชาชนเริ่มที่บ้าน มี 4 รูปแบบชีวิต แต่ละคนเผื่อเวลาเดินทาง 180, 120 หรือ 90 นาที เปิดรายชื่อเพื่อดูแผนของแต่ละคน","selector":"[data-city-shortcut=\"citizenDashboard\"]"},
  {"title":"ความสุขและภาษี","message":"แตะไอคอนใบหน้าดูความสุข รถติดหรือบริการขาดทำให้คนย้ายออก ไฟ น้ำ ขยะฟรีสำหรับ 50 คนแรก เมืองเก็บภาษีและหักค่าดูแลทุก 06:00","selector":"#hudTrip"},
  {"title":"จัดการจราจร","message":"รับโควต้า AI ฟรี 1 จุดจากบทสอน กดสี่แยกแล้วใช้โควต้าเพื่อติดตั้ง","reward":"ai","kind":"junction","selector":"[data-city-shortcut=\"signalManage\"]"},
- {"title":"ติดตามรถ F1 ทั้ง 4 แบบ","message":"เมืองได้รับรถเร็ว รถฉลาด รถบิน และรถวาร์ปฟรีแบบละ 1 คัน ระบบจัดคนขับให้เอง เปิดโรงรถแล้วแตะติดตามเพื่อดูรถแต่ละคัน ถ้าคนขับไม่พอ รถจะรอคนย้ายเข้า","selector":"[data-city-shortcut=\"vehicleUpgrade\"]"},
+ {"title":"ติดตามรถ F1 ทั้ง 4 แบบ","message":"เมืองได้รับรถเร็ว รถฉลาด รถบิน และรถวาร์ปฟรีแบบละ 1 คัน ระบบจัดคนขับให้เอง แตะไอคอนรถลอยฟ้าแล้วเปิดโรงรถและแตะติดตามเพื่อดูรถแต่ละคัน ถ้าคนขับไม่พอ รถจะรอคนย้ายเข้า","selector":"[data-city-shortcut=\"vehicleUpgrade\"]"},
  {"title":"สร้างบ้านเล็ก","message":"เลือกบ้านเล็ก วางตามกรอบแล้วกดยืนยัน บ้านนี้รองรับประชาชนเพิ่มอีก 20 คน ประชาชนจะเริ่มที่บ้านเมื่อมีช่องจอดว่าง","kind":"smallHome","building":"home_large","category":"buildings","done":({map})=>map?.lots?.some(b=>b.key==="home_large")},
  {"title":"เมืองเติบโต · เลเวลอัป","message":"ปล่อยเวลาเดินให้ประชาชนทยอยเข้าบ้าน เมื่อประชากรเพิ่มครบทุก 20 คน เมืองจะขึ้นเลเวลและได้กล่องรางวัล แตะแถบ LV ด้านซ้ายบนเพื่อดูเลเวลหรือเปิดกล่องรางวัล","selector":"#cityLevelButton"},
  {"title":"ดูว่าเมืองขาดอะไร","message":"สังเกตป้ายไอคอนสีแดงเหนืออาคาร เช่น 💼 งาน 🍴 ร้านอาหาร 🛍️ ห้าง 🌳 สวน 🎵 ผับ ตัวเลขติดลบคือจำนวนที่ขาด ให้สร้างอาคารประเภทนั้นเพิ่ม หากไม่เห็นป้าย ให้เปิดสถานะอีโมจิและซูมเข้า แถบเหนือปุ่มสร้างแสดงความจุ สีเขียวคือที่เหลือ สีแดงคือที่ขาด แตะไอคอนเพื่อเลือกอาคาร","messageEn":"Icons above buildings show shortages. The strip above Build shows capacity and spare places (+) or shortages (−). Tap an icon to build. Turn on statuses and zoom in if the icons are hidden.","selector":"#demand","statusIcons":true},
- {"title":"บริหารเมืองในฐานะนายก","message":"เปิดเมนูแล้วแตะนายกและภารกิจเพื่อดูสถานะและคะแนนของคุณ แล้วกดบริหารเพื่อดูงานประจำวัน ทุกวันในเกมจะมีปัญหาและงานใหม่ให้เลือกแก้ไข อ่านรายละเอียดแล้วเลือกวิธีจัดการ ไม่รับงานไม่เสียคะแนน เมื่อพร้อมแล้วก็เริ่มบริหารเมืองของคุณได้เลยค่ะ","messageEn":"Open the menu and choose Mayor & missions. Check your scores or open Tasks to review daily issues. You can skip any task without penalty.","selector":"#mayorRail [data-mayor-tab=\u0022issues\u0022]"}
+ {"title":"บริหารเมืองในฐานะนายก","message":"แตะไอคอนสำนักงานนายกสีทองเพื่อดูสถานะและคะแนนของคุณ แล้วแตะเรื่องรอจัดการเพื่อดูงานประจำวัน ทุกวันในเกมจะมีปัญหาและงานใหม่ให้เลือกแก้ไข อ่านรายละเอียดแล้วเลือกวิธีจัดการ ไม่รับงานไม่เสียคะแนน เมื่อพร้อมแล้วก็เริ่มบริหารเมืองของคุณได้เลยค่ะ","messageEn":"Open the menu and choose Mayor & missions. Check your scores or open Tasks to review daily issues. You can skip any task without penalty.","selector":"#mayorRail [data-mayor-tab=\u0022issues\u0022]"}
 ];
 export function practiceCompleted(step,baseline,state){
  const map=state.map;if(!map||!baseline)return false;
@@ -109,14 +109,14 @@ export function startLesson(read,options={}){
    const build=document.documentElement.dataset.hud==='build';
    const follow=step.kind==='road'||step.building;
    const paths={
-    '#handTool':['#hudExit','#hudBuild'],'#view-2d':['[data-hud="view-2d"]','#hudMenu'],
+    '#handTool':['#hudExit','#hudBuild'],'#view-2d':['[data-hud="view-2d"]','#hudCity'],
     '#cityLevelButton':['#hudLevel'],'#missionMoodCollector':['#hudTrip'],
-    '#demand':['[data-hud="needs"]','#hudMenu'],
-    '#toggleCarDiamonds[aria-pressed="false"]':document.querySelector('#toggleCarDiamonds[aria-pressed="false"]')?['[data-hud="toggleCarDiamonds"]']:[],
+    '#demand':['#hudNeed'],
+    '#toggleCarDiamonds[aria-pressed="false"]':document.querySelector('#toggleCarDiamonds[aria-pressed="false"]')?['[data-hud="toggleCarDiamonds"]','#hudCity']:[],
     '[data-city-shortcut="citizenDashboard"]':['#hudPopulation'],
     '[data-city-shortcut="signalManage"]':['[data-hud="signalManage"]','#hudTraffic'],
     '[data-city-shortcut="vehicleUpgrade"]':['[data-hud="vehicleUpgrade"]','#hudTraffic'],
-    '#mayorRail [data-mayor-tab="issues"]':['[data-hud="mayor:issues"]','[data-hud="mayor"]','#hudMenu']
+    '#mayorRail [data-mayor-tab="issues"]':['[data-hud="mayor:issues"]','#hudMayor']
    };
    const selectors=follow&&!build?['#hudBuild']:!follow&&build?['#hudExit']:stage.selectors.flatMap(s=>paths[s]||[s]);
    target=selectors.map(s=>document.querySelector(s)).find(visible);

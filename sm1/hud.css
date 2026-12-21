@@ -184,7 +184,6 @@
  #hudTop,#hudBar{border-bottom:1px solid var(--hud-line)!important}
 
  #mayorPanel:not([hidden]){transform:none!important;left:50%!important;translate:-50% 0!important;right:auto!important;width:min(400px,calc(100vw - 2*var(--hud-edge)))!important;bottom:auto!important}
- #hudDeck #hudBrand{color:var(--hud-sub)!important;font-size:11px!important;padding:7px!important}
  #hudOptions button:hover{color:var(--hud-accent)!important}
  #hudDeck #hudStopMap{color:var(--hud-cash)!important}
  #hudTop #hudLevel{gap:3px!important}
@@ -288,4 +287,59 @@
  .smcity-gray-ui #hudTop #hudUtilities [data-meter=water] svg{color:#55ceff}
  .smcity-gray-ui #hudTop #hudUtilities [data-meter=waste] svg{color:#dfa1ff}
  #hudTop #hudMoney .hud-net,#hudDeck #hudBuildCost .hud-net{font-size:clamp(9px,2.65vw,12px)!important;letter-spacing:-.02em}
+}
+
+@layer cityHud {
+ #hudDeck #hudBar{grid-template-columns:1.34fr 1fr 1.9fr repeat(4,1fr)}
+ #hudDeck #hudBar #hudTime{touch-action:none;-webkit-touch-callout:none;font-variant-numeric:tabular-nums!important}
+ #hudDeck #hudBar #hudTime small{display:flex;align-items:center;font-size:10px;gap:1px;white-space:nowrap;color:var(--hud-accent)!important}
+ #hudDeck #hudTime small svg{width:11px!important;height:12px!important;stroke-width:2.6}
+ #hudDeck #hudTime small svg:first-child{fill:currentColor}
+ #hudDeck #hudBar #hudTime[data-state=paused] small{color:#a14d00!important}
+ .smcity-gray-ui #hudDeck #hudBar #hudTime[data-state=paused] small{color:#ffb569!important}
+ #hudDeck #hudBar #hudTraffic{color:#155db5!important;background:radial-gradient(ellipse,#66baff46,transparent 72%)!important}
+ #hudDeck #hudBar #hudMayor{color:#8a5809!important}
+ .smcity-gray-ui #hudDeck #hudBar #hudTraffic{color:#82ecff!important;background:radial-gradient(ellipse,#6850d864,transparent 72%)!important}
+ .smcity-gray-ui #hudDeck #hudBar #hudTraffic svg{filter:drop-shadow(0 0 4px #69baff82)}
+ .smcity-gray-ui #hudDeck #hudBar #hudMayor{color:#ffd78a!important}
+ #hudDeck #hudBar [aria-expanded=true]{box-shadow:inset 0 0 0 1px var(--hud-line)!important}
+ #hudOptions .hold-tip{grid-column:1/-1;color:var(--hud-sub);text-align:center;margin:3px}
+ #hudOptions .hud-speeds{gap:4px}
+ #hudDeck .hud-speeds [data-speed-choice=paused][aria-pressed=true]{background:#ffbd76!important;color:#492602!important}
+ #hudDeck #hudSheet:is([data-page=city],[data-page=mayor]) #hudOptions button{justify-content:flex-start!important;padding:7px 9px!important;gap:8px!important;text-align:left}
+ #hudDeck #hudSheet[data-page=city] #hudOptions button:last-child{justify-content:center!important}
+ #hudOptions button svg{color:var(--hud-accent);width:19px!important;height:19px!important}
+ #hudSheet[data-page=mayor] #hudOptions button svg{color:var(--hud-cash)}
+ #hudOptions .office-banner,#hudDeck #hudOptions .future-card{
+  grid-column:1/-1;display:flex;align-items:center;border-radius:13px;overflow:hidden;
+  color:#fff!important;padding:8px 15px!important;gap:12px!important;justify-content:space-between!important;text-align:left;
+ }
+ #hudOptions .office-banner{background:linear-gradient(115deg,#18293c,#394255);justify-content:flex-start!important;border:1px solid #e5bc727d}
+ #hudOptions .office-banner svg{width:40px!important;height:40px!important;color:#ffdd99}
+ #hudOptions .office-banner b,#hudOptions .future-card b{font-size:17px;display:block}
+ #hudOptions .office-banner b{color:#ffe1a8}
+ #hudOptions .office-banner small,#hudOptions .future-card small{display:block;font-size:12px;font-weight:500;color:#d9e5f3;margin-top:4px}
+ #hudDeck #hudOptions .future-card{--beam:#75ffe6;--shade:#144f62;min-height:90px!important;background:radial-gradient(ellipse at 84% 72%,var(--shade),transparent 70%),linear-gradient(115deg,#0a2036,#112944)!important;box-shadow:inset 0 0 0 1px #a6f3ff44!important}
+ #hudDeck #hudOptions .future-card[data-hud=vehicleUpgrade]{--beam:#d7bdff;--shade:#583585}
+ #hudDeck #hudOptions .future-card b{color:var(--beam)}
+ #hudDeck #hudOptions .future-card svg{width:40%!important;height:74px!important;color:var(--beam);filter:drop-shadow(0 0 4px var(--shade))}
+ #hudDeck #hudOptions .future-card:hover{box-shadow:inset 0 0 0 1px var(--beam)!important}
+ @media(prefers-reduced-motion:no-preference){
+  .future-card .hovercar{animation:hudLift 2.6s ease-in-out infinite alternate}
+  .future-card .pulse{animation:hudLight 1.8s ease-in-out infinite alternate}
+ }
+ @keyframes hudLift{to{transform:translateY(-5px)}}
+ @keyframes hudLight{to{opacity:.4}}
+ @media(max-width:360px){
+  #hudDeck #hudBar #hudTime small{font-size:9px}
+  #hudDeck #hudTime small svg{width:9px!important}
+  html[lang=en] #hudDeck #hudTime[data-state=paused] small svg:last-child{display:none}
+  #hudDeck #hudSheet:is([data-page=city],[data-page=mayor]) #hudOptions button{font-size:12px!important;gap:5px!important;padding:5px!important}
+ }
+}
+@layer cityHud {
+ #hudDeck #hudSheet[data-page=mayor] #hudOptions>button:last-child{grid-column:auto}
+ #hudDeck #hudOptions [data-hud=cityAiQuotaButton]{grid-column:1/-1}
+ #hudDeck .hud-speeds button svg{color:inherit;stroke-width:3}
+ #hudDeck #hudBar #hudTime small span{font:inherit}
 }
