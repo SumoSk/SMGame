@@ -14,77 +14,78 @@ const xs=coast.map(p=>p[0]),ys=coast.map(p=>p[1]);
 const bounds=[Math.floor(Math.min(...xs,195)),Math.ceil(Math.max(...xs,195)),
  Math.floor(Math.min(...ys,-8)),Math.ceil(Math.max(...ys,55))];
 
-export function validateCitySave(v){
+export function validateCitySave(v,report=()=>{}){
+ const reject=reason=>{report(reason);return false;};
  if(![1,2].includes(v?.version)||!Number.isFinite(v.seconds)||v.seconds<0||
-    !Number.isSafeInteger(Math.floor(v.seconds*30))||![1,2,5,10].includes(v.speed))return false;
+    !Number.isSafeInteger(Math.floor(v.seconds*30))||![1,2,5,10].includes(v.speed))return reject("เวอร์ชัน เวลา หรือความเร็ว");
  const m=v.map,c=v.camera;
  const free=m?.freeRoads===true;
- if((m?.freeRoads!==undefined&&typeof m.freeRoads!=='boolean')||m?.roadLab||v.management?.roadLab)return false;
- if(free&&[m.labNextNode,m.labNextEdge].some(id=>id!==undefined&&!validId(id)))return false;
- if(m?.roadStyle!=='smcity'||!validDecorationState(m)||![m.nodes,m.edges,m.lots].every(a=>Array.isArray(a)&&a.length<=100000))return false;
+ if((m?.freeRoads!==undefined&&typeof m.freeRoads!=='boolean')||m?.roadLab||v.management?.roadLab)return reject("ประเภทแผนที่");
+ if(free&&[m.labNextNode,m.labNextEdge].some(id=>id!==undefined&&!validId(id)))return reject("เลขถนนอิสระ");
+ if(m?.roadStyle!=='smcity'||!validDecorationState(m)||![m.nodes,m.edges,m.lots].every(a=>Array.isArray(a)&&a.length<=100000))return reject("โครงสร้างแผนที่หรือของตกแต่ง");
  if(![c?.center?.x,c?.center?.y,c?.scale,c?.yaw,c?.tilt].every(Number.isFinite)||
     !Number.isSafeInteger(Math.trunc(c.center.x))||!Number.isSafeInteger(Math.trunc(c.center.y))||
-    c.scale<.00001||c.scale>MAX_CITY_SCALE||c.tilt<MIN_CITY_TILT||c.tilt>MAX_CITY_TILT)return false;
+    c.scale<.00001||c.scale>MAX_CITY_SCALE||c.tilt<MIN_CITY_TILT||c.tilt>MAX_CITY_TILT)return reject("ค่ากล้อง");
  const nodes=new Map(),positions=new Set(),edges=new Map(),pairs=new Set(),used=new Set(),lots=new Set();
  for(const n of m.nodes){
   if(!validId(n?.id)||nodes.has(n.id)||(n.elevation??0)!==0||
      !(free?Number.isFinite(n.x)&&Number.isFinite(n.y):Number.isInteger(n.x)&&Number.isInteger(n.y))||
-     n.x<bounds[0]||n.x>bounds[1]||n.y<bounds[2]||n.y>bounds[3])return false;
-  const pos=n.x+','+n.y;if(positions.has(pos))return false;
+     n.x<bounds[0]||n.x>bounds[1]||n.y<bounds[2]||n.y>bounds[3])return reject("พิกัดหรือรหัสจุดถนน");
+  const pos=n.x+','+n.y;if(positions.has(pos))return reject("จุดถนนซ้ำ");
   nodes.set(n.id,n);positions.add(pos);
  }
  const entrance=nodes.get(1);
- if(entrance?.x!==195||entrance.y!==-8)return false;
+ if(entrance?.x!==195||entrance.y!==-8)return reject("จุดเข้าเมือง");
  for(const e of m.edges){
-  if(!validId(e?.id)||edges.has(e.id)||(!sizes.includes(e.roadType)&&!(free&&e.roadType==='oneway'))||(e.elevation??0)!==0)return false;
+  if(!validId(e?.id)||edges.has(e.id)||(!sizes.includes(e.roadType)&&!(free&&e.roadType==='oneway'))||(e.elevation??0)!==0)return reject("รหัสหรือประเภทถนน");
   const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);
-  if(!a||!b||a===b||(!free&&a.x!==b.x&&a.y!==b.y))return false;
+  if(!a||!b||a===b||(!free&&a.x!==b.x&&a.y!==b.y))return reject("จุดเชื่อมถนน");
   if(e.controlPoints){
    const {c1x,c1y,c2x,c2y}=e.controlPoints;
    if(!free||a.id===1||b.id===1||![c1x,c1y,c2x,c2y].every(Number.isFinite)||
-      Math.hypot(c1x-a.x,c1y-a.y)>241||Math.hypot(c2x-b.x,c2y-b.y)>241)return false;
-  }else if(Math.hypot(a.x-b.x,a.y-b.y)<3-1e-7)return false;
+      Math.hypot(c1x-a.x,c1y-a.y)>241||Math.hypot(c2x-b.x,c2y-b.y)>241)return reject("เส้นโค้ง");
+  }else if(Math.hypot(a.x-b.x,a.y-b.y)<3-1e-7)return reject("ความยาวถนน");
   const pair=Math.min(a.id,b.id)+':'+Math.max(a.id,b.id);
-  if(pairs.has(pair))return false;
+  if(pairs.has(pair))return reject("ถนนซ้ำ");
   pairs.add(pair);edges.set(e.id,e);used.add(a.id);used.add(b.id);
  }
- if(used.size!==nodes.size)return false;
+ if(used.size!==nodes.size)return reject("จุดถนนไม่มีเส้นเชื่อม");
  let runs;
  for(const l of m.lots){
-  if(!validId(l?.id)||lots.has(l.id)||typeof l.key!=='string'||!Object.hasOwn(CATALOG,l.key)||!edges.has(l.edge))return false;
+  if(!validId(l?.id)||lots.has(l.id)||typeof l.key!=='string'||!Object.hasOwn(CATALOG,l.key)||!edges.has(l.edge))return reject("รหัสอาคารหรือถนนที่เชื่อม");
   if(![l.x,l.y,l.angle,l.frontageGap,l.portalGap].every(Number.isFinite)||
      l.x<bounds[0]||l.x>bounds[1]||l.y<bounds[2]||l.y>bounds[3]||
      (!free&&(![0,Math.PI/2,Math.PI,3*Math.PI/2].includes(l.angle)||l.labGates))||
      l.frontageGap<0||l.frontageGap>2||l.portalGap<0||l.portalGap>2||
-     l.capacity!==CATALOG[l.key].parkingCapacity||!Number.isInteger(l.parked)||l.parked<0||l.parked>l.capacity)return false;
+     l.capacity!==CATALOG[l.key].parkingCapacity||!Number.isInteger(l.parked)||l.parked<0||l.parked>l.capacity)return reject("พิกัดหรือความจุอาคาร");
   const road=edges.get(l.edge),a=nodes.get(road.startNodeId),b=nodes.get(road.endNodeId);
   if(free&&(road.controlPoints||a.x!==b.x&&a.y!==b.y)){
    runs??=frontageRuns(m.edges,nodes);
    const bound=homeAccess(l,CATALOG[l.key],road,nodes,runs.get(l.edge),()=>0);
-   if(!bound||![l.curbEntry,l.curbExit].every(Number.isFinite)||l.curbExit-l.curbEntry<.9)return false;
+   if(!bound||![l.curbEntry,l.curbExit].every(Number.isFinite)||l.curbExit-l.curbEntry<.9)return reject("จุดเข้าออกอาคารบนถนนอิสระ");
    if(road.controlPoints){
     for(const k of ['entry','exit']){
      const g=l.labGates?.[k],expected=bound.labGates[k];
-     if(!Number.isFinite(g?.x)||!Number.isFinite(g?.y)||Math.hypot(g.x-expected.x,g.y-expected.y)>.001)return false;
+     if(!Number.isFinite(g?.x)||!Number.isFinite(g?.y)||Math.hypot(g.x-expected.x,g.y-expected.y)>.001)return reject("พิกัดประตูอาคารบนทางโค้ง");
     }
-   }else if(l.labGates||Math.abs(Math.sin(l.angle-Math.atan2(b.y-a.y,b.x-a.x)))>1e-6)return false;
+   }else if(l.labGates||Math.abs(Math.sin(l.angle-Math.atan2(b.y-a.y,b.x-a.x)))>1e-6)return reject("มุมอาคารบนถนนเฉียง");
    lots.add(l.id);continue;
   }
-  if(l.labGates||![0,Math.PI/2,Math.PI,3*Math.PI/2].includes(l.angle))return false;
+  if(l.labGates||![0,Math.PI/2,Math.PI,3*Math.PI/2].includes(l.angle))return reject("มุมหรือประตูอาคาร");
   const vertical=a.x===b.x,along=vertical?'y':'x';
   const half=CATALOG[l.key].plotWidth/2;
-  if(vertical!==(l.angle===Math.PI/2||l.angle===3*Math.PI/2))return false;
+  if(vertical!==(l.angle===Math.PI/2||l.angle===3*Math.PI/2))return reject("ทิศอาคาร");
   const lo=Math.min(a[along],b[along]),hi=Math.max(a[along],b[along]);
   if(l.curbEntry!==undefined||l.curbExit!==undefined){
    const sign=Math.round(vertical?Math.sin(l.angle):Math.cos(l.angle));
    if(![l.curbEntry,l.curbExit].every(u=>Number.isFinite(u)&&
-      l[along]+sign*u>=lo&&l[along]+sign*u<=hi)||l.curbExit-l.curbEntry<.9)return false;
+      l[along]+sign*u>=lo&&l[along]+sign*u<=hi)||l.curbExit-l.curbEntry<.9)return reject("ตำแหน่งประตูอาคาร");
   }
   if(l[along]-half<lo||l[along]+half>hi){
-   if(l.curbEntry===undefined||l[along]<lo||l[along]>hi)return false;
+   if(l.curbEntry===undefined||l[along]<lo||l[along]>hi)return reject("ขอบเขตอาคาร");
    runs??=frontageRuns(m.edges,nodes);
    const run=runs.get(l.edge);
-   if(l[along]-half<run.start||l[along]+half>run.end)return false;
+   if(l[along]-half<run.start||l[along]+half>run.end)return reject("ช่วงถนนรองรับอาคาร");
   }
   lots.add(l.id);
  }
@@ -229,7 +230,8 @@ export function validManagementSave(d){
 }
 function safePlayState(value){try{return validPlayState(value);}catch{return false;}}
 export function decodePlaySave(value){
- if(!validateCitySave(value)||value.version!==2)throw Error('ข้อมูลเมืองที่บันทึกไว้ไม่สมบูรณ์');
+ let reason='เวอร์ชันเซฟ';
+ if(!validateCitySave(value,r=>{reason=r;})||value.version!==2)throw Error('โหลดเซฟไม่ได้ · '+reason+' (เซฟต้นฉบับยังอยู่)');
  if(value.management&&!validManagementSave(value.management))throw Error('ข้อมูลการบริหารเมืองไม่สมบูรณ์');
  if(!safePlayState(value)){
   if(value.management)throw Error('ข้อมูลรถในเซฟเมืองไม่สมบูรณ์');
