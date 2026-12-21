@@ -9,7 +9,7 @@ import {demandRows} from './demand-rows.js?v=r16';
 import {createMayorUI} from './mayor-ui.js?v=r44.1';
 import {startLesson} from './lesson.js?v=r44.2';
 import {mountHud} from './hud.js?v=r44.3';
-import {CATALOG} from '../core/catalog.js?v=r44.1';
+import {CATALOG} from '../core/catalog.js?v=r44.6';
 import {retiredKind,quota,clock,landPrice} from '../play/city-rules.js?v=r44.1';
 const $=id=>document.getElementById(id),fmt=n=>Math.round(n).toLocaleString('th-TH'),money=n=>Number.isFinite(n)?'฿'+fmt(n):'—',escapeSaveText=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KINDS=Object.fromEntries(Object.entries({power:'โรงไฟฟ้า',water:'ประปา',waste:'ศูนย์ขยะ',home:'บ้าน',hotel:'โรงแรม',office:'สำนักงาน',factory:'โรงงาน',shop:'ร้านค้า',restaurant:'ร้านอาหาร',mall:'ห้าง',park:'สวน',pub:'ผับ',casino:'คาสิโน',civic:'พื้นที่เดิม'}).map(([key,name])=>[key,{name}]));

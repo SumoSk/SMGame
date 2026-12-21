@@ -10,7 +10,7 @@ import {PHASE,PATH_STATE} from '../core/traffic-kernel.js?v=roadlab22';
 import {removeBuildingPortal} from '../core/road-network.js?v=roadlab22';
 import {writePlaySave} from './local-save.js?v=r44.2';
 import {createManagement} from './management.js?v=r44.1';
-import {zoningError} from './buildings.js?v=r44.1';
+import {zoningError} from './buildings.js?v=r44.6';
 import {quote,purchase} from './city-rules.js?v=r44.1';
 
 let city,seconds=0,lastView=-Infinity,lastLevel=0;

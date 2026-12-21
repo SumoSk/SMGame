@@ -1,6 +1,6 @@
 import {buildArcTable,projectPointOnCurve,evalCurve} from '../core/math-curves.js?v=gw4ghost';
 import {homeAccess,frontageRuns} from './home-frontage.js?v=r44.1';
-import {CATALOG} from '../core/catalog.js?v=r44.1';
+import {CATALOG} from '../core/catalog.js?v=r44.6';
 import {halfRoad} from '../core/plots.js?v=r44.1';
 import {roadFootprints,plotTouchesRoad,frontageRow} from './grid.js?v=r44.1';
 import {onIsland} from './roads.js?v=r44.1';

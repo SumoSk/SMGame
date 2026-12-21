@@ -55,10 +55,10 @@ test('Water needs coverage, blackouts rotate and trucks need routes in both dire
  assert.ok(!v.flags.length);
 });
 
-test('R44.1 uses 20 cells on all six utilities and both sides of the boundary',()=>{
+test('R44.6 uses 13 cells on all six utilities and both sides of the boundary',()=>{
  for(const t of Object.values(CATALOG).filter(t=>t.utility)){
-  assert.equal(t.clearance,20);
-  const a=site(1,'home_starter',0),b=site(2,t.key,20+(3+t.plotWidth)/2);
+  assert.equal(t.clearance,13);
+  const a=site(1,'home_starter',0),b=site(2,t.key,13+(3+t.plotWidth)/2);
   assert.ok(!zoningError(a,[b]));assert.ok(!zoningError(b,[a]));
   b.x-=.01;
   assert.ok(zoningError(a,[b]));assert.ok(zoningError(b,[a]));
@@ -70,4 +70,21 @@ test('Mood colors match the heatmap and separate service problems from last-day 
  const panel=happinessPanel({happiness:62,pop:60,flags:[{power:true}],reasons:[['water',-7],['park',3],['traffic',-10]]});
  assert.ok(panel.includes('ไฟฟ้า · 1 อาคาร')&&panel.includes('−7.0')&&panel.includes('+3.0'));
  assert.ok(panel.indexOf('การเดินทาง')<panel.indexOf('ประปา'));
+});
+test('all utility size pairs can share a boundary and three plants can line up on one street',async()=>{
+ const {planBuilding}=await import('../play/buildings.js');
+ const {starterCity}=await import('../play/roads.js');
+ const plants=Object.values(CATALOG).filter(t=>t.utility);
+ assert.equal(plants.length,6);
+ for(const a of plants)for(const b of plants){
+  assert.ok(!zoningError(site(1,a.key,0),[site(2,b.key,(a.plotWidth+b.plotWidth)/2)]));
+ }
+ let map={...starterCity(),freeRoads:true};
+ for(const [i,key] of ['power_starter','water_starter','waste_starter'].entries()){
+  const plan=planBuilding(map,key,{x:199,y:36+3*i});
+  assert.ok(plan.map,plan.error);
+  if(i)assert.equal(plan.lot.y-map.lots.at(-1).y,3);
+  map=plan.map;
+ }
+ assert.ok(planBuilding(map,'power_starter',{x:199,y:36}).error);
 });
