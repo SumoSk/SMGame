@@ -20,9 +20,9 @@ import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=r44.1';
 import { markDirty } from '../render/district.js?v=r44.1';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=r44.1';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=r44.5';
 import {demolitionTarget,planDemolition} from './demolition.js?v=r44.1';
-import {lotRect,lotCorners} from './lot-access.js?v=r44.1';
+import {lotRect,lotCorners} from './lot-access.js?v=r44.5';
 import {halfRoad} from '../core/plots.js?v=r44.1';
 import {buildStraightCurve,evalCurve} from '../core/math-curves.js?v=gw4ghost';
 import {signalSites,junctionArt} from '../render/road-art.js?v=r44.1';

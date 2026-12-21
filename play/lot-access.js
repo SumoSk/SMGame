@@ -50,7 +50,9 @@ export function roadEditLotError(before,after,geometry=null){
   if(!ids.has(l.edge))return 'ถนนนี้เชื่อมกับอาคารอยู่ · เว้นจุดเชื่อมหน้าอาคาร';
   const r=lotRect(l);
   if((after.roadLab||after.freeRoads)?lotRoadOverlap(l,fp):plotTouchesRoad(r.x,r.y,r.width,r.height,fp))return 'ถนนทับพื้นที่อาคาร';
-  // Protect the driveway corridor against a separate road; host is permitted.
+  // Only Road Lab reserves driveway buffers. In the main game the
+  // host edge and actual lot footprint above are the collision limits.
+  if(!after.roadLab)continue;
   const g=curbGates(l),n={x:-Math.sin(l.angle),y:Math.cos(l.angle)};
   for(const [key,p] of Object.entries(g)){
    const q=l.labGates?.[key]??{x:p.x+n.x*l.frontageGap,y:p.y+n.y*l.frontageGap};

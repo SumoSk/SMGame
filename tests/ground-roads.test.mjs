@@ -65,3 +65,22 @@ test('live traffic dispatches along a curved road and survives snapshot round tr
  assert.equal(r2.soa.activeCount,r.soa.activeCount);
  assert.ok(r2.getNet().edges.get(map.edges.find(e=>e.controlPoints).id));
 });
+test('an angled frontage near a junction cannot veto a distant ground road',async()=>{
+ const {roadEditLotError}=await import('../play/lot-access.js');
+ const link=planLabRoad(ground(),{x:195,y:55},{x:225,y:60},'large');
+ assert.ok(link.map,link.error);
+ const home=planBuilding(link.map,'home_starter',{x:195,y:59});
+ assert.ok(home.map,home.error);
+ const map=home.map;
+ for(const type of ['large','medium','small','oneway']){
+  const road=planLabRoad(map,{x:175,y:70},{x:175,y:90},type);
+  assert.ok(road.map,road.error);
+  assert.ok(valid(road.map));
+  assert.equal(road.map.lots[0].edge,home.lot.edge);
+ }
+ assert.equal(roadEditLotError(map,map),'');
+ assert.ok(roadEditLotError(map,{...map,edges:map.edges.filter(e=>e.id!==home.lot.edge)}));
+ const {x,y}=home.lot;
+ const overlap={left:x-.1,right:x+.1,top:y-.1,bottom:y+.1,points:[[x-.1,y-.1],[x+.1,y-.1],[x+.1,y+.1],[x-.1,y+.1]]};
+ assert.equal(roadEditLotError(map,map,[overlap]),'ถนนทับพื้นที่อาคาร');
+});

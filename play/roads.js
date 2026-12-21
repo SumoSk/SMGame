@@ -5,7 +5,7 @@ import {gridPoint,roadEnd,roadFootprints} from './grid.js?v=r44.1';
 import {halfRoad} from '../core/plots.js?v=r44.1';
 import {coast} from './phuket-coast.js?v=island4';
 
-import {rebindFrontages,roadEditLotError,lotRect,lotPortal} from './lot-access.js?v=r44.1';
+import {rebindFrontages,roadEditLotError,lotRect,lotPortal} from './lot-access.js?v=r44.5';
 
 // The coast reaches the bridge at y=19.6. Keep a short dry landing
 // (including the widest road's curb), not the entire starter avenue.
