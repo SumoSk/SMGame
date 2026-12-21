@@ -27,7 +27,7 @@ const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="c
 const labels={
  home:['บ้าน','Housing'],work:['งาน','Jobs'],mall:['ห้าง','Mall'],restaurant:['อาหาร','Dining'],park:['สวน','Parks'],pub:['ผับ','Clubs'],power:['ไฟฟ้า','Power'],water:['ประปา','Water'],waste:['ขยะ','Waste']
 };
-const group={power:'utility',water:'utility',waste:'utility',home:'home',work:'work',mall:'food',restaurant:'food',park:'leisure',pub:'leisure'};
+const group={power:'utility',water:'utility',waste:'utility',home:'buildings',work:'buildings',mall:'buildings',restaurant:'buildings',park:'buildings',pub:'buildings'};
 const fmt=n=>Math.round(n||0).toLocaleString('en-US');
 // Use the simulation's shortfall, including any overflow. Otherwise count
 // only unclaimed places after waiting demand (including the housing reserve).

@@ -2,16 +2,16 @@ import {sound,soundscape} from '../sm1/city-sound.js?v=roadlab18';
 import {TOURIST_TAXI_COLOR,vehicleMotionKind,vehicleDisplayColor} from '../core/vehicle-visuals.js';
 import {pickSignal,signalOutline,junctionBounds} from './signal-hit.js?v=r18';
 import {nextDrawTime,overlayDpr,panAnchor} from './frame-pacing.js';
-import {hasDecoration,decorationPoint,strokePoints,cellKey,MAX_DECORATIONS,MAX_HIDDEN_CELLS} from '../sm1/decoration.js';
+import {hasDecoration,decorationPoint,strokePoints,cellKey,MAX_DECORATIONS,MAX_HIDDEN_CELLS} from '../sm1/decoration.js?v=r44.2';
 import {icon,labeled} from './legacy-icons.js?v=1';
 import {floatPlacement} from './ui-layout.js?v=1';
 import {focusPoint,followCenter,drawFleet} from './f1-view.js?v=r33.3';
 import {createMoodOverlay} from './mood-overlay.js?v=r44.1';
 import {createEffects} from '../sm1/effects.js?v=r44.1';
-import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.1';
-import {verifyRoadLab} from '../sm1/account.js?v=r44.1';
-import {downloadBackup,openBackup} from '../sm1/backup.js?v=r44.1';
-import {cityPanel} from '../sm1/ui.js?v=r44.1';
+import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.2';
+import {verifyRoadLab} from '../sm1/account.js?v=r44.2';
+import {downloadBackup,openBackup} from '../sm1/backup.js?v=r44.2';
+import {cityPanel} from '../sm1/ui.js?v=r44.2';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r44.1';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveUnprojectHeight,perspectiveSource} from '../render/camera.js?v=roadlab26';
@@ -31,7 +31,7 @@ import {CATALOG,lotSlots} from '../core/catalog.js?v=r44.1';
 import {point} from '../core/plots.js?v=r44.1';
 import {roadFootprints} from './grid.js?v=r44.1';
 import {planBuilding,lotPortal} from './buildings.js?v=r44.1';
-import {takeCloudSave} from './local-save.js?v=r44.1';
+import {takeCloudSave} from './local-save.js?v=r44.2';
 import {unpackCity} from './cloud-codec.js?v=r15';
 function labStorage(mode,blob){
  return new Promise((resolve,reject)=>{
@@ -227,7 +227,7 @@ function graphicsFailed(error){
   graphicsMessage.textContent='Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2 หรือโหลดใหม่';
   graphicsRetry.hidden=false;graphicsStatus.hidden=false;const el=get('engine-error');el.hidden=false;el.textContent=graphicsMessage.textContent;
 }
-import('./andaman.js?v=r44.1').then(({andaman})=>{
+import('./andaman.js?v=r44.2').then(({andaman})=>{
   islandView=andaman(canvas);
   if(!islandView)throw Error('WebGL 2 unavailable');
   islandView.setQuality(graphicQuality);
@@ -427,7 +427,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=r44.1', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r44.2', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);

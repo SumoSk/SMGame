@@ -1,6 +1,6 @@
 import {frontageRuns,homeAccess} from './home-frontage.js?v=r44.1';
 import {validGateSave} from './city-gate.js?v=r44.1';
-import {validDecorationState} from '../sm1/decoration.js';
+import {validDecorationState} from '../sm1/decoration.js?v=r44.2';
 import {createVehiclesSoA,createOccupancyPool,MAX_VEHICLES} from '../core/traffic-kernel.js?v=gw4ghost';
 import {createParkingManager} from '../core/parking-sim.js?v=r44.1';
 import {CATALOG} from '../core/catalog.js?v=r44.1';

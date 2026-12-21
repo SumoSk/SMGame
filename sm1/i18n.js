@@ -1,4 +1,4 @@
-import {R22_EN} from './locales/r22.js?v=roadlab18';
+import {R22_EN} from './locales/r22.js?v=r44.2';
 import {R21_EN} from './locales/r21.js?v=r21';
 // 7.4 preview: presentation-only localization. Never translate save data or game identifiers.
 import {R19_EN} from './locales/r19.js?v=r19';

@@ -1,3 +1,4 @@
+import {COASTAL} from './coastal-decor.js?v=r44.2';
 import {happinessPanel} from './happiness.js?v=r44.1';
 import {styles as CITIZEN_TRAITS,habits} from '../play/lifestyle.js?v=r33';
 const minutes=n=>Number.isFinite(n)?n.toFixed(1)+' นาที':'N/A';
@@ -6,8 +7,8 @@ const tripTime=c=>(c.partialTrip?'≥ ':'')+minutes(c.tripMinutes??c.lastTripMin
 const tripLabel=c=>Number.isFinite(c.tripMinutes)?'เที่ยวนี้':'เที่ยวล่าสุด';
 import {demandRows} from './demand-rows.js?v=r16';
 import {createMayorUI} from './mayor-ui.js?v=r44.1';
-import {startLesson} from './lesson.js?v=r44.1';
-import {mountHud} from './hud.js?v=r44.1';
+import {startLesson} from './lesson.js?v=r44.2';
+import {mountHud} from './hud.js?v=r44.2';
 import {CATALOG} from '../core/catalog.js?v=r44.1';
 import {retiredKind,quota,clock,landPrice} from '../play/city-rules.js?v=r44.1';
 const $=id=>document.getElementById(id),fmt=n=>Math.round(n).toLocaleString('th-TH'),money=n=>Number.isFinite(n)?'฿'+fmt(n):'—',escapeSaveText=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -55,18 +56,18 @@ export function cityPanel(send,onLand,canOpen=()=>true){
  const touristCurrentActivity=p=>p.traveling?'กำลังเดินทาง':p.service?'ใช้บริการ':'รอกิจกรรม';
  function cityLifeForecast(tourists=false){const r=records[tourists?'travel':'people']?.records||[],hours=Array(24).fill(0),rows=LIFE_VIEW_KINDS.map(kind=>({kind,name:LIFE_VIEW_NAMES[kind],hours:Array(24).fill(0),total:0,capacity:0,used:0,buildings:0,waiting:0})),by=new Map(rows.map(x=>[x.kind,x]));let covered=0,unassigned=0;const places=new Map();for(const c of r){if(!c.steps?.length)continue;covered++;for(const s of c.steps){const row=by.get(s.kind);if(!row)continue;const h=Math.floor((((s.at-360)%1440+1440)%1440)/60);row.hours[h]++;row.total++;hours[h]++;if(!s.workId&&s.kind!=='home')unassigned++;const id=s.workId||(s.kind==='home'?c.home:null);if(id!=null){const name=buildingName(id);let q=places.get(id);if(!q)places.set(id,q={name,total:0,hours:Array(24).fill(0)});q.total++;q.hours[h]++;}}}for(const lot of api?.map?.lots||[]){const t=CATALOG[lot.key];if(!t||retiredKind(t.kind))continue;for(const [key,cap] of [[t.kind,t.beds||t.residents||t.service],['work',t.jobs]])if(cap&&by.has(key)){const row=by.get(key);row.capacity+=cap;row.buildings++;}}for(const row of rows){const d=data?.demand?.[row.kind];if(d){row.used=d.capacity-d.free;row.waiting=d.waiting;}}return{rows,demand:rows.filter(r=>r.kind!=="home"&&(r.total||r.waiting)).sort((a,b)=>b.waiting-a.waiting||b.total-a.total),hours,peaks:hours.map((count,h)=>({count,h})).filter(x=>x.count).sort((a,b)=>b.count-a.count),covered,people:r.length,unassigned,places:[...places.values()].sort((a,b)=>b.total-a.total).slice(0,8)};}
  function buildingName(id){const b=api?.map?.lots.find(l=>l.id===id);return b?(CATALOG[b.key]?.name||b.key)+' #'+id:'—';}
-const categories=[['roads','ถนน'],['home','ที่อยู่อาศัย'],['work','โรงงาน'],['food','อาหารและห้าง'],['leisure','พักผ่อน'],['utility','สาธารณูปโภค'],['landscape','ต้นไม้และตกแต่ง']];
+const categories=[['roads','ถนน'],['buildings','อาคาร'],['utility','สาธารณูปโภค'],['landscape','ตกแต่ง']];
 /* Separate WHAT to do (main dock group) from WHICH tool to use.
    category and tool retain their original keys for save/simulation compatibility. */
 const dockGroups=[
- {key:'build',icon:'🏗️',name:'สร้างเมือง',categories:['roads','home','work','food','leisure','utility','landscape']}
+ {key:'build',icon:'🏗️',name:'สร้างเมือง',categories:categories.map(([key])=>key)}
 ];
 let dockGroup='build';
 
 function dockItems(currentCategory){
  if(currentCategory==='civic')return []; // retired build category; never fall back to homes
  if(currentCategory==='reports')return bugReportDeveloperId()?[{key:'cityReport',name:'รายงานรถบัค',icon:'▤',price:'ดูหลักฐานที่ผู้เล่นส่ง'}]:[];
- let items=[];if(currentCategory==='roads'){items=['small','medium','large'].map(k=>({key:k,name:ROADS[k].name,icon:'═',price:fmt(ROADS[k].cost)}));}else if(currentCategory==='landscape'){items=[{key:'landscapeSelect',name:'จับ/ย้ายของตกแต่ง',icon:'✋',price:'แตะซ้ำเพื่อวนเลือกชิ้นที่ซ้อนกัน'},{key:'snapDecor',name:landscapeSnap?'Snap: เปิด':'Snap: ปิด',icon:landscapeSnap?'🧲':'🎯',price:landscapeSnap?'ยึดกึ่งกลางช่อง · กดเพื่อปิด':'วางอิสระละเอียด 0.01 ช่อง · กดเพื่อเปิด'},...LANDSCAPE_KINDS.map(t=>({key:'tree:'+t.key,name:t.name,icon:t.icon,sub:'แตะเพื่อวางทีละชิ้น',price:'ตกแต่งฟรี'})),{key:'treeRow',name:'ปลูกเป็นแนว',icon:'🌱',sub:'ลากเพื่อปลูกเป็นแถว · '+LANDSCAPE_KINDS.find(t=>t.key===currentTreeKind).name,price:'ตกแต่งฟรี'},{key:'treeBrush',name:'ปลูกเป็นกลุ่ม',icon:'🌿',sub:'ลากเพื่อปลูกเป็นกลุ่ม · '+LANDSCAPE_KINDS.find(t=>t.key===currentTreeKind).name,price:'ตกแต่งฟรี'},{key:'eraseTree',name:'ลบต้นไม้',icon:'⌫',sub:'แตะเพื่อลบต้นไม้ที่ปลูก หรือเว้นบริเวณต้นไม้อัตโนมัติ',price:'ไม่มีค่ารื้อ'}];}else{const kinds=currentCategory==='utility'?['power','water','waste']:currentCategory==='work'?['factory']:currentCategory==='food'?['restaurant','mall']:currentCategory==='leisure'?['park','pub']:currentCategory==='hotel'?['hotel']:currentCategory==='casino'?['casino']:['home'];items=Object.values(CATALOG).filter(t=>!t.legacyOnly&&!retiredKind(t.kind)&&kinds.includes(t.kind)&&(t.kind!=='home'||['home_starter','home_large','home_dual','home_grand','home_mahanakhon'].includes(t.key))).sort((a,b)=>kinds.indexOf(a.kind)-kinds.indexOf(b.kind)||(a.starterTier?0:1)-(b.starterTier?0:1)||(a.kind==='home'?a.residents-b.residents:0)).map(t=>({key:t.key,name:t.name,icon:cityKindIcon(t.kind),capacity:t.supply||t.beds||t.residents||t.service||t.jobs,price:t.key==='home_mahanakhon'&&freeMahanakhonCount()>0?'สร้างฟรี ×'+freeMahanakhonCount():fmt(t.cost)}));}
+ let items=[];if(currentCategory==='roads'){items=['small','medium','large'].map(k=>({key:k,name:ROADS[k].name,icon:'═',price:fmt(ROADS[k].cost)}));}else if(currentCategory==='landscape'){items=[{key:'landscapeSelect',name:'จับ/ย้ายของตกแต่ง',icon:'✋',price:'แตะซ้ำเพื่อวนเลือกชิ้นที่ซ้อนกัน'},{key:'snapDecor',name:landscapeSnap?'Snap: เปิด':'Snap: ปิด',icon:landscapeSnap?'🧲':'🎯',price:landscapeSnap?'ยึดกึ่งกลางช่อง · กดเพื่อปิด':'วางอิสระละเอียด 0.01 ช่อง · กดเพื่อเปิด'},...LANDSCAPE_KINDS.map(t=>({key:'tree:'+t.key,name:t.name,icon:t.icon,sub:t.key.startsWith('coast_')?'ของตกแต่ง · ฟรี':'แตะเพื่อวางทีละชิ้น',price:'ตกแต่งฟรี'})),{key:'treeRow',name:'ปลูกเป็นแนว',icon:'🌱',sub:'ลากเพื่อปลูกเป็นแถว · '+LANDSCAPE_KINDS.find(t=>t.key===currentTreeKind).name,price:'ตกแต่งฟรี'},{key:'treeBrush',name:'ปลูกเป็นกลุ่ม',icon:'🌿',sub:'ลากเพื่อปลูกเป็นกลุ่ม · '+LANDSCAPE_KINDS.find(t=>t.key===currentTreeKind).name,price:'ตกแต่งฟรี'},{key:'eraseTree',name:'ลบต้นไม้',icon:'⌫',sub:'แตะเพื่อลบต้นไม้ที่ปลูก หรือเว้นบริเวณต้นไม้อัตโนมัติ',price:'ไม่มีค่ารื้อ'}];}else{const kinds=BUILD_DOCK_KINDS[currentCategory]||[];items=Object.values(CATALOG).filter(t=>!t.legacyOnly&&!retiredKind(t.kind)&&kinds.includes(t.kind)&&(t.kind!=='home'||['home_starter','home_large','home_dual','home_grand','home_mahanakhon'].includes(t.key))).sort((a,b)=>kinds.indexOf(a.kind)-kinds.indexOf(b.kind)||(a.starterTier?0:1)-(b.starterTier?0:1)||(a.kind==='home'?a.residents-b.residents:0)).map(t=>({key:t.key,name:t.name,icon:cityKindIcon(t.kind),capacity:t.supply||t.beds||t.residents||t.service||t.jobs,price:t.key==='home_mahanakhon'&&freeMahanakhonCount()>0?'สร้างฟรี ×'+freeMahanakhonCount():fmt(t.cost)}));}
  return items.filter(t=>t.key!=='hand');
 }
 // Construction categories are always visible, without an extra top-level dock row.
@@ -76,7 +77,7 @@ function dockSectionFor(currentCategory){
 }
 // Reuse the original building cards, grouped by kind. Only category/type
 // navigation changes; construction keys, quotas and simulation are untouched.
-const BUILD_DOCK_KINDS={utility:['power','water','waste'],home:['home'],work:['factory'],food:['restaurant','mall'],leisure:['park','pub']};
+const BUILD_DOCK_KINDS={buildings:['home','factory','restaurant','mall','park','pub'],utility:['power','water','waste']};
 let openBuildingKind=null;
 let openLandscapeGroup=null;
 
@@ -157,6 +158,7 @@ function updateCityQuickModes(){
 }
 function renderTools(){
  const group=dockSectionFor(category),tray=$('tools'),sub=$('subcategories');
+ tray.dataset.buildSection=category;
  dockGroup=group.key;
  $('categories').innerHTML='';
  sub.hidden=false;
@@ -186,7 +188,7 @@ function renderTools(){
  renderBuildingVariants();
  updateCityQuickModes();
  renderPlanningCoverageControls();
- const selectedName=CATALOG[tool]?.name||ROADS[tool]?.name||tray.querySelector('.active .tool-name')?.textContent;
+ const selectedName=COASTAL.find(t=>tool==='tree:'+t.key)?.name||CATALOG[tool]?.name||ROADS[tool]?.name||tray.querySelector('.active .tool-name')?.textContent;
  hud?.tools(tool,tool==='erase'?'รื้อถอน':selectedName);
  $('handTool')?.setAttribute('aria-pressed',String(tool==='hand'));
 }
@@ -532,9 +534,10 @@ const DECOR_KINDS=[
  ['nature_park_cluster','สวนหย่อมสำเร็จรูป','🌱'],['nature_short_hedge','รั้วพุ่มไม้เตี้ย','🌿'],
 ].map(([key,name,icon])=>({key,name,icon}));
 
-const LANDSCAPE_KINDS=[...TREE_KINDS,...DECOR_KINDS];
+const LANDSCAPE_KINDS=[...COASTAL,...TREE_KINDS,...DECOR_KINDS];
 
 const LANDSCAPE_GROUPS=[
+ {key:'coastal',name:'เมืองชายฝั่ง',icon:'🌊',keys:COASTAL.map(t=>t.key)},
  {key:'trees',name:'ต้นไม้',icon:'🌳',keys:TREE_KINDS.map(t=>t.key)},
  {key:'flowers',name:'ดอกไม้และแปลงดอก',icon:'🌺',keys:['flower_bed','flower_arch','flowers_round','flowers_ring','flowers_red','flowers_blue','flowers_white','lavender','sunflower','tulips','lotus','clover']},
  {key:'shrubs',name:'ไม้พุ่มและกระถาง',icon:'🪴',keys:['planter_square','planter_round','hedge','hedge_flower','fern','bamboo','reed','topiary_ball','topiary_spiral','topiary_cubes']},

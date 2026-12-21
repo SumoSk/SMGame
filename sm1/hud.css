@@ -215,3 +215,21 @@
 .mood-row{font-size:14px;line-height:1.7;font-variant-numeric:tabular-nums}
 #dialog .mood-panel footer{margin-top:14px}
 #dialog .mood-panel footer button{flex:1;min-width:0;padding:8px 4px}
+
+@layer cityHud {
+ #hudDeck #subcategories button{padding-inline:clamp(3px,1vw,8px)!important}
+ #hudDeck #tools[data-build-section=buildings] button{
+  flex:1 0 0!important;min-width:45px!important;flex-direction:column!important;gap:1px!important;padding:2px!important
+ }
+ #hudDeck #tools[data-build-section=buildings] button>span:last-child{place-items:center!important;width:100%!important}
+ #hudDeck #tools[data-build-section=buildings] .tool-name{font-size:clamp(10px,2.8vw,12px)!important;text-align:center!important}
+ #hudDeck #tools[data-build-section=buildings] .tool-price{display:none!important}
+ #hudDeck #tools[data-build-section=buildings] button[data-build-kind=restaurant]{flex-grow:1.35!important;min-width:57px!important}
+}
+@layer cityHud {
+ @media(max-width:360px){
+  #hudDeck #tools[data-build-section=buildings]{gap:3px!important}
+  #hudDeck #tools[data-build-section=buildings] button{min-width:39px!important}
+  #hudDeck #tools[data-build-section=buildings] button[data-build-kind=restaurant]{min-width:55px!important}
+ }
+}

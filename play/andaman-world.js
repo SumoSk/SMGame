@@ -3,7 +3,7 @@ import {venues,drawVenue} from './city-venues.js?v=r41.1';
 import {isHighStreet} from './high-street.js?v=r41.1';
 import {isResidence} from './residences.js?v=r40';
 import {isFestival} from './festival.js?v=r39';
-import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js';
+import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js?v=r44.2';
 // SM CITY II · world-space scenery. All coordinates remain in simulation units.
 import {CATALOG} from '../core/catalog.js?v=r44.1';
 import {halfRoad,gates} from '../core/plots.js?v=r44.1';
@@ -904,6 +904,13 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
  }
  // Stable world seeds, clustered groves, and an empty construction corridor.
  m.at(0,0);
+ // Keep auto-generated vegetation clear of the new props. Player trees
+ // still render independently, and deleting or moving a prop frees its site.
+ const decor=visibleDecorations(map.decorations||[],cx,cy,radius,detail);
+ for(const {item} of decor)if(item.kind.startsWith('coast_')){
+  const size=item.kind==='coast_beacon'?.75:item.kind==='coast_sorting'?1.6:2.45;
+  reserve(item.x,item.y,size,size);
+ }
  if(naturalTrees&&!edit&&radius<235){
    const stride=detail?5:8;
    for(let i=Math.floor((cx-radius)/stride);i<=(cx+radius)/stride;i++)for(let j=Math.floor((cy-radius)/stride);j<=(cy+radius)/stride;j++){
@@ -932,7 +939,7 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
      if(!hidden.has(cellKey(x,y))&&y>=21&&y<=53&&land(x,y)&&!blocked(x,y,.83)&&near(x,y,1))palm(m,x,y,0,1.14,random(i+84));
    }
  }
- for(const d of visibleDecorations(map.decorations||[],cx,cy,radius,detail))appendDecoration(m,d.item,d.detail);
+ for(const d of decor)appendDecoration(m,d.item,d.detail);
  return {...m.end(),lights:m.lights};
 }
 export function vehicle(kind=0){

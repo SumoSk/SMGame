@@ -1,4 +1,4 @@
-import {chooseLanguage,setLanguage} from './i18n.js?v=r33.3';
+import {chooseLanguage,setLanguage} from './i18n.js?v=r44.2';
 const KEY='smcity-onboarding-v1',LANG='smcity-language-v1';
 function read(key){try{return localStorage.getItem(key)}catch{return null}}
 function write(key,value){try{localStorage.setItem(key,value)}catch{}}

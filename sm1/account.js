@@ -1,6 +1,6 @@
 import {unpackCity} from '../play/cloud-codec.js?v=r15';
-import {stageCloudSave} from '../play/local-save.js?v=r44.1';
-import {creatorAllowed,openCreator,creatorActivity,endActivity} from './creator.js?v=r44.1';
+import {stageCloudSave} from '../play/local-save.js?v=r44.2';
+import {creatorAllowed,openCreator,creatorActivity,endActivity} from './creator.js?v=r44.2';
 export {creatorActivity};
 
 const base='https://jeqbyhzbpivscsduwkcj.supabase.co/functions/v1/';
