@@ -16,8 +16,9 @@ const bounds=[Math.floor(Math.min(...xs,195)),Math.ceil(Math.max(...xs,195)),
 
 export function validateCitySave(v,report=()=>{}){
  const reject=reason=>{report(reason);return false;};
- if(![1,2].includes(v?.version)||!Number.isFinite(v.seconds)||v.seconds<0||
-    !Number.isSafeInteger(Math.floor(v.seconds*30))||![1,2,5,10].includes(v.speed))return reject("เวอร์ชัน เวลา หรือความเร็ว");
+ if(![1,2].includes(v?.version))return reject('เวอร์ชันเซฟ');
+ if(!Number.isFinite(v.seconds)||v.seconds<0||!Number.isSafeInteger(Math.floor(v.seconds*30)))return reject('เวลาในเซฟ');
+ if(![1,2,5,10,20].includes(v.speed))return reject('ความเร็วในเซฟ');
  const m=v.map,c=v.camera;
  const free=m?.freeRoads===true;
  if((m?.freeRoads!==undefined&&typeof m.freeRoads!=='boolean')||m?.roadLab||v.management?.roadLab)return reject("ประเภทแผนที่");
