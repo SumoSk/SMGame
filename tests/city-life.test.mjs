@@ -699,7 +699,7 @@ test('R44 real gate admissions, employment at a water plant, save and departure'
  assert.equal(t.city.snapshot().pop,6);
  assert.equal(t.city.inspect(2).workers,3);
  assert.ok([...d.people.values()].some(c=>c.history.some(v=>v.includes('ประปา'))));
- assert.equal(t.city.snapshot().demand.water.capacity,100);
+ assert.equal(t.city.snapshot().demand.water.capacity,200);
  const c=[...d.people.values()].find(c=>!c.flight&&c.at===1);
  assert.ok(c);d.civic.score=30;c.retiring=true;
  const snap=t.capture();

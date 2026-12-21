@@ -1,4 +1,4 @@
-import {CATALOG} from '../core/catalog.js?v=r44.1';
+import {CATALOG} from '../core/catalog.js?v=r44.10';
 import {evalCurve} from '../core/math-curves.js?v=gw4ghost';
 
 export const rates={factory:240,mall:120,restaurant:100,pub:140};
@@ -96,21 +96,27 @@ export function civicSystem(d,buildings,parking,legacy){
   lastPop=pop;
   next=d.now+2;
   const dt=Math.max(0,d.now-state.last);state.last=d.now;
-  const basic=state.grace?Math.max(pop,50):50;
   const demand={},sites=state.sites,plants=[],depots=[],targets=[],flags=[];
-  for(const k of ['power','water','waste'])demand[k]={capacity:basic,waiting:pop};
+  const services=['power','water','waste'];
+  for(const k of services)demand[k]={capacity:0,waiting:0};
   for(const b of buildings.values()){
    const t=info(b);
    if(t.utility){
     demand[t.kind].capacity+=t.supply;
     if(t.radius)plants.push(b);
     if(t.trucks)depots.push(b);
-   }else if(t.kind==='home'?b.occupants:true)targets.push(b);
+   }else{
+    targets.push(b);
+    for(const k of services)demand[k].waiting+=t.usage[k];
+   }
   }
+  // Preserve the original starter allowance and existing save grace.
+  const basic=state.grace?Math.max(50,...services.map(k=>demand[k].waiting)):50;
+  for(const k of services)demand[k].capacity+=basic;
   const water=plants.map(b=>info(b).supply);
-  let free=basic,unserved=0,ordinal=0;
-  // Rotate the interrupted block every two hours. Count residents, not lots.
-  const offset=Math.floor(d.now/120)*Math.max(1,Math.floor(pop/12));
+  let free=basic,unserved=0,ordinal=0,wasteOrdinal=0;
+  const load=demand.power.waiting,capacity=demand.power.capacity;
+  const offset=Math.floor(d.now/120)*Math.max(1,Math.floor(load/12));
   for(const b of targets)if(!coverage.has(b.id)){
    const near=plants.map((p,i)=>({i,dist:Math.hypot(p.x-b.x,p.y-b.y)}))
     .filter(q=>q.dist<=info(plants[q.i]).radius).sort((a,b)=>a.dist-b.dist);
@@ -118,28 +124,28 @@ export function civicSystem(d,buildings,parking,legacy){
   }
   // Serve homes with the fewest local choices first. Reserve the universal
   // allowance for uncovered homes and use the closest available plant elsewhere.
-  targets.sort((a,b)=>(info(a).kind!=='home')-(info(b).kind!=='home')||coverage.get(a.id).length-coverage.get(b.id).length||a.id-b.id);
+  targets.sort((a,b)=>coverage.get(a.id).length-coverage.get(b.id).length||a.id-b.id);
   for(const b of targets){
-   const home=info(b).kind==='home',n=home?b.occupants:0;
-   const h=sites[b.id]??={trash:0};
-   const start=(offset+(home?ordinal:b.id))%Math.max(1,pop);
-   const shortage=Math.max(0,pop-demand.power.capacity);
-   const end=start+Math.max(n,1);
-   const lost=Math.max(0,Math.min(pop,end)-Math.max(start,demand.power.capacity))+Math.max(0,end-pop-demand.power.capacity);
-   const power=h.power=shortage>0&&lost>0;
-   const inRange=coverage.get(b.id);
-   let need=n;
-   for(const {i} of inRange){const give=Math.min(need,water[i]);water[i]-=give;need-=give;}
+   const u=info(b).usage,h=sites[b.id]??={trash:0};
+   const start=(offset+ordinal)%load,end=start+u.power;
+   const lost=Math.max(0,Math.min(load,end)-Math.max(start,capacity))+Math.max(0,end-load-capacity);
+   h.power=lost>0;
+   ordinal+=u.power;
+   let need=u.water;
+   for(const {i} of coverage.get(b.id)){
+    const give=Math.min(need,water[i]);water[i]-=give;need-=give;
+    if(!need)break;
+   }
    const grant=Math.min(free,need);free-=grant;need-=grant;unserved+=need;
-   const dry=home?need>0:pop>basic&&!inRange.length;
-   h.dry=dry;
-   h.powerHours=(h.powerHours||0)+(power?dt/60*lost/Math.max(n,1):0);
-   h.waterHours=(h.waterHours||0)+(dry?dt/60*(n?need/n:1):0);
-   const covered=home?Math.max(0,Math.min(n,basic-ordinal))/n:Math.min(1,basic/Math.max(1,pop));
-   h.eligible=!home||ordinal<demand.waste.capacity;
-   h.uncollected=home?Math.max(0,Math.min(n,ordinal+n-demand.waste.capacity))/n:0;
-   h.trash=covered===1?0:Math.min(3,h.trash+dt/1440*(1-covered)*Math.max(1,n/10));
-   ordinal+=n;
+   h.dry=need>0;
+   h.powerHours=(h.powerHours||0)+dt/60*lost/u.power;
+   h.waterHours=(h.waterHours||0)+dt/60*need/u.water;
+   const generated=u.waste-Math.min(u.waste,Math.max(0,basic-wasteOrdinal));
+   const overflow=Math.min(generated,Math.max(0,wasteOrdinal+u.waste-demand.waste.capacity));
+   h.eligible=generated>overflow;
+   h.uncollected=generated?overflow/generated:0;
+   h.trash=generated?Math.min(3,h.trash+dt/1440*generated/10):0;
+   wasteOrdinal+=u.waste;
   }
   collect(depots,targets,dt);
   for(const b of targets){
@@ -147,7 +153,7 @@ export function civicSystem(d,buildings,parking,legacy){
    h.peak=Math.max(h.peak||0,h.trash);
    if(power||h.dry||h.trash>=1)flags.push({angle:b.angle,w:info(b).plotWidth,h:info(b).plotHeight,id:b.id,x:b.x,y:b.y,power,water:h.dry,waste:h.trash>=1});
   }
-  for(const q of Object.values(demand)){q.free=q.capacity;q.deficit=Math.max(0,pop-q.capacity);}
+  for(const q of Object.values(demand)){q.free=q.capacity;q.deficit=Math.max(0,q.waiting-q.capacity);}
   demand.water.deficit=unserved;
   return cache={demand,flags};
  }

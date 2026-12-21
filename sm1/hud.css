@@ -255,3 +255,19 @@
   #hudDeck #editGuide:has(#rotateDecor:not([hidden])) button{padding:0 7px!important}
  }
 }
+
+@layer cityHud {
+ #hudTop{grid-template-columns:.8fr .85fr 1fr 1fr 1.32fr;font-size:clamp(11px,3.35vw,16px)}
+ #hudTop #hudUtilities{flex-direction:column!important;gap:1px!important;padding-inline:9%!important}
+ #hudUtilities [data-meter]{display:flex;align-items:center;width:100%;gap:4px;height:10px;--tone:#159b71}
+ #hudUtilities [data-tone=yellow]{--tone:#cb8800}
+ #hudUtilities [data-tone=red]{--tone:#db3744}
+ .smcity-gray-ui #hudUtilities [data-tone=green]{--tone:#63ebac}
+ .smcity-gray-ui #hudUtilities [data-tone=yellow]{--tone:#ffd064}
+ .smcity-gray-ui #hudUtilities [data-tone=red]{--tone:#ff726e}
+ #hudTop #hudUtilities svg{width:10px!important;height:10px!important;stroke-width:2.5;color:var(--tone)}
+ #hudUtilities i{display:block;flex:1;height:5px;background:var(--hud-line);overflow:hidden;border-radius:8px}
+ #hudUtilities i b{display:block;height:100%;width:var(--load,0%);border-radius:inherit;background:var(--tone)}
+ #buildVariantPopup .utility-cost,#hudDeck .utility-cost{display:block!important;font-size:10px!important;line-height:1.4!important;white-space:nowrap;color:inherit!important}
+ @media(max-width:370px){#hudTop #hudMoney{font-size:10px!important}}
+}

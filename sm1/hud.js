@@ -28,6 +28,11 @@ const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="c
 const labels={
  home:['บ้าน','Housing'],work:['งาน','Jobs'],mall:['ห้าง','Mall'],restaurant:['อาหาร','Dining'],park:['สวน','Parks'],pub:['ผับ','Clubs'],power:['ไฟฟ้า','Power'],water:['ประปา','Water'],waste:['ขยะ','Waste']
 };
+const services=['power','water','waste'];
+export function utilityMeter(q){
+ const ratio=q?.capacity?q.waiting/q.capacity:0;
+ return {fill:q?.deficit>0?100:Math.min(100,Math.round(ratio*100)),tone:q?.deficit>0?'red':ratio>=.8?'yellow':'green'};
+}
 const group={power:'utility',water:'utility',waste:'utility',home:'buildings',work:'buildings',mall:'buildings',restaurant:'buildings',park:'buildings',pub:'buildings'};
 const fmt=n=>Math.round(n||0).toLocaleString('en-US');
 // Use the simulation's shortfall, including any overflow. Otherwise count
@@ -57,6 +62,7 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
  let data={},panel='',current='hand';
  top.innerHTML=button('hudLevel','<b>Lv.<span id="hudLv">1</span></b><i></i>')+
   button('hudPopulation',icon('people')+'<b>0</b>')+button('hudTrip',icon('heart')+'<b>—</b>')+
+  button('hudUtilities',services.map(k=>'<span data-meter="'+k+'">'+icon(k)+'<i><b></b></i></span>').join(''))+
   button('hudMoney','฿500,000');
  const bar=document.createElement('nav');
  bar.dataset.noLocalize='';bar.id='hudBar';bar.className='hud-glass';
@@ -73,7 +79,7 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
  builder.prepend(head);
  deck.append(bar,builder);
  const need=byId('hudNeed'),stop=byId('hudStopMap');
- const cells=Object.keys(labels).map(kind=>{
+ const cells=Object.keys(labels).filter(k=>!services.includes(k)).map(kind=>{
   const cell=document.createElement('button');
   cell.type='button';cell.dataset.capacity=kind;
   cell.innerHTML=icon(kind)+'<span></span><b></b>';
@@ -132,7 +138,16 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
   put(byId('hudMoney'),'฿'+compact(d.money??500000));
   put(byId('hudBuildCost'),'฿'+compact(d.money??500000));
   syncStrip();
-  if(panel==='needs')updateRows();
+  const meters=byId('hudUtilities'),status=[];
+  for(const item of meters.children){
+   const k=item.dataset.meter,q=d.demand?.[k],{fill,tone}=utilityMeter(q);
+   if(item.dataset.tone!==tone)item.dataset.tone=tone;
+   if(item.style.getPropertyValue('--load')!==fill+'%')item.style.setProperty('--load',fill+'%');
+   status.push(labels[k][lang()]+' '+(q?fmt(q.waiting)+' / '+fmt(q.capacity)+' ('+signed(capacityBalance(q))+')':'—'));
+  }
+  const details=status.join(' · ');
+  if(meters.title!==details){meters.title=details;meters.setAttribute('aria-label',details);}
+  if(panel==='needs'||panel==='utilities')updateRows();
  }
  function updateStrip(){
   for(const cell of cells){
@@ -151,13 +166,14 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
  function updateRows(){
   for(const row of content.querySelectorAll('[data-need]')){
    const q=data.demand?.[row.dataset.need],net=capacityBalance(q);
-   put(row.querySelector('span'),q?fmt(q.capacity):'—');
+   put(row.querySelector('span'),q?(panel==='utilities'?fmt(q.waiting)+' / ':'')+fmt(q.capacity):'—');
    put(row.lastChild,signed(net));
    row.dataset.balance=net>0?'spare':net<0?'short':'even';
   }
  }
  function close(){
   panel='';sheet.hidden=true;content.replaceChildren();syncStrip();
+  byId('hudUtilities').setAttribute('aria-expanded','false');
   for(const b of bar.querySelectorAll('[aria-expanded]'))b.setAttribute('aria-expanded','false');
  }
  function enter(kind){
@@ -189,12 +205,13 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
   return rows.join('')+'<button type="button" data-hud="mute">'+muteLabel()+'</button>'+tab('backMenu','กลับ','Back');
  }
  const pages={
+  utilities:['ใช้ / รองรับ · เหลือ (+) / ขาด (−)','Used / capacity · Spare (+) / short (−)'],
   sound:['ปรับเสียง','Sound'],
   time:['เวลาและความเร็ว','Time and speed'],traffic:['การจราจร','Traffic'],
   menu:['เมืองของฉัน','My city'],needs:['ความจุ · เหลือ (+) / ขาด (−)','Capacity · Spare (+) / Short (−)'],
   mayor:['นายกและภารกิจ','Mayor and missions']
  };
- const anchors={time:'hudTime',traffic:'hudTraffic',menu:'hudMenu'};
+ const anchors={utilities:'hudUtilities',time:'hudTime',traffic:'hudTraffic',menu:'hudMenu'};
  function options(key){
   if(key==='sound')return mixer();
   if(key==='time'){
@@ -204,7 +221,7 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
   if(key==='traffic')return tab('signalManage','ไฟจราจร','Signals')+tab('cityAiQuotaButton','โควตา AI · '+fmt(data.ai),'AI credits · '+fmt(data.ai))+
    tab('trafficHeat',pressed(document.querySelector('[data-city-shortcut="trafficHeat"]'))?'ปิดแผนที่รถติด':'แผนที่รถติด',pressed(document.querySelector('[data-city-shortcut="trafficHeat"]'))?'Hide traffic':'Traffic map')+tab('vehicleUpgrade','โรงรถและ F1','Garage & F1')+tab('missionDashboard','สรุปรายวัน','Daily report');
   if(key==='mayor')return tab('mayor:level','ภารกิจหลัก','Missions')+tab('mayor:status','สถานะนายก','Mayor status')+tab('mayor:issues','บริหาร · '+fmt(data.tasks),'Tasks · '+fmt(data.tasks))+tab('mayor:effects','สถานะพิเศษ','Effects')+tab('mayor:history','ประวัติ','History')+tab('missionDashboard','สรุปรายวัน','Daily report');
-  if(key==='needs')return Object.keys(labels).map(k=>'<button type="button" data-need="'+k+'">'+labels[k][lang()]+'<span></span><b></b></button>').join('');
+  if(key==='needs'||key==='utilities')return (key==='utilities'?services:Object.keys(labels)).map(k=>'<button type="button" data-need="'+k+'">'+labels[k][lang()]+'<span></span><b></b></button>').join('');
   return tab('mayor','นายกและภารกิจ','Mayor & missions')+tab('needs','ความต้องการ','City needs')+
    tab('citizenDashboard','ประชาชน','Residents')+tab('touristDashboard','นักท่องเที่ยว · '+fmt(data.visitors),'Tourists · '+fmt(data.visitors))+
    tab('view-2d','มุมมอง '+byId('view-2d').textContent,'View '+byId('view-2d').textContent)+
@@ -221,7 +238,7 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
   put(sheet.querySelector('strong'),pages[key][lang()]);
   byId('hudBrand').hidden=key!=='menu';
   content.innerHTML=options(key);
-  if(key==='needs')updateRows();
+  if(key==='needs'||key==='utilities')updateRows();
   if(key==='time')playback();
   content.scrollTop=0;
  }
@@ -268,7 +285,7 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
  byId('hudExit').onclick=deselect;
  restore.onclick=exit;
  document.addEventListener('pointerdown',e=>{
-  if(panel&&!sheet.contains(e.target)&&!e.target.closest('#hudTime,#hudMenu,#hudTraffic'))close();
+  if(panel&&!sheet.contains(e.target)&&!e.target.closest('#hudTime,#hudMenu,#hudTraffic,#hudUtilities'))close();
  },true);
  document.addEventListener('keydown',e=>{
   if(panel==='sound'&&e.key==='Escape'&&sheet.contains(e.target)){close();e.preventDefault();return;}

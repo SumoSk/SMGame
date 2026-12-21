@@ -16,7 +16,7 @@ test('Six public buildings have finite meshes, two independent tiers and staff-o
  for(const t of utilities){
   assert.equal(quota(t.key,{quota:{}}).remaining,Infinity);
   assert.equal(lotSlots(t).length,t.jobs);
-  assert.deepEqual([t.plotWidth,t.plotHeight,t.supply],t.starterTier?[3,3,50]:[11,13,400]);
+  assert.deepEqual([t.plotWidth,t.plotHeight,t.supply],t.starterTier?[3,3,150]:[11,13,1200]);
   for(let i=0;i<4;i++){
    const m=campusMesh(t.key,i);
    assert.ok(m.vertices.length&&m.indices.length&&m.vertices.every(Number.isFinite));
@@ -40,7 +40,7 @@ test('Happiness is smoothed and wealthy residents have no job penalty',()=>{
  assert.equal(points.work,0);assert.equal(points.traffic,-25);assert.equal(c.happiness,42);
 });
 test('Water needs coverage, blackouts rotate and trucks need routes in both directions',()=>{
- const a=site(1,'home_starter',0,50),b=site(2,'home_starter',100,50);
+ const a=site(1,'home_large',0,20),b=site(2,'home_mahanakhon',100,80);
  const sites=new Map([[1,a],[2,b]]),d={now:0},p={roadPath:()=>null};
  const app=civicSystem(d,sites,p,false);
  assert.equal(app.update(100).demand.power.deficit,50);
@@ -118,4 +118,23 @@ test('garbage trucks follow lanes every frame without changing the pickup clock'
   d.now=6.1;c.update(6);
   assert.equal(truck.from,2);
  }
+});
+
+test('per-plot utility demand includes vacant homes and businesses and returns after removal',()=>{
+ const lots=new Map(),c=civicSystem({now:0},lots,{},false);
+ for(const t of Object.values(CATALOG)){
+  for(const k of ['power','water','waste'])assert.ok(t.utility?t.usage[k]===0:Number.isInteger(t.usage[k])&&t.usage[k]>0,t.key);
+  if(t.kind==='home')assert.equal(t.usage.power,t.residents);
+ }
+ lots.set(1,site(1,'home_starter',0));lots.set(2,site(2,'factory_starter',5));
+ lots.set(3,site(3,'restaurant_starter',10));lots.set(4,site(4,'power_large',20));
+ const read=pop=>Object.values(c.update(pop).demand).map(q=>q.waiting);
+ assert.deepEqual(read(0),[22,22,24]);
+ assert.equal(c.update(0).demand.power.capacity,1250);
+ lots.get(1).occupants=6;assert.deepEqual(read(6),[22,22,24]);
+ lots.delete(2);c.reset();assert.deepEqual(read(6),[10,14,14]);
+ for(let i=5;i<10;i++)lots.set(i,site(i,'factory_large',i*15));
+ c.reset();const v=c.update(6);
+ assert.equal(v.demand.waste.deficit,414);
+ assert.ok(v.flags.some(f=>f.water));assert.ok(!v.flags.some(f=>f.power));
 });

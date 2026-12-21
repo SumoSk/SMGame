@@ -1299,11 +1299,29 @@ for(const [kind,name,staff,price,maintenance] of [
   const key=kind+(i?'_large':'_starter'),jobs=staff[i],cols=i?jobs/2:jobs;
   const base=CATALOG[i?'factory_large':'factory_starter'];
   CATALOG[key]={...base,key,kind,name:name+(i?'ใหญ่':'เล็ก'),utility:true,
-   supply:i?400:50,clearance:13,radius:kind==='water'?(i?140:65):0,trucks:kind==='waste'?(i?16:2):0,
+   supply:i?1200:150,clearance:13,radius:kind==='water'?(i?140:65):0,trucks:kind==='waste'?(i?16:2):0,
    jobs,cost:price[i],maint:maintenance[i],parkingCapacity:jobs,parkingColumns:cols,
    parkingRows:1,parkingPhysicalRows:i?2:1,parkingLayout:null,parkingStartU:(base.plotWidth-cols*base.parkingPitch)/2};
  }
 }
+// Fixed plot loads [electricity, water, waste] for starter through large.
+const utilityLoads={
+ factory:[[12,8,10],[36,24,30],[72,48,60],[108,72,90]],
+ restaurant:[[4,8,8],[12,24,24],[24,48,48],[40,80,80]],
+ mall:[[10,5,6],[30,15,18],[60,30,36],[120,60,72]],
+ park:[[1,5,2],[2,10,4],[4,20,8],[8,40,16]],
+ pub:[[6,4,5],[12,8,10],[24,16,20],[48,32,40]],
+ shop:[[3,2,3],[6,4,6],[12,8,12],[24,16,24]],
+ office:[[6,3,2],[15,8,5],[30,15,10],[60,30,20]],
+ hotel:[[6,8,4],[12,16,8],[24,32,16],[48,64,32]],
+ casino:[[10,5,6],[30,15,18],[60,30,36],[120,60,72]]
+};
+for(const t of Object.values(CATALOG)){
+ const tier=['starter','small','medium','large'].indexOf(t.key.split('_').pop());
+ const [power,water,waste]=t.utility?[0,0,0]:t.kind==='home'?[t.residents,t.residents,t.residents]:utilityLoads[t.kind][tier];
+ t.usage=Object.freeze({power,water,waste});
+}
+
 export function lotSlots(b){
  const t=CATALOG[b.key];if(t.parkingLayout)return t.parkingLayout;
  const slots=[];
