@@ -254,7 +254,7 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
   if(key==='traffic'){
    const card=(id,title,subtitle,art)=>'<button class="future-card" data-hud="'+id+'"><span><b>'+title+'</b><small>'+subtitle+'</small></span>'+
     '<svg aria-hidden="true" viewBox="0 0 124 76" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.6">'+art+'</svg></button>';
-   return card('signalManage',tr('ไฟแดง AI','AI signals'),tr('เลือกแยกและติดตั้ง AI','Choose a junction'),
+   return card('signalStore',tr('ไฟแดง AI','AI signals'),tr('เลือกแยกและติดตั้ง AI','Choose a junction'),
     '<path opacity=".45" d="M0 46h39l18-18h51M17 58h30l17-17h34l16 16M30 21h25l27 27h34"/><path d="M14 51h30l21-21h50M30 12h16l20 20"/><g fill="currentColor"><circle cx="14" cy="51" r="3"/><circle cx="30" cy="12" r="3"/><circle cx="115" cy="30" r="3"/></g><path d="M79 55v14m-9 0h18M57 18l9 9m35-9-9 9M57 34l9 9m35-9-9 9"/><rect x="66" y="6" width="26" height="50" rx="8" fill="#0a2236"/><g stroke="none"><circle cx="79" cy="17" r="4.6" fill="#ff8094"/><circle cx="79" cy="31" r="4.6" fill="#ffd484"/><circle class="pulse" cx="79" cy="45" r="5" fill="#68ffcb"/></g>')+
     item('cityAiQuotaButton','star','โควตา AI · '+fmt(data.ai)+' สิทธิ์','AI credits · '+fmt(data.ai))+
     card('vehicleUpgrade',tr('รถลอยฟ้า','Hover cars'),tr('โรงรถ F1 และอัปเกรด','F1 garage & upgrades'),

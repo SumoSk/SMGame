@@ -1,0 +1,56 @@
+@layer cityHud {
+ #dialog:has(.tech-store){
+  width:min(446px,calc(100vw - 20px))!important;max-width:none!important;min-width:0!important;max-height:calc(100dvh - 26px)!important;
+  padding:0!important;overflow:auto!important;border-radius:21px!important;background:#102235!important;border:1px solid #40556b!important;
+ }
+ #dialog:has(.tech-store) #dialogContent{padding:0!important;overflow:visible!important;max-height:none!important}
+ #dialog:has(.tech-store) #dialogCloseTop{top:10px!important;right:10px!important;position:absolute!important;background:#102235!important;color:white!important;z-index:3!important}
+ #dialog .tech-store{
+  --line:#ffffff20;--dim:#bfd0e0;--tone:#ffffff0c;
+  background:linear-gradient(145deg,#152e43,#101e30);color:#f6faff!important;
+  padding:14px;line-height:1.4;font-size:14px;font-weight:500;
+ }
+ #dialog .tech-store .ts-hero{
+  display:flex;justify-content:space-between;align-items:center;padding:15px 39px 14px 16px;margin:-14px -14px 10px;gap:5px;
+  background:radial-gradient(ellipse at 85% 90%,color-mix(in srgb,var(--glow) 17%,transparent),transparent 65%),#101e34;border-bottom:1px solid var(--line);font-size:13px;color:#deebf6;
+ }
+ #dialog .tech-store .ts-hero h2{margin:2px 0!important;font-size:21px!important;font-weight:750!important;color:white!important;line-height:1.35!important}
+ #dialog .tech-store .ts-hero small{font:700 10px system-ui;letter-spacing:.14em;color:var(--glow)}
+ #dialog .tech-store .ts-hero svg{width:30%!important;max-width:112px!important;height:auto!important;color:var(--glow);flex-shrink:0}
+ #dialog .tech-store :is(.ts-row,.ts-balance,.ts-title){display:flex;align-items:center;justify-content:space-between;min-height:35px;color:var(--dim)}
+ #dialog .tech-store .ts-title{font-weight:700;padding:10px 0;color:white;border-top:1px solid var(--line);margin-top:6px}
+ #dialog .tech-store .ts-title span{font-size:12px;color:var(--glow)}
+ #dialog .tech-store b{color:white!important;font-size:15px!important;font-weight:700!important}
+ #dialog .tech-store .ts-balance b{color:#ffda94!important}
+ #dialog #dialogContent .tech-store button{
+  width:100%!important;min-width:0!important;min-height:44px!important;height:auto!important;margin:0!important;
+  padding:8px!important;border-radius:11px!important;border:1px solid transparent!important;color:#f6faff!important;
+  font:600 14px/1.35 system-ui,sans-serif!important;cursor:pointer;background:var(--tone)!important;box-shadow:none!important;
+ }
+ #dialog #dialogContent .tech-store button:hover:not(:disabled){border-color:#ffffff66!important}
+ #dialog #dialogContent .tech-store button[aria-pressed=true]{background:#224345!important;border-color:#74efcd!important;color:#9affdf!important}
+ #dialog .tech-store .ts-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px}
+ #dialog #dialogContent .tech-store .ts-tabs button{padding:5px 0!important;font-size:13px!important;display:flex!important;flex-direction:column;align-items:center;gap:4px}
+ .ts-tabs i{width:18px;height:3px;border-radius:4px}
+ #dialog .tech-store .ts-groups{margin-top:8px}
+ #dialog #dialogContent .tech-store .ts-groups>*{display:grid!important;grid-template-columns:1.2fr 1fr 1.1fr;align-items:center;text-align:center;padding:0 9px!important;min-height:28px;margin-bottom:4px!important}
+ .ts-groups>div{font-size:12px;color:var(--dim)}
+ .ts-groups span:first-child{text-align:left}
+ .ts-groups span:last-child{text-align:right}
+ #dialog .tech-store .ts-hint{text-align:center;font-size:13px;color:#d2e1ef;margin:9px 0}
+ #dialog #dialogContent .tech-store :is(.ts-primary,#confirmAiCredit,#confirmDialog,#cancelDialog,#tsManual){margin-top:7px!important}
+ #dialog #dialogContent .tech-store :is(.ts-primary,#confirmAiCredit,#confirmDialog){background:#74efcd!important;color:#0a322d!important;font-size:15px!important;font-weight:750!important;min-height:48px!important}
+ #dialog #dialogContent .tech-store #confirmAiCredit{margin-bottom:10px!important}
+ #dialog #dialogContent .tech-store #confirmAiCredit~#confirmDialog{color:#90f7d9!important;background:#173c42!important}
+ #dialog #dialogContent .tech-store button:is(#confirmDialog,.ts-primary):disabled{background:#334659!important;color:#c3cedb!important;opacity:1!important;cursor:default}
+ .ts-list,.ts-follow{display:grid;gap:5px;max-height:36dvh;overflow:auto;overscroll-behavior:contain}
+ .ts-follow{margin-top:8px;grid-template-columns:1fr 1fr;max-height:18dvh}
+ #dialog #dialogContent .tech-store [data-junction]{display:flex!important;justify-content:space-between!important;align-items:center;text-align:left;padding:10px 13px!important}
+ #dialog .tech-store [data-junction] b{color:var(--glow)!important;font-size:13px!important}
+ .ts-empty{text-align:center;background:var(--tone);padding:22px 6px;border-radius:13px}
+ #dialog .tech-store :is(.ts-empty,[data-junction]) small{display:block;color:var(--dim);font-size:12px;margin-top:3px}
+ @media(max-width:360px){
+  #dialog .tech-store .ts-hero h2{font-size:18px!important}
+  #dialog #dialogContent .tech-store .ts-tabs button{font-size:12px!important}
+ }
+}

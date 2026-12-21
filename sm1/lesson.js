@@ -114,7 +114,7 @@ export function startLesson(read,options={}){
     '#demand':['#hudNeed'],
     '#toggleCarDiamonds[aria-pressed="false"]':document.querySelector('#toggleCarDiamonds[aria-pressed="false"]')?['[data-hud="toggleCarDiamonds"]','#hudCity']:[],
     '[data-city-shortcut="citizenDashboard"]':['#hudPopulation'],
-    '[data-city-shortcut="signalManage"]':['[data-hud="signalManage"]','#hudTraffic'],
+    '[data-city-shortcut="signalManage"]':['[data-hud="signalStore"],[data-hud="signalManage"]','#hudTraffic'],
     '[data-city-shortcut="vehicleUpgrade"]':['[data-hud="vehicleUpgrade"]','#hudTraffic'],
     '#mayorRail [data-mayor-tab="issues"]':['[data-hud="mayor:issues"]','#hudMayor']
    };

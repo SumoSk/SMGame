@@ -1,3 +1,4 @@
+import {garageView,signalStore,checkoutView} from './tech-store.js?v=r44.15';
 import {COASTAL} from './coastal-decor.js?v=r44.2';
 import {happinessPanel} from './happiness.js?v=r44.12';
 import {styles as CITIZEN_TRAITS,habits} from '../play/lifestyle.js?v=r33';
@@ -7,8 +8,8 @@ const tripTime=c=>(c.partialTrip?'≥ ':'')+minutes(c.tripMinutes??c.lastTripMin
 const tripLabel=c=>Number.isFinite(c.tripMinutes)?'เที่ยวนี้':'เที่ยวล่าสุด';
 import {demandRows} from './demand-rows.js?v=r16';
 import {createMayorUI} from './mayor-ui.js?v=r44.1';
-import {startLesson} from './lesson.js?v=r44.14';
-import {mountHud} from './hud.js?v=r44.14';
+import {startLesson} from './lesson.js?v=r44.15';
+import {mountHud} from './hud.js?v=r44.15';
 import {CATALOG} from '../core/catalog.js?v=r44.11';
 import {retiredKind,quota,clock,landPrice} from '../play/city-rules.js?v=r44.1';
 const $=id=>document.getElementById(id),fmt=n=>Math.round(n).toLocaleString('th-TH'),money=n=>Number.isFinite(n)?'฿'+fmt(n):'—',escapeSaveText=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20,7 +21,7 @@ export function cityPanel(send,onLand,canOpen=()=>true){
  let data=null,api=null,tool='hand',category='roads',selected=null,heat=false,tab='',focusId=null,activeModal='',cancelModal=null,landscapeSnap=false,currentTreeKind='shade';
  let hud,stopLesson=null,signalPointerUntil=0;
  let reportDay='current',pendingPerson=null;let touristSearch='',touristFilter='all',touristPage=0,touristDashboardAt=0,records={people:null,travel:null},lastRequest=0,lastToolKey='';
- let state={money:500000,time:360,vehicleTechLevels:Array.from({length:4},()=>({speed:0,smart:0,fly:0,warp:0}))};
+ let state={money:500000,time:360};
  const ready=()=>api?.ready&&canOpen();
  const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),3000);};
  const unsupported=label=>toast(label+' · ยังไม่ได้เชื่อมเครื่องยนต์ SM2');
@@ -36,7 +37,6 @@ export function cityPanel(send,onLand,canOpen=()=>true){
  let planningCoveragePanelKey='';const renderPlanningCoverageControls=()=>{$('planningCoverageControls').hidden=true};
  const bugReportDeveloperId=()=>false;
  const performanceDay=()=>data?.current?.day??0;
- function vehicleTechCounts(trait){return{population:data?.garage?.population?.[trait]??records.people?.traitCounts?.[trait]??0,counts:data?.assigned?.[trait]||{}};}
  function citizenDashboardData(){
   const r=records.people||{records:[],locations:{home:0,work:0,service:0,travel:0,other:0},traitCounts:[0,0,0,0]};
   const habitCounts=[0,0,0],rush=Array(12).fill(0),problems=new Map();
@@ -349,74 +349,39 @@ function renderTouristDashboard(force=false){
 
 
 function citizenName(c){return c?['กานต์','ต้น','พลอย','มะลิ','นนท์','แพรว','ภูมิ','ฟ้า','บีม','อิง','พีท','ข้าวหอม'][c.id%12]+' #'+c.id:'ประชาชน';}
+let garageKey='fly',garageTrait=null,garageMarkup='';
 function openVehicleUpgrade(){
- // Keep the showroom's DOM stable during worker updates: no interrupted clicks,
- // reset scroll position or recreated buttons just because the budget changes.
- const groups=new Map();
- for(const driver of data?.garage?.drivers||[]){
-  const k=driver.trait+'-'+driver.key;
-  if(!groups.has(k))groups.set(k,[]);
-  groups.get(k).push(driver);
- }
- const full=count=>count.population<=Object.values(count.counts).reduce((n,v)=>n+v,0);
- const tracking=(trait,key,owned)=>{
-  const drivers=groups.get(trait+'-'+key)||[];
-  const buttons=drivers.map(c=>'<button type="button" class="f1-watch" data-f1-driver="'+Number(c.id)+'"><span>ติดตาม</span> #'+Number(c.id)+'</button>').join('');
-  const waiting=owned-drivers.length;
-  return buttons+(waiting>0?'<small><span>รอคนขับ</span> '+fmt(waiting)+'</small>':'');
- };
- const content=$('dialogContent'),existing=$('dialog').open&&content.querySelector('.garage-v2');
- if(existing){
-  const set=(el,value)=>{if(el&&el.textContent!==String(value))el.textContent=value;};
-  set(existing.querySelector('.garage-wallet strong'),money(state.money));
-  for(const group of existing.querySelectorAll('[data-garage-trait]')){
-   const trait=Number(group.dataset.garageTrait),owned=state.vehicleTechLevels[trait]||{},count=vehicleTechCounts(trait);
-   set(group.querySelector('.garage-group-heading span'),'ประชาชน '+fmt(count.population)+' คน');
-   for(const card of group.querySelectorAll('[data-garage-key]')){
-    const key=card.dataset.garageKey,tech=VEHICLE_TECHS.find(t=>t.key===key);if(!tech)continue;
-    const stats=card.querySelectorAll('.garage-product-stats strong');set(stats[0],fmt(owned[key]||0)+' คัน');set(stats[1],fmt(count.counts[key]||0)+' คัน');
-    const button=card.querySelector('.garage-buy');if(button){button.disabled=full(count)||state.money<tech.price;const label=full(count)?'ไม่มีคนขับว่าง':'ซื้อ 1 คัน';if(button.dataset.label!==label){button.dataset.label=label;set(button,label);window.SMCityLanguage?.refresh(button);}}
-    const list=card.querySelector('.f1-drivers'),links=tracking(trait,key,owned[key]||0);
-    if(list&&list.dataset.links!==links){list.dataset.links=links;list.innerHTML=links;window.SMCityLanguage?.refresh(list);}
-   }
-  }
-  return;
- }
- const aura={speed:['#FF1744','แดง','รถวิ่งเร็ว F1'],smart:['#00BFFF','ฟ้า','รถฉลาด F1'],fly:['#FFE600','เหลือง','รถลอยได้ F1'],warp:['#00FF66','เขียว','รถวาร์ป F1']};
- const traits=CITIZEN_TRAITS.map((name,trait)=>{
-  const owned=state.vehicleTechLevels[trait]||{},count=vehicleTechCounts(trait);
-  const cards=VEHICLE_TECHS.map(tech=>{
-   const [color,label,title]=aura[tech.key],ownedCount=owned[tech.key]||0,active=count.counts[tech.key]||0;
-   return '<article data-garage-key="'+tech.key+'" class="garage-product garage-'+tech.key+'" style="--garage-accent:'+color+'">'+
-    '<div class="garage-product-top"><span class="garage-product-type">'+title+'</span><span class="garage-aura"><i></i>ออร่าสี'+label+'</span></div>'+
-    '<div class="garage-product-symbol" aria-hidden="true">'+({speed:'🏎️',smart:'🧠',fly:'🚀',warp:'⚡'}[tech.key])+'</div>'+
-    '<div class="garage-product-stats"><div><small>รถที่มี</small><strong>'+fmt(ownedCount)+' คัน</strong></div><div><small>มีคนขับ</small><strong>'+fmt(active)+' คัน</strong></div></div>'+
-    '<div class="f1-drivers">'+tracking(trait,tech.key,ownedCount)+'</div>'+
-    '<div class="garage-product-footer"><div class="garage-price"><small>ราคาต่อคัน</small><strong>'+money(tech.price)+'</strong></div>'+
-    '<button type="button" class="garage-buy" data-tech-trait="'+trait+'" data-tech-key="'+tech.key+'" '+(full(count)||state.money<tech.price?'disabled':'')+'>'+(full(count)?'ไม่มีคนขับว่าง':'ซื้อ 1 คัน')+'</button></div></article>';
-  }).join('');
-  return '<section data-garage-trait="'+trait+'" class="garage-group"><div class="garage-group-heading"><h3>'+['🏢','🌿','🎉','💎'][trait]+' '+name+'</h3><span>ประชาชน '+fmt(count.population)+' คน</span></div>'+
-   '<div class="garage-products">'+cards+'</div></section>';
- }).join('');
- modal('<div class="garage-v2"><header class="garage-hero"><div><small>SMCITY / เทคโนโลยีรถ</small><h2>โรงรถเทคโนโลยี</h2><p>รับ F1 ฟรีแบบละ 1 คันแล้ว · แตะติดตามเพื่อดูรถบนแผนที่</p></div>'+
- '<div class="garage-wallet"><small>งบประมาณเมือง</small><strong>'+money(state.money)+'</strong></div></header>'+
- '<div class="garage-catalog">'+traits+'</div><footer class="garage-bottom"><button type="button" id="vehicleTechClose">กลับไปเล่น</button></footer></div>');
- $('vehicleTechClose').onclick=closeModal;
- $('dialogContent').onclick=event=>{
-  const watch=event.target.closest?.('[data-f1-driver]');
-  if(watch?.dataset.f1Driver){
-   const id=Number(watch.dataset.f1Driver);
-   if(data?.garage?.drivers.some(c=>c.id===id)){closeModal();api.followF1(id);}
+ const html=garageView(data,garageKey,garageTrait);
+ const content=$('dialogContent');
+ if(garageMarkup===html&&$('dialog').open&&content.querySelector('.tech-store'))return;
+ garageMarkup=html;
+ modal(html);
+ content.onclick=event=>{
+  const b=event.target.closest('button');if(!b||b.disabled)return;
+  const {model,trait,f1Driver,techKey,techTrait}=b.dataset;
+  if(model){garageKey=model;garageTrait=null;openVehicleUpgrade();return;}
+  if(trait!=null){garageTrait=Number(trait);openVehicleUpgrade();return;}
+  if(f1Driver){
+   const id=Number(f1Driver);
+   if(data.garage?.drivers.some(c=>c.id===id)){closeModal();api.followF1(id);}
    return;
   }
-  const button=event.target.closest?.('[data-tech-trait][data-tech-key]');if(!button||button.disabled)return;
-  const trait=Number(button.dataset.techTrait),key=button.dataset.techKey,tech=VEHICLE_TECHS.find(t=>t.key===key);
-  if(!tech||!Number.isInteger(trait)||trait<0||trait>=4)return;
-  if(state.money<tech.price){toast('งบประมาณไม่เพียงพอ');openVehicleUpgrade();return;}
-  send({type:"cityAction",op:"vehicle",trait,key,payment:'cash'});
+  if(techKey===garageKey&&techTrait!=null){
+   b.disabled=true;garageMarkup='';
+   send({type:'cityAction',op:'vehicle',trait:Number(techTrait),key:techKey,payment:'cash'});
+  }
  };
 }
-
+function openSignalStore(){
+ activeModal='signal-store';
+ modal(signalStore(data));
+ $('dialogContent').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='tsManual')return show('signals');
+  const id=Number(b.dataset.junction),j=data.signals?.find(s=>s.id===id);
+  if(j?.smart)show('signals',id);else if(j)openAISignalUpgrade(id,true);
+ };
+}
 
 function citizenRiskText(record){
  const {c,vehicle,noJob}=record;
@@ -471,12 +436,7 @@ function lifePlannerMarkup(tourists=false){
 const TOURIST_FILTERS=[['all','ทั้งหมด'],['service','ใช้บริการ'],['travel','เดินทาง'],['waiting','รอเข้าเมือง'],['issues','มีปัญหา']];
 
 // Paid citizen technology uses stable citizen IDs, never per-trip rolling.
-const VEHICLE_TECHS=[
- {key:'speed',name:'🏎️ รถเร็ว F1',price:50000,desc:'เร็ว 3 เท่า ไม่แซง'},
- {key:'smart',name:'🧠 รถอัจฉริยะ F1',price:100000,desc:'เร็ว 3 เท่า หลบคิวอย่างปลอดภัย'},
- {key:'fly',name:'🚀 รถบิน F1',price:1000000,desc:'ลอยตามแนวถนนในชั้นอากาศ แยกจากรถพื้นดิน'},
- {key:'warp',name:'⚡ รถวาป F1',price:5000000,desc:'ชาร์จลำแสง 20 นาที แล้วถึงเลย'}
-];
+
 
 const LIFESTYLES=CITIZEN_TRAITS.map((name,id)=>({id,name}));
 const TREE_KINDS=[
@@ -572,7 +532,7 @@ const LANDSCAPE_GROUPS=[
  function hideTouristDashboard(){$('touristsDashboard').classList.add('hidden');}
  function showTouristDashboard(){hideCitizenDashboard();$('inspector').classList.add('hidden');$('touristsDashboard').classList.remove('hidden');renderTouristDashboard(true);}
  function choose(t){if(t==='move'||t==='erase'||t==='hand')closeBuildingVariants();mayorUI.close();if(!ready())return toast('รอให้เมืองพร้อมก่อน');pendingPerson=null;activeModal='';if(t==='citizenDashboard'||t==='touristDashboard'){tool=t;api.select('hand');tab=t==='citizenDashboard'?'people':'travel';if(tab==='people'){hideTouristDashboard();showCitizenDashboard();}else showTouristDashboard();send({type:'summary',life:tab});renderTools();return;}
- hideCitizenDashboard();hideTouristDashboard();$('inspector').classList.add('hidden');tab='';if(t==='vehicleUpgrade'){api.select('hand');tool=t;activeModal='vehicles';send({type:'summary',garage:true});openVehicleUpgrade();return;}if(t==='signalManage'){api.select('hand');tool=t;tab='signals';show('signals');renderTools();return;}if(t==='missionDashboard'){api.select('hand');show('tasks');return;}if(t==='trafficHeat'){if(api.trafficHeat?.(!heat)){heat=!heat;renderTools();}return;}if(t==='developerChat'){unsupported('แชทกับผู้พัฒนา');return;}if(t==='snapDecor'){landscapeSnap=!landscapeSnap;api.decorSnap?.(landscapeSnap);renderTools();return;}if(t.startsWith('tree:')||['landscapeSelect','treeRow','treeBrush','eraseTree'].includes(t)){if(t.startsWith('tree:'))currentTreeKind=t.slice(5);if(api.decorTool?.(t,currentTreeKind,landscapeSnap)){tool=t;renderTools();}return;}if(CATALOG[t]&&retiredKind(CATALOG[t].kind))return toast('ยกเลิกอาคารประเภทนี้แล้ว');if(buildingQuotaStatus(t).locked)return toast(buildingQuotaStatus(t).message);if(api.select(t)){tool=t;renderTools();}else unsupported(t);}
+ hideCitizenDashboard();hideTouristDashboard();$('inspector').classList.add('hidden');tab='';if(t==='signalStore'){api.select('hand');tool='hand';openSignalStore();send({type:'summary'});return;}if(t==='vehicleUpgrade'){garageKey='fly';garageTrait=null;api.select('hand');tool=t;activeModal='vehicles';send({type:'summary',garage:true});openVehicleUpgrade();return;}if(t==='signalManage'){api.select('hand');tool=t;tab='signals';show('signals');renderTools();return;}if(t==='missionDashboard'){api.select('hand');show('tasks');return;}if(t==='trafficHeat'){if(api.trafficHeat?.(!heat)){heat=!heat;renderTools();}return;}if(t==='developerChat'){unsupported('แชทกับผู้พัฒนา');return;}if(t==='snapDecor'){landscapeSnap=!landscapeSnap;api.decorSnap?.(landscapeSnap);renderTools();return;}if(t.startsWith('tree:')||['landscapeSelect','treeRow','treeBrush','eraseTree'].includes(t)){if(t.startsWith('tree:'))currentTreeKind=t.slice(5);if(api.decorTool?.(t,currentTreeKind,landscapeSnap)){tool=t;renderTools();}return;}if(CATALOG[t]&&retiredKind(CATALOG[t].kind))return toast('ยกเลิกอาคารประเภทนี้แล้ว');if(buildingQuotaStatus(t).locked)return toast(buildingQuotaStatus(t).message);if(api.select(t)){tool=t;renderTools();}else unsupported(t);}
  const MISSION_TRIP_NAMES={work:'ทำงาน',leisure:'ใช้บริการ / เที่ยว',home:'กลับบ้าน',tourist:'นักท่องเที่ยว'};
  function missionCitySnapshot(){const d=data||{};return{population:d.pop,tourists:d.visitors,unemployed:d.unemployed,jobs:d.jobs,homes:d.housing,serviceNeed:Object.values(d.demand||{}).reduce((n,q)=>n+(q.deficit||0),0),vehicles:d.roadVehicles,waiting:d.waiting,buildings:api?.map?.lots?.length,hotels:api?.map?.lots?.filter(b=>CATALOG[b.key]?.kind==='hotel').length};}
  function missionStatsSummary(which='current'){const previous=which==='previous',m=previous?data?.history?.[0]:data?.current;if(!m)return null;return {...m,travel:previous?m.travel:data.travel,taxMultiplier:previous?m.taxMultiplier:data.taxMultiplier,taxRevenue:m.tax||0,businessRevenue:m.business||0,maintenanceCost:m.maintenance||0,touristsRevenue:m.tourism||0,missionBonus:m.bonus||0,spent:m.spent||0,cityEnd:previous?{population:m.pop}:null};}
@@ -647,17 +607,23 @@ function missionReportMarkup(which='current'){
 
  function renderSimple(title,entries,footer=''){modal('<h2>'+escapeSaveText(title)+'</h2><div class="daily-report-rows">'+entries.map(([k,v])=>'<div><span>'+escapeSaveText(k)+'</span><strong>'+escapeSaveText(v??'—')+'</strong></div>').join('')+'</div>'+footer+'<div class="actions"><button type="button" class="primary" id="panelClose">กลับไปเล่น</button></div>');$('panelClose').onclick=closeModal;}
  function show(key,id=null){if(!ready())return;pendingPerson=null;if(key==='signals'&&$('dialog').open)closeModal();if(key==='mayor'){mayorUI.open('issues');return;}mayorUI.close();hideCitizenDashboard();hideTouristDashboard();$('inspector').classList.add('hidden');tab=key;focusId=id;activeModal=key;send({type:'summary'});renderPanel();}
- function openAISignalUpgrade(i){const j=data?.signals?.find(x=>x.id===i);if(!j||j.smart)return;const afford=(data?.money||0)>=1000000,free=(data?.ai||0)>0;activeModal='ai-checkout';
- modal('<div class="ai-checkout-v2"><header><div class="ai-checkout-icon">✦</div><small>SMCITY · ควบคุมจราจร AI</small><h2>อัปเกรดทางแยก AI</h2><p>ระบบควบคุมสัญญาณจราจรอัจฉริยะ</p></header>'+
- '<div class="ai-checkout-info"><span>แยกที่เลือก</span><strong>ติดตั้งระบบ AI 1 แยก</strong></div>'+
- '<div class="ai-checkout-info"><span>ราคาติดตั้ง</span><strong>'+money(1000000)+'</strong></div>'+
- '<div class="ai-checkout-balance"><span>งบประมาณหลังซื้อ</span> <strong>'+money((data?.money||0)-1000000)+'</strong></div>'+ 
- '<div class="ai-checkout-balance"><span>โควต้า AI คงเหลือ</span> <strong>'+fmt((data?.ai||0))+' <span>จุด</span></strong></div>'+
- '<div class="ai-checkout-actions"><button type="button" id="cancelDialog">ยกเลิก</button>'+ 
- (free?'<button type="button" id="confirmAiCredit" class="primary">ใช้โควต้า AI ฟรี 1 จุด</button>':'')+
- '<button type="button" id="confirmDialog" class="primary" '+(afford?'':'disabled')+'>ยืนยันการติดตั้ง</button></div>'+
- (!afford?'<p class="ai-checkout-warning">งบประมาณไม่เพียงพอค่ะ</p>':'')+'</div>');
- $('dialog').classList.add('ai-upgrade-center');window.SMCityLanguage?.refresh($('dialogContent'));$('cancelDialog').onclick=()=>{closeModal();if(tab==='signals'&&!$('inspector').classList.contains('hidden'))activeModal='signals';};let submitted=false;const submit=payment=>{if(submitted)return;submitted=true;closeModal();const deck=$('buildDock')?.closest('.control-deck');if(deck)deck.hidden=false;activeModal='signals';send({type:'cityAction',op:'signal',id:i,payment});};if(free)$('confirmAiCredit').onclick=()=>submit('credit');$('confirmDialog').onclick=()=>submit('cash');}
+ function openAISignalUpgrade(i,fromStore=false){
+  const j=data?.signals?.find(x=>x.id===i);if(!j||j.smart)return;
+  activeModal='ai-checkout';modal(checkoutView(data,i,fromStore));
+  $('cancelDialog').onclick=()=>{
+   if(fromStore)return openSignalStore();
+   closeModal();if(tab==='signals'&&!$('inspector').classList.contains('hidden'))activeModal='signals';
+  };
+  let submitted=false;
+  const submit=payment=>{
+   if(submitted)return;submitted=true;closeModal();
+   const deck=$('buildDock')?.closest('.control-deck');if(deck)deck.hidden=false;
+   if(!fromStore)activeModal='signals';
+   send({type:'cityAction',op:'signal',id:i,payment});
+  };
+  if($('confirmAiCredit'))$('confirmAiCredit').onclick=()=>submit('credit');
+  $('confirmDialog').onclick=()=>submit('cash');
+ }
  function renderPanel(){if(!data)return;const d=data,m=d.current||{},perf=d.performance||{};
  if(activeModal==='vehicles'){openVehicleUpgrade();return;}
  if(tab==='tasks'){modal('<nav class="mission-tabs"><button class="action" data-report="current">วันนี้</button><button class="action" data-report="previous">เมื่อวาน</button><button class="action" data-report="history">ประวัติ</button></nav>'+missionReportMarkup(reportDay));$('dialogContent').onclick=e=>{const b=e.target.closest('[data-report]');if(b){reportDay=b.dataset.report;renderPanel();}};return;}
@@ -695,9 +661,10 @@ function missionReportMarkup(which='current'){
  }
  function refreshTools(){const key=[tool,category,openBuildingKind,openLandscapeGroup,JSON.stringify(data?.quota||{}),data?.freeTower].join('|');if(key!==lastToolKey){lastToolKey=key;renderTools();}}
  function update(d,receipt){if(!d)return;const old=data;data={...data,...d};mayorUI.update(data,!!d.categories);hud?.summary(data);
+ if(activeModal==='signal-store'&&$('dialog').open&&d.signals)openSignalStore();
  if(activeModal==='happiness'&&$('dialog').open&&old?.current?.day!==data.current?.day)openHappiness();
- state.money=d.money;state.time=d.now;state.vehicleTechLevels=data.vehicles||state.vehicleTechLevels;const m=d.current||{};const set=(id,value)=>{const e=$(id);if(!e)return;const lang=window.SMCityLanguage;if(lang?.setSourceText)lang.setSourceText(e,value);else if(e.textContent!==String(value))e.textContent=value;};set('money',money(d.money));set('population',fmt(d.pop));set('tourists',fmt(d.visitors));set('cityLevelValue',d.level);set('cityLevelProgress','เพิ่มประชาชนอีก '+Math.max(0,d.level*20-d.pop)+' คน');set('cityLevelNext','เลเวล '+(d.level+1));set('cityLevelCompact','อีก '+Math.max(0,d.level*20-d.pop)+' คน');set('cityCrateBadge','🎁 '+d.gifts);set('cityAiQuotaValue',d.ai);set('travelTotalCount',fmt(d.travel?.count??0));set('travelActiveCount',fmt(d.travel?.active??0));set('missionMoodValue',Number.isFinite(d.travel?.average)?fmt(d.travel.average)+' นาที':'N/A');set('travelTax','ภาษีประชาชน ×'+d.taxMultiplier.toFixed(1));set('advisorOverview','ประชาชน '+fmt(d.pop)+' คน · งาน '+fmt(d.jobs)+' ตำแหน่ง');set('advisorHeadline',d.unemployed?'ประชาชนต้องการงาน':'มาดูเมืองของเรากันค่ะ');const delta=Number.isFinite(m.openingMoney)?d.money-m.openingMoney:null;set('moneyDelta',delta==null?'วันนี้ —':'วันนี้ '+(delta>=0?'+':'−')+money(Math.abs(delta)));set('status','รถรอ '+fmt(d.waiting||0)+' คัน');const dem=$('demand');const dh=demandRows(d.demand,cityKindIcon,k=>LIFE_VIEW_NAMES[k]||KINDS[k]?.name||k);if(dem.dataset.last!==dh){dem.dataset.last=dh;dem.innerHTML=dh;}if(activeModal==='vehicles'&&$('dialog').open){
-  if(d.vehicles)openVehicleUpgrade();
+ state.money=d.money;state.time=d.now;const m=d.current||{};const set=(id,value)=>{const e=$(id);if(!e)return;const lang=window.SMCityLanguage;if(lang?.setSourceText)lang.setSourceText(e,value);else if(e.textContent!==String(value))e.textContent=value;};set('money',money(d.money));set('population',fmt(d.pop));set('tourists',fmt(d.visitors));set('cityLevelValue',d.level);set('cityLevelProgress','เพิ่มประชาชนอีก '+Math.max(0,d.level*20-d.pop)+' คน');set('cityLevelNext','เลเวล '+(d.level+1));set('cityLevelCompact','อีก '+Math.max(0,d.level*20-d.pop)+' คน');set('cityCrateBadge','🎁 '+d.gifts);set('cityAiQuotaValue',d.ai);set('travelTotalCount',fmt(d.travel?.count??0));set('travelActiveCount',fmt(d.travel?.active??0));set('missionMoodValue',Number.isFinite(d.travel?.average)?fmt(d.travel.average)+' นาที':'N/A');set('travelTax','ภาษีประชาชน ×'+d.taxMultiplier.toFixed(1));set('advisorOverview','ประชาชน '+fmt(d.pop)+' คน · งาน '+fmt(d.jobs)+' ตำแหน่ง');set('advisorHeadline',d.unemployed?'ประชาชนต้องการงาน':'มาดูเมืองของเรากันค่ะ');const delta=Number.isFinite(m.openingMoney)?d.money-m.openingMoney:null;set('moneyDelta',delta==null?'วันนี้ —':'วันนี้ '+(delta>=0?'+':'−')+money(Math.abs(delta)));set('status','รถรอ '+fmt(d.waiting||0)+' คัน');const dem=$('demand');const dh=demandRows(d.demand,cityKindIcon,k=>LIFE_VIEW_NAMES[k]||KINDS[k]?.name||k);if(dem.dataset.last!==dh){dem.dataset.last=dh;dem.innerHTML=dh;}if(activeModal==='vehicles'&&$('dialog').open){
+  if(d.vehicles||d.garage)openVehicleUpgrade();
   if(!d.garage&&old&&(old.pop!==d.pop||old.cars!==d.cars))send({type:'summary',garage:true});
  }else if(tab==='budget'&&activeModal==='budget'&&!$('inspector').classList.contains('hidden')&&(old?.money!==data.money||old?.net!==data.net||old?.nextHour!==data.nextHour||old?.nextNet!==data.nextNet||old?.utilityWaiver!==data.utilityWaiver||old?.current?.day!==data.current?.day)){renderPanel();
  }else if(d.opened&&((['tasks','level'].includes(activeModal)&&$('dialog').open)||(['budget','signals'].includes(activeModal)&&!$('inspector').classList.contains('hidden')))){const focused=document.activeElement;const signalEditing=activeModal==='signals'&&(Date.now()<signalPointerUntil||focused?.matches?.('input.signal-minutes')||$('inspectContent').querySelector?.('.signal-settings[open]'));if(!signalEditing)renderPanel();}if(tab==='signals'&&focusId!=null&&!$('inspector').classList.contains('hidden')&&!$('dialog').open&&Date.now()-lastRequest>1500&&!$('inspectContent').querySelector?.('.signal-settings[open]')){lastRequest=Date.now();send({type:'summary'});}if((tab==='people'||tab==='travel')&&!$(tab==='people'?'citizensDashboard':'touristsDashboard').classList.contains('hidden')&&Date.now()-lastRequest>1500){lastRequest=Date.now();send({type:'summary',life:tab});}refreshTools();}
