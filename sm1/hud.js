@@ -1,5 +1,5 @@
-import {face,moodLevel} from './happiness.js?v=r44.1';
-import {audioEnabled,toggleAudio,getVolume,setVolume,sound as playSound} from './city-sound.js?v=roadlab18';
+import {face,moodLevel} from './happiness.js?v=r44.19';
+import {audioEnabled,toggleAudio,getVolume,setVolume,sound as playSound} from './city-sound.js?v=r44.19';
 // R43. The map, worker and existing dialogs continue to own game actions.
 // Keep original controls wired (including shortcuts used by the tutorial).
 const byId=id=>document.getElementById(id);

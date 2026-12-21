@@ -1,5 +1,5 @@
-import {buildArcTable,projectPointOnCurve,evalCurve} from '../core/math-curves.js?v=gw4ghost';
-import {halfRoad} from '../core/plots.js?v=r44.1';
+import {buildArcTable,projectPointOnCurve,evalCurve} from '../core/math-curves.js?v=r44.19';
+import {halfRoad} from '../core/plots.js?v=r44.19';
 // Straight, continuous frontage can cross a T node. Only the two curb
 // connections need to be on the same usable lane, not the entire plot.
 export function frontageRuns(edges,nodes){

@@ -1,15 +1,15 @@
 // Captures of Smcity 1/dist/renderer3d.js (cf997b83), already scaled to fit
 // the current lanes. Keep freight assets out of the gameplay download.
-import car0 from './vehicles/car-0.js';
-import car1 from './vehicles/car-1.js';
-import car2 from './vehicles/car-2.js';
-import car3 from './vehicles/car-3.js';
-import car4 from './vehicles/car-4.js';
-import car5 from './vehicles/car-5.js';
-import car6 from './vehicles/car-6.js';
-import car7 from './vehicles/car-7.js';
-import car8 from './vehicles/car-8.js';
-import car9 from './vehicles/car-9.js';
+import car0 from './vehicles/car-0.js?v=r44.19';
+import car1 from './vehicles/car-1.js?v=r44.19';
+import car2 from './vehicles/car-2.js?v=r44.19';
+import car3 from './vehicles/car-3.js?v=r44.19';
+import car4 from './vehicles/car-4.js?v=r44.19';
+import car5 from './vehicles/car-5.js?v=r44.19';
+import car6 from './vehicles/car-6.js?v=r44.19';
+import car7 from './vehicles/car-7.js?v=r44.19';
+import car8 from './vehicles/car-8.js?v=r44.19';
+import car9 from './vehicles/car-9.js?v=r44.19';
 export const fleet=[car0,car1,car2,car3,car4,car5,car6,car7,car8,car9];
 
 // Captured trim is linear RGB. Andaman takes display-space colors.

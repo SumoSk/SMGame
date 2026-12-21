@@ -1,6 +1,6 @@
 // Short, optional guide. The starter fleet is allocated independently of the guide.
 // construction and purchases still require real player actions.
-import {lessonTarget} from './lesson-targets.js?v=r44.1';
+import {lessonTarget} from './lesson-targets.js?v=r44.19';
 const home=({map})=>map?.lots?.some(b=>b.key.startsWith('home_'));
 const work=({map})=>map?.lots?.some(b=>b.key.startsWith('factory_'));
 const road=({map})=>map?.edges?.some(e=>e.roadType==='medium');

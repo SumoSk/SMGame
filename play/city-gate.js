@@ -1,7 +1,7 @@
 // Real boundary trips, using the existing protected Phuket bridge and parking engine.
 // No new road nodes, no second simulation, no change to the traffic kernel.
-import {addBuildingPortal,bindPortalsToCurbLanes} from '../core/road-network.js?v=gw4ghost';
-import {BAY_STATE,seedOccupiedBay} from '../core/parking-sim.js?v=r44.1';
+import {addBuildingPortal,bindPortalsToCurbLanes} from '../core/road-network.js?v=r44.19';
+import {BAY_STATE,seedOccupiedBay} from '../core/parking-sim.js?v=r44.19';
 export const GATE_IN=2147483001,GATE_OUT=2147483002,GATE_CAPACITY=8;
 export const GATES=Object.freeze([{id:GATE_IN,x:197.2,y:-3,capacity:GATE_CAPACITY},{id:GATE_OUT,x:192.8,y:-3,capacity:GATE_CAPACITY}]);
 export const isGate=id=>id===GATE_IN||id===GATE_OUT;

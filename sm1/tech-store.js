@@ -1,4 +1,4 @@
-import {techs,AI_PRICE,traits} from '../play/upgrades.js?v=r33.3';
+import {techs,AI_PRICE,traits} from '../play/upgrades.js?v=r44.19';
 
 const tr=(th,en)=>document.documentElement.lang==='en'?en:th;
 const fmt=n=>Number(n||0).toLocaleString('en-US');

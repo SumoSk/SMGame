@@ -1,5 +1,5 @@
-import {CATALOG,lotSlots} from './catalog.js?v=r44.1';
-import {evalCurve,projectPointOnCurve} from './math-curves.js?v=gw4ghost';
+import {CATALOG,lotSlots} from './catalog.js?v=r44.19';
+import {evalCurve,projectPointOnCurve} from './math-curves.js?v=r44.19';
 export const halfRoad=type=>({small:.45,medium:.91,large:1.8,oneway:.42})[type]||.91;
 export function point(l,u,v){
   const t=CATALOG[l.key],c=Math.cos(l.angle),s=Math.sin(l.angle),a=u-t.plotWidth/2,b=v-t.plotHeight/2;

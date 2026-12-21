@@ -2,16 +2,16 @@
 // แกนจำลองจราจร 1D SoA + OccupancyPool + tripGen + CS2 Braking/Signals + Live Remap v3.1
 'use strict';
 
-import { evalCurve, projectPointOnCurve } from './math-curves.js?v=gw4ghost';
-import { LANE_KIND, laneElevationAt } from './road-network.js?v=roadlab22';
-import { enqueuePathRequest } from './pathfinder.js?v=r20';
-import {createGuardedOccupancyPool,createBucketedLaneTable,insertOccBucketed,removeOccBucketed,updateOccSBucketed,findLeaderOccBucketed,getLaneTailOccBucketed,queryNeighborsAtSBucketed,isJunctionEmptyMultiWord,bitsetsIntersect} from './perf-index.js?v=wave1';
+import { evalCurve, projectPointOnCurve } from './math-curves.js?v=r44.19';
+import { LANE_KIND, laneElevationAt } from './road-network.js?v=r44.19';
+import { enqueuePathRequest } from './pathfinder.js?v=r44.19';
+import {createGuardedOccupancyPool,createBucketedLaneTable,insertOccBucketed,removeOccBucketed,updateOccSBucketed,findLeaderOccBucketed,getLaneTailOccBucketed,queryNeighborsAtSBucketed,isJunctionEmptyMultiWord,bitsetsIntersect} from './perf-index.js?v=r44.19';
 
 // SM CITY LAB R4 candidate. Keep normal traffic local to lane buckets.
 const BOX_WAIT = 5, SIDE_WAIT = .5, SIDE_CLEAR_TIME = .70;
 export const MAX_VEHICLES = 16384;
 export const RENDER_STRIDE_BYTES = 24;
-import {BODY_LENGTH, BODY_WIDTH} from './junction-sweep.js';
+import {BODY_LENGTH, BODY_WIDTH} from './junction-sweep.js?v=r44.19';
 export const CAR_LENGTH = BODY_LENGTH;
 export const CAR_WIDTH = BODY_WIDTH;
 export const CAR_MIN_GAP = 0.22;

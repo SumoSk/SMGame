@@ -2,7 +2,7 @@
 // ตัวเชื่อมฝั่ง Main Thread (Three.js + UI) กับ Worker แบบ Triple Buffering + Dual-View
 'use strict';
 
-import { MAX_VEHICLES, RENDER_STRIDE_BYTES } from './traffic-kernel.js?v=r20';
+import { MAX_VEHICLES, RENDER_STRIDE_BYTES } from './traffic-kernel.js?v=r44.19';
 
 export function createCoreBridge(workerUrl, callbacks = {}) {
   const worker = new Worker(workerUrl, { type: 'module' });

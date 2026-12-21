@@ -1,7 +1,7 @@
-import {isHighStreet,highStreet} from './high-street.js?v=r41.1';
-import {isResidence,drawResidence,residentialBounds} from './residences.js?v=r40';
-import {drawFestival,isFestival} from './festival.js?v=r39';
-import {drawCampus} from './campus.js?v=r41';
+import {isHighStreet,highStreet} from './high-street.js?v=r44.19';
+import {isResidence,drawResidence,residentialBounds} from './residences.js?v=r44.19';
+import {drawFestival,isFestival} from './festival.js?v=r44.19';
+import {drawCampus} from './campus.js?v=r44.19';
 // R39 venues. Axes: x across frontage, y from garden to street, z up.
 // 8 m per world unit, matching the R34 tower terrace and a .56-unit sedan.
 export const METRE=.125;

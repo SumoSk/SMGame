@@ -1,5 +1,5 @@
 // Read-only creator statistics, using the original server-verified developer role.
-import {attachCreatorSaves} from './creator-saves.js?v=r44.2';
+import {attachCreatorSaves} from './creator-saves.js?v=r44.19';
 const endpoint='https://jeqbyhzbpivscsduwkcj.supabase.co/functions/v1/smcity2-account';
 const apikey='sb_publishable_yEaGo1wDqb4qehdi702eMQ_ZqyVcHuf';
 const sessionKey='smcity2.session.v1';

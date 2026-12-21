@@ -1,4 +1,4 @@
-import {CATALOG} from '../core/catalog.js?v=r44.11';
+import {CATALOG} from '../core/catalog.js?v=r44.19';
 
 
 export const rates={factory:240,mall:120,restaurant:100,pub:140};

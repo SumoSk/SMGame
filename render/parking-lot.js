@@ -1,7 +1,7 @@
 // R37. One ground pass for all parking layouts. u goes left to right across
 // the street frontage. v increases out towards the city road. buildBays owns
 // the routes, and every stripe uses the same local slot and gate coordinates.
-import {paintVenueParking} from './venue-parking.js?v=r37';
+import {paintVenueParking} from './venue-parking.js?v=r44.19';
 
 const drive='#414241',bay='#555553',stone='#c6bdae',chalk='#f7f2de',gold='#edb759';
 const rowsCache=new WeakMap();

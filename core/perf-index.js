@@ -41,7 +41,7 @@ export function isJunctionEmptyMultiWord(junc) {
   return bitsetIsZero(junc.activeBits);
 }
 
-import {sweptBody,sweptConflict} from './junction-sweep.js';
+import {sweptBody,sweptConflict} from './junction-sweep.js?v=r44.19';
 
 // One topology pass. Vehicle updates only set/clear occupancy and look up bits.
 export function attachMultiWordBitsets(net,clearance=.44){

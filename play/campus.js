@@ -1,6 +1,6 @@
 // R38 · Smart Works. Coordinates are in the buildable
 // rectangle (8 m/unit), with +y toward the street. No traffic/parking writes.
-import {finish as tx} from './venue-finishes.js?v=r36';
+import {finish as tx} from './venue-finishes.js?v=r44.19';
 const cream=0xffefda, white=0xe7eee9, oak=0xab6035, teak=0x693f2b, charcoal=0x263943,
  teal=0x19606b, sea=0x448596, stone=0xdbcbb4, olive=0x618430, brass=0xe3ab59,
  lamp=0xffda89, clay=0xc06a44, orange=0xf97c29, zinc=0xa2b2b8, ice=0x91eeff;

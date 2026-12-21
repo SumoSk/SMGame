@@ -13,9 +13,9 @@ import {
   calculateCurvinessCS2,
   evalCurve,
   projectPointOnCurve
-} from './math-curves.js?v=gw4ghost';
-import {attachMultiWordBitsets,createBucketedLaneTable} from './perf-index.js?v=wave1';
-import {allocateApproachLanes,mapAllowedLanes} from './lane-allocation.js';
+} from './math-curves.js?v=r44.19';
+import {attachMultiWordBitsets,createBucketedLaneTable} from './perf-index.js?v=r44.19';
+import {allocateApproachLanes,mapAllowedLanes} from './lane-allocation.js?v=r44.19';
 
 export const LANE_KIND = Object.freeze({
   EDGE: 0,

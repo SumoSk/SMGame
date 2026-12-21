@@ -2,8 +2,8 @@
 // ระบบ Dynamic Pathfinding v3.2.1: EMA Flow (CS2) + BPR Volume-Delay + Bounded-Rationality Hysteresis
 'use strict';
 
-import { LANE_KIND, TURN_TYPE } from './road-network.js?v=r20';
-import { beginWorkspaceSearch, wsHeapPush, wsHeapPop } from './perf-index.js?v=wave1';
+import { LANE_KIND, TURN_TYPE } from './road-network.js?v=r44.19';
+import { beginWorkspaceSearch, wsHeapPush, wsHeapPop } from './perf-index.js?v=r44.19';
 
 export const ROUTING_CONFIG = Object.freeze({
   EMA_ALPHA: 0.22,

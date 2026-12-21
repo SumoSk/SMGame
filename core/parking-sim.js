@@ -1,4 +1,4 @@
-import {samplePath} from './plots.js?v=r44.1';
+import {samplePath} from './plots.js?v=r44.19';
 // core/parking-sim.js
 // ระบบจอดรถ v3.2.1: Atomic Token Reservation Ledger + On-Approach Check & Overflow Reroute
 // + Bounded Entry Queue + Hybrid Garage / Surface-Lot 1D Aisle & Bay Curve (O(1) Active Flag)
@@ -6,7 +6,7 @@ import {samplePath} from './plots.js?v=r44.1';
 
 import {
   CAR_LENGTH, CAR_MIN_GAP, BASE_ACCEL, BASE_BRAKING, getMaxBrakingSpeed
-} from './traffic-kernel.js?v=r20';
+} from './traffic-kernel.js?v=r44.19';
 
 export const FACILITY_KIND = Object.freeze({
   GARAGE: 0,

@@ -1,38 +1,38 @@
-import {sound,soundscape} from '../sm1/city-sound.js?v=roadlab18';
-import {TOURIST_TAXI_COLOR,vehicleMotionKind,vehicleDisplayColor} from '../core/vehicle-visuals.js';
-import {pickSignal,signalOutline,junctionBounds} from './signal-hit.js?v=r18';
-import {nextDrawTime,overlayDpr,panAnchor} from './frame-pacing.js';
-import {hasDecoration,decorationPoint,strokePoints,cellKey,MAX_DECORATIONS,MAX_HIDDEN_CELLS} from '../sm1/decoration.js?v=r44.2';
-import {icon,labeled} from './legacy-icons.js?v=1';
-import {floatPlacement} from './ui-layout.js?v=1';
-import {focusPoint,followCenter,drawFleet} from './f1-view.js?v=r33.3';
-import {createMoodOverlay} from './mood-overlay.js?v=r44.1';
-import {createEffects} from '../sm1/effects.js?v=r44.1';
-import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.18';
-import {verifyRoadLab} from '../sm1/account.js?v=r44.18';
-import {downloadBackup,openBackup} from '../sm1/backup.js?v=r44.18';
-import {cityPanel} from '../sm1/ui.js?v=r44.15';
-import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
-import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r44.1';
-import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveUnprojectHeight,perspectiveSource} from '../render/camera.js?v=roadlab26';
-import {coast} from './phuket-coast.js?v=island4';
-import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
-import { mapOps } from '../render/scenarios.js?v=r44.1';
-import { markDirty } from '../render/district.js?v=r44.11';
+import {sound,soundscape} from '../sm1/city-sound.js?v=r44.19';
+import {TOURIST_TAXI_COLOR,vehicleMotionKind,vehicleDisplayColor} from '../core/vehicle-visuals.js?v=r44.19';
+import {pickSignal,signalOutline,junctionBounds} from './signal-hit.js?v=r44.19';
+import {nextDrawTime,overlayDpr,panAnchor} from './frame-pacing.js?v=r44.19';
+import {hasDecoration,decorationPoint,strokePoints,cellKey,MAX_DECORATIONS,MAX_HIDDEN_CELLS} from '../sm1/decoration.js?v=r44.19';
+import {icon,labeled} from './legacy-icons.js?v=r44.19';
+import {floatPlacement} from './ui-layout.js?v=r44.19';
+import {focusPoint,followCenter,drawFleet} from './f1-view.js?v=r44.19';
+import {createMoodOverlay} from './mood-overlay.js?v=r44.19';
+import {createEffects} from '../sm1/effects.js?v=r44.19';
+import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.19';
+import {verifyRoadLab} from '../sm1/account.js?v=r44.19';
+import {downloadBackup,openBackup} from '../sm1/backup.js?v=r44.19';
+import {cityPanel} from '../sm1/ui.js?v=r44.19';
+import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r44.19';
+import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r44.19';
+import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveUnprojectHeight,perspectiveSource} from '../render/camera.js?v=r44.19';
+import {coast} from './phuket-coast.js?v=r44.19';
+import { createCoreBridge } from '../core/core-bridge.js?v=r44.19';
+import { mapOps } from '../render/scenarios.js?v=r44.19';
+import { markDirty } from '../render/district.js?v=r44.19';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=r44.5';
-import {demolitionTarget,planDemolition} from './demolition.js?v=r44.1';
-import {lotRect,lotCorners} from './lot-access.js?v=r44.5';
-import {halfRoad} from '../core/plots.js?v=r44.1';
-import {buildStraightCurve,evalCurve} from '../core/math-curves.js?v=gw4ghost';
-import {signalSites,junctionArt} from '../render/road-art.js?v=r44.1';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=r44.19';
+import {demolitionTarget,planDemolition} from './demolition.js?v=r44.19';
+import {lotRect,lotCorners} from './lot-access.js?v=r44.19';
+import {halfRoad} from '../core/plots.js?v=r44.19';
+import {buildStraightCurve,evalCurve} from '../core/math-curves.js?v=r44.19';
+import {signalSites,junctionArt} from '../render/road-art.js?v=r44.19';
 
-import {CATALOG,lotSlots} from '../core/catalog.js?v=r44.11';
-import {point} from '../core/plots.js?v=r44.1';
-import {roadFootprints} from './grid.js?v=r44.1';
-import {planBuilding,lotPortal} from './buildings.js?v=r44.7';
-import {takeCloudSave} from './local-save.js?v=r44.18';
-import {unpackCity} from './cloud-codec.js?v=r15';
+import {CATALOG,lotSlots} from '../core/catalog.js?v=r44.19';
+import {point} from '../core/plots.js?v=r44.19';
+import {roadFootprints} from './grid.js?v=r44.19';
+import {planBuilding,lotPortal} from './buildings.js?v=r44.19';
+import {takeCloudSave} from './local-save.js?v=r44.19';
+import {unpackCity} from './cloud-codec.js?v=r44.19';
 function labStorage(mode,blob){
  return new Promise((resolve,reject)=>{
   const request=indexedDB.open('smcity-creator-roadlab-v1',1);
@@ -360,22 +360,51 @@ const curves = new Map();
 const canvas = query('#map');
 const ctx = canvas.getContext('2d');
 // Andaman is the only active renderer. The 2D canvas is input/HUD only.
-const graphicsStatus=get('graphics-status');
-const graphicsMessage=get('graphics-message');
-const graphicsRetry=get('graphics-retry');
+const graphicsStatus=document.createElement('div');
+graphicsStatus.hidden=true;
+graphicsStatus.setAttribute('role','status');
+graphicsStatus.style.cssText='position:fixed;inset:40% auto auto 50%;transform:translateX(-50%);z-index:2147483647;background:#102132;color:white;padding:16px;border-radius:12px;text-align:center';
+const graphicsMessage=document.createElement('span'),graphicsRetry=document.createElement('button');
+const graphicsEnglish=()=>document.documentElement.lang==='en';
+graphicsRetry.textContent=graphicsEnglish()?'Reload page':'โหลดหน้าใหม่';
 graphicsRetry.onclick=()=>location.reload();
-let islandView=null;
+graphicsStatus.append(graphicsMessage,' ',graphicsRetry);
+document.body.append(graphicsStatus);
+let islandView=null,recovering=false,retryTimer;
 function graphicsFailed(error){
+  clearTimeout(retryTimer);
   console.error('Andaman renderer unavailable',error);
   islandView?.canvas.remove();islandView=null;
-  graphicsMessage.textContent='Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2 หรือโหลดใหม่';
-  graphicsRetry.hidden=false;graphicsStatus.hidden=false;const el=get('engine-error');el.hidden=false;el.textContent=graphicsMessage.textContent;
+  graphicsMessage.textContent=graphicsEnglish()?'Cannot start WebGL 2.':'Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2';
+  graphicsRetry.hidden=false;graphicsStatus.hidden=false;
 }
-import('./andaman.js?v=r44.16').then(({andaman})=>{
-  islandView=andaman(canvas);
-  if(!islandView)throw Error('WebGL 2 unavailable');
-  islandView.setQuality(graphicQuality);
+import('./andaman.js?v=r44.19').then(({andaman})=>{
+  const surface=document.createElement('canvas');
+  function rebuild(){
+    // Restoring the context invalidates every GPU handle, including cached buffers.
+    const view=andaman(canvas,surface);
+    if(!view)throw Error('WebGL 2 unavailable');
+    view.setQuality(graphicQuality);
+    islandView=view;
+    recovering=false;
+    clearTimeout(retryTimer);
+    lastTime=null;debt=0;
+  }
+  surface.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();
+    if(!surface.isConnected)return;
+    recovering=true;
+    graphicsMessage.textContent=graphicsEnglish()?'Restoring graphics…':'กำลังกู้คืนกราฟิก…';
+    graphicsRetry.hidden=true;graphicsStatus.hidden=false;
+    clearTimeout(retryTimer);
+    retryTimer=setTimeout(()=>{graphicsRetry.hidden=false;},12000);
+  });
+  surface.addEventListener('webglcontextrestored',()=>{
+    if(recovering&&surface.isConnected)try{rebuild();}catch(error){graphicsFailed(error);}
+  });
+  rebuild();
 }).catch(graphicsFailed);
+
 let yaw=savedCity?.camera.yaw??CITY_YAW, tilt=savedCity?.camera.tilt??CITY_TILT, topDown=false;
 
 function view() {
@@ -573,7 +602,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=r44.12', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r44.19', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -678,7 +707,7 @@ function advanceClock(now){
 function render(now) {
   requestAnimationFrame(render);
   if(document.hidden){lastTime=null;debt=0;return;}
-  if(!islandView){lastTime=null;debt=0;return;}
+  if(!islandView||recovering||islandView.isLost()){lastTime=null;debt=0;return;}
   advanceClock(now);
   if(now-fpsAt>=1000){
     const fps=frameN*1000/(now-fpsAt);frameN=0;fpsAt=now;
@@ -731,8 +760,9 @@ function render(now) {
       islandView.drawMood(sprites,v);
     }
     islandView.present();
+    if(islandView.isLost())return;
     graphicsStatus.hidden=true;
-  }catch(error){graphicsFailed(error);return;}
+  }catch(error){if(!islandView?.isLost())graphicsFailed(error);return;}
   if(landingFx.length)landingFx=landingFx.filter(p=>now-p.at<640);
   if(!landMode)drawFleet(ctx,v,dpr,cars,watchPoint,landingFx,now);
   if(heatVisible)drawTrafficHeat(v,dpr);

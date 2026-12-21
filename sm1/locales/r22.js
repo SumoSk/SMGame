@@ -1,4 +1,4 @@
-import {COASTAL} from '../coastal-decor.js?v=r44.2';
+import {COASTAL} from '../coastal-decor.js?v=r44.19';
 export const R22_EN={
  ...Object.fromEntries(COASTAL.map(t=>[t.name,t.en])),
  'อาคาร':'Buildings','ตกแต่ง':'Decor','สาธารณูปโภค':'Utilities','เมืองชายฝั่ง':'Coastal city','ของตกแต่ง · ฟรี':'Free decoration',

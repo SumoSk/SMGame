@@ -1,7 +1,7 @@
-import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=gw4ghost';
-import {halfRoad} from '../core/plots.js?v=r44.1';
-import {DEFAULT_ROAD_SPECS} from '../core/road-network.js?v=gw4ghost';
-import {projectGround,perspectiveProject} from './camera.js?v=persp1';
+import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=r44.19';
+import {halfRoad} from '../core/plots.js?v=r44.19';
+import {DEFAULT_ROAD_SPECS} from '../core/road-network.js?v=r44.19';
+import {projectGround,perspectiveProject} from './camera.js?v=r44.19';
 
 // Only the two entrances extend beyond the lot. Each lip follows the near
 // asphalt edge, including the small overlap needed to interrupt its white line.

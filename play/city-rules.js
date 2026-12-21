@@ -1,8 +1,8 @@
-import {labCurveControls,labRoundaboutArcs,edgeCurve} from './roads.js?v=r44.1';
-import {buildArcTable,evalCurve} from '../core/math-curves.js?v=gw4ghost';
-import {CATALOG} from '../core/catalog.js?v=r44.1';
-import {lotRect} from './lot-access.js?v=r44.1';
-import {coast} from './phuket-coast.js?v=island4';
+import {labCurveControls,labRoundaboutArcs,edgeCurve} from './roads.js?v=r44.19';
+import {buildArcTable,evalCurve} from '../core/math-curves.js?v=r44.19';
+import {CATALOG} from '../core/catalog.js?v=r44.19';
+import {lotRect} from './lot-access.js?v=r44.19';
+import {coast} from './phuket-coast.js?v=r44.19';
 
 export const retiredKind=kind=>['hotel','office','shop','casino'].includes(kind);
 export const RATES={small:[50,.5],medium:[150,1],large:[600,5]};

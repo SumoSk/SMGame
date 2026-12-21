@@ -1,15 +1,15 @@
-import {parkingMedian} from '../render/parking-lot.js?v=r37';
-import {venues,drawVenue} from './city-venues.js?v=r41.1';
-import {isHighStreet} from './high-street.js?v=r41.1';
-import {isResidence} from './residences.js?v=r40';
-import {isFestival} from './festival.js?v=r39';
-import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js?v=r44.2';
+import {parkingMedian} from '../render/parking-lot.js?v=r44.19';
+import {venues,drawVenue} from './city-venues.js?v=r44.19';
+import {isHighStreet} from './high-street.js?v=r44.19';
+import {isResidence} from './residences.js?v=r44.19';
+import {isFestival} from './festival.js?v=r44.19';
+import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js?v=r44.19';
 // SM CITY II · world-space scenery. All coordinates remain in simulation units.
-import {CATALOG} from '../core/catalog.js?v=r44.1';
-import {halfRoad,gates} from '../core/plots.js?v=r44.1';
-import {laneMarkOffsets,junctionArt} from '../render/road-art.js?v=r44.1';
-import {buildArcTable,evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=gw4ghost';
-import {coast} from './phuket-coast.js?v=island4';
+import {CATALOG} from '../core/catalog.js?v=r44.19';
+import {halfRoad,gates} from '../core/plots.js?v=r44.19';
+import {laneMarkOffsets,junctionArt} from '../render/road-art.js?v=r44.19';
+import {buildArcTable,evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=r44.19';
+import {coast} from './phuket-coast.js?v=r44.19';
 
 const TAU=Math.PI*2,cos=Math.cos,sin=Math.sin;
 const seedAt=(x,y)=>Math.imul(x,374761393)^Math.imul(y,668265263);
@@ -588,7 +588,7 @@ function frontageGarden(m,t,detail){
 }
 // These building families reuse one local-space buffer per model and LOD.
 // Lights stay in world space so the street and parking atlas can be reused.
-import {utilityMesh} from './utility-mesh.js?v=r44.16';
+import {utilityMesh} from './utility-mesh.js?v=r44.19';
 export function campusMesh(key,lod){
  const m=new Mesh();
  if(key==='home_grand'&&lod>0){m.motion=new Mesh();if(lod>=2)m.rays=new Mesh()}

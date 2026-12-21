@@ -10,14 +10,14 @@ import {
   addBuildingPortal,
   removeBuildingPortal,
   rebuildNetwork
-} from './road-network.js?v=roadlab22';
+} from './road-network.js?v=r44.19';
 
 import {
   createAsyncPathQueue,
   enqueuePathRequest,
   clearPathQueue,
   processPathQueueBudget
-} from './pathfinder.js?v=r20';
+} from './pathfinder.js?v=r44.19';
 
 import {
   MAX_VEHICLES,
@@ -31,7 +31,7 @@ import {
   remapVehiclesAfterNetworkEdit,
   writeDualViewRenderBuffer,
   packSignalFrame
-} from './traffic-kernel.js?v=roadlab22';
+} from './traffic-kernel.js?v=r44.19';
 
 const BUFFER_BYTES = MAX_VEHICLES * RENDER_STRIDE_BYTES;
 

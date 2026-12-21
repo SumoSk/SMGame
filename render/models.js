@@ -1,6 +1,6 @@
 // Baked from the SM CITY renderer3d(1).js low-detail building pass.
 // Primitive, colour, local x/height/z, dimensions, yaw/pitch/roll. Geometry only.
-import {importedModels} from './imported-models.js?v=all41';
+import {importedModels} from './imported-models.js?v=r44.19';
 export const models={...importedModels,
 home_starter:[
 [0,"#dfd9ca",0.79,0.73,0.085,0.58,0.48,0.03,0,0,0],

@@ -1,12 +1,12 @@
 // core/lane-intelligence.js (v3.2.3 Complete)
 'use strict';
 
-import { LANE_KIND } from './road-network.js?v=r20';
+import { LANE_KIND } from './road-network.js?v=r44.19';
 import {
   CAR_LENGTH, CAR_MIN_GAP, BASE_ACCEL, BASE_BRAKING, MIN_LANE_CHANGE_DIST, PULLOUT_CHANGE_DIST,
   getMaxBrakingSpeed, getLaneSwitchCost
-} from './traffic-kernel.js?v=r20';
-import { findLeaderOccBucketed, queryNeighborsAtSBucketed } from './perf-index.js?v=wave1';
+} from './traffic-kernel.js?v=r44.19';
+import { findLeaderOccBucketed, queryNeighborsAtSBucketed } from './perf-index.js?v=r44.19';
 
 export const MOBIL_CONFIG = Object.freeze({
   POLITENESS: 0.30,

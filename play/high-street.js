@@ -1,6 +1,6 @@
 // R41 • retail and dining use the original paved rectangle. +y faces the road.
 // Geometry is shared per catalog key and LOD, including the roof emblems.
-import {finish} from './venue-finishes.js?v=r36';
+import {finish} from './venue-finishes.js?v=r44.19';
 const {cos,sin,PI}=Math,tau=PI*2,sides=[-1,1];
 const cream=0xfff1d8,white=0xfffcf0,gold=0xffb945,warm=0xffde99,wood=0x864124,
  brass=0xc68436,brick=0xb74c31,leaf=0x3c8547,rose=0xe13560,red=0xeb3b28,

@@ -1,7 +1,7 @@
-import {models} from './models.js?v=all41';
-import {importedGeometry} from './imported-models.js?v=all41';
-import {CATALOG} from '../core/catalog.js?v=r44.1';
-import {FIXED_LIGHT} from './light-clock.js?v=light1';
+import {models} from './models.js?v=r44.19';
+import {importedGeometry} from './imported-models.js?v=r44.19';
+import {CATALOG} from '../core/catalog.js?v=r44.19';
+import {FIXED_LIGHT} from './light-clock.js?v=r44.19';
 
 // Expand the low-poly primitives once per model. Copies share one vertex buffer.
 function geometry(key,far){

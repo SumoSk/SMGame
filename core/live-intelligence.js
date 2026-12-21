@@ -1,9 +1,9 @@
-import {PHASE,PATH_STATE,LANE_SIGNAL,resolveLaneSignal,checkMultiLaneDownstreamSpace,getMaxBrakingSpeed,BASE_BRAKING,CAR_LENGTH,CAR_MIN_GAP,freeVehicleSlot,selectOptimalLaneBackward} from './traffic-kernel.js?v=r20';
-import {LANE_KIND} from './road-network.js?v=r20';
-import {createPathfinderWorkspace,findLeaderOccBucketed} from './perf-index.js?v=wave1';
-import {createTrafficFlowTracker,recordEdgeFlowSample,refreshTrafficFlowMetrics,evaluateDynamicRerouteForVehicle,findDynamicRoute} from './dynamic-routing.js?v=r20';
-import {createLaneIntelligenceState,planDesiredLaneCS2,evaluateMOBILLaneChange,computeZipperYieldSpeed} from './lane-intelligence.js?v=r20';
-import {createDeadlockGuard,clearVehicleBlocker,setVehicleBlocker,checkJunctionConflictMultiWord,checkBoxClearance,scanAndBreakDeadlockCycles,isBoxClearanceRelaxed,BLOCKER_REASON} from './deadlock-guard.js?v=gw4ghost';
+import {PHASE,PATH_STATE,LANE_SIGNAL,resolveLaneSignal,checkMultiLaneDownstreamSpace,getMaxBrakingSpeed,BASE_BRAKING,CAR_LENGTH,CAR_MIN_GAP,freeVehicleSlot,selectOptimalLaneBackward} from './traffic-kernel.js?v=r44.19';
+import {LANE_KIND} from './road-network.js?v=r44.19';
+import {createPathfinderWorkspace,findLeaderOccBucketed} from './perf-index.js?v=r44.19';
+import {createTrafficFlowTracker,recordEdgeFlowSample,refreshTrafficFlowMetrics,evaluateDynamicRerouteForVehicle,findDynamicRoute} from './dynamic-routing.js?v=r44.19';
+import {createLaneIntelligenceState,planDesiredLaneCS2,evaluateMOBILLaneChange,computeZipperYieldSpeed} from './lane-intelligence.js?v=r44.19';
+import {createDeadlockGuard,clearVehicleBlocker,setVehicleBlocker,checkJunctionConflictMultiWord,checkBoxClearance,scanAndBreakDeadlockCycles,isBoxClearanceRelaxed,BLOCKER_REASON} from './deadlock-guard.js?v=r44.19';
 
 // All decisions run against the real worker's SoA and bucket table, never a parallel road simulation.
 export function createLiveIntelligence(){

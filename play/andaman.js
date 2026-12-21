@@ -1,18 +1,17 @@
-import {cityDay,lightPainter} from '../render/city-day.js?v=r37';
-import {finishAtlas} from './venue-finishes.js?v=r36';
-import {showVertex,showFragment} from './festival-shaders.js?v=r44';
-import {signAtlas} from './city-venues.js?v=r41.1';
-import {vehicleVisualKind,vehicleDisplayColor} from '../core/vehicle-visuals.js';
-import {fleetBatch} from '../render/fleet-selection.js?v=r31';
+import {cityDay,lightPainter} from '../render/city-day.js?v=r44.19';
+import {finishAtlas} from './venue-finishes.js?v=r44.19';
+import {showVertex,showFragment} from './festival-shaders.js?v=r44.19';
+import {signAtlas} from './city-venues.js?v=r44.19';
+import {vehicleVisualKind,vehicleDisplayColor} from '../core/vehicle-visuals.js?v=r44.19';
+import {fleetBatch} from '../render/fleet-selection.js?v=r44.19';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
-import {renderDistrict,markDirty} from '../render/district.js?v=r44.11';
-import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r27-graphics';
-import {random,landscape,campusMesh,buildingLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r44.16';
-import {signalVisualGroups} from './signal-visuals.js?v=r18';
-import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r44.11';
+import {renderDistrict,markDirty} from '../render/district.js?v=r44.19';
+import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r44.19';
+import {random,landscape,campusMesh,buildingLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r44.19';
+import {signalVisualGroups} from './signal-visuals.js?v=r44.19';
+import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r44.19';
 
-export function andaman(target){
- const canvas=document.createElement('canvas');
+export function andaman(target,canvas=document.createElement('canvas')){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true,stencil:false,preserveDrawingBuffer:true});
  if(!gl)return null;
  const G=gl;
@@ -241,7 +240,7 @@ export function andaman(target){
  const carBatches=[0,1,2].map(kind=>carBatch(vehicle(kind)));carBatches[33]=carBatch(vehicle(4));
  // Load in parallel with the scene. A missing asset must not stop gameplay.
  let originalVehicle=null;
- import('../render/original-fleet.js?v=r31').then(fleet=>{
+ import('../render/original-fleet.js?v=r44.19').then(fleet=>{
    originalVehicle=fleet.originalVehicle;
  }).catch(error=>console.warn('Using simplified SM City vehicles',error));
  // Reuse phase instance buffers until signal state or atlas changes.
@@ -341,7 +340,7 @@ export function andaman(target){
    drawCampuses(sun,6);
  }
  function frame(map,curves,v,center,pixelRatio,cars,edit,showGrid,signals,sites,details,showAI=true,minute=720,now=performance.now(),paused=false,reduceLights=false,flags=[]){
-   if(G.isContextLost())throw Error('WebGL context lost');
+   if(G.isContextLost())return;
    const {w,h,scale,tilt,yaw}=v;
    const ratio=Math.min(pixelRatio,Math.sqrt(3550000/(w*h)),limit/w,limit/h);
    const W=Math.round(w*ratio),H=Math.round(h*ratio);
@@ -450,7 +449,7 @@ export function andaman(target){
    first=false;
  }
  function drawMood(entries,v){
-   if(!entries.length)return;
+   if(G.isContextLost()||!entries.length)return;
    moodDirty=true;
    const groups=new Map(),R=focalLength(v.h)/v.scale;
    for(const {sprite,q,anchor,size} of entries){
@@ -486,6 +485,7 @@ export function andaman(target){
    }
  }
  function present(){
+   if(G.isContextLost())return;
    const W=canvas.width,H=canvas.height;
    G.bindFramebuffer(G.READ_FRAMEBUFFER,finalBuffer);G.bindFramebuffer(G.DRAW_FRAMEBUFFER,null);
    G.blitFramebuffer(0,0,W,H,0,0,W,H,G.COLOR_BUFFER_BIT,G.NEAREST);
@@ -495,5 +495,5 @@ export function andaman(target){
  canvas.setAttribute('aria-hidden','true');
  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100dvh;pointer-events:none';
  target.before(canvas);target.style.position='relative';
- return {canvas,frame,drawMood,present,setQuality(value){if(quality!==value){quality=value;atlas=null;roads=null;cached='';}}};
+ return {canvas,isLost:()=>G.isContextLost(),frame,drawMood,present,setQuality(value){if(quality!==value){quality=value;atlas=null;roads=null;cached='';}}};
 }

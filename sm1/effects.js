@@ -1,6 +1,6 @@
-import {money,landAvailable,landPrice,landPlots,sheet,labels} from '../play/city-rules.js?v=r44.1';
-import {coast} from '../play/phuket-coast.js';
-import {perspectiveProject,perspectiveUnproject,projectGround} from '../render/camera.js';
+import {money,landAvailable,landPrice,landPlots,sheet,labels} from '../play/city-rules.js?v=r44.19';
+import {coast} from '../play/phuket-coast.js?v=r44.19';
+import {perspectiveProject,perspectiveUnproject,projectGround} from '../render/camera.js?v=r44.19';
 const $=id=>document.getElementById(id);
 export function createEffects(send,read,notify){const overlay=document.createElement('canvas');overlay.id='sm1-land-layer';$('world').after(overlay);const reduce=matchMedia('(prefers-reduced-motion: reduce)');let due=false,ack=0,selected=null,land=false,cityLevelCelebrationSignature='';const dissolving=new Map();
  function clearMood(){$('missionMoodFlights').replaceChildren();const el=$('missionFailureNotice');if(el)el.hidden=true;}

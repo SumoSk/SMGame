@@ -1,4 +1,4 @@
-import {perspectiveProject,projectGround} from '../render/camera.js?v=r27-graphics';
+import {perspectiveProject,projectGround} from '../render/camera.js?v=r44.19';
 const colors={speed:'#ff335c',smart:'#42ceff',fly:'#ffe600',warp:'#00ff88'};
 
 // Render only real air packets. The worker owns takeoff, warp time and landing.

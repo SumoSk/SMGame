@@ -1,11 +1,11 @@
-import {frontageRuns,homeAccess} from './home-frontage.js?v=r44.1';
-import {validGateSave} from './city-gate.js?v=r44.1';
-import {validDecorationState} from '../sm1/decoration.js?v=r44.2';
-import {createVehiclesSoA,createOccupancyPool,MAX_VEHICLES} from '../core/traffic-kernel.js?v=gw4ghost';
-import {createParkingManager} from '../core/parking-sim.js?v=r44.1';
-import {CATALOG} from '../core/catalog.js?v=r44.1';
-import {MIN_CITY_TILT,MAX_CITY_TILT,MAX_CITY_SCALE} from '../render/camera.js?v=r37';
-import {coast} from './phuket-coast.js?v=island4';
+import {frontageRuns,homeAccess} from './home-frontage.js?v=r44.19';
+import {validGateSave} from './city-gate.js?v=r44.19';
+import {validDecorationState} from '../sm1/decoration.js?v=r44.19';
+import {createVehiclesSoA,createOccupancyPool,MAX_VEHICLES} from '../core/traffic-kernel.js?v=r44.19';
+import {createParkingManager} from '../core/parking-sim.js?v=r44.19';
+import {CATALOG} from '../core/catalog.js?v=r44.19';
+import {MIN_CITY_TILT,MAX_CITY_TILT,MAX_CITY_SCALE} from '../render/camera.js?v=r44.19';
+import {coast} from './phuket-coast.js?v=r44.19';
 
 const KEY='smcity2.phuket.local.v1';
 const validId=id=>Number.isInteger(id)&&id>0&&id<2147483647;

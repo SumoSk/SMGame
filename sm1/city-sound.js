@@ -1,4 +1,4 @@
-import {presets,pitchRatio} from './citylab-fx.js?v=r42.3';
+import {presets,pitchRatio} from './citylab-fx.js?v=r44.19';
 
 // CityLab 8553fd6d: meadow, wind, road-far and road-near, in that order.
 // Seam lengths and gain calibration use the source recordings' loudness.

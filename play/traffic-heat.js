@@ -1,6 +1,6 @@
 // SM1 roadColor thresholds, using real SM2 occupied lane length and stopped time.
 // Read-only, sampled on demand. No mutation of the kernel or parking state.
-import {CAR_LENGTH,CAR_MIN_GAP,PHASE} from '../core/traffic-kernel.js?v=restore374v1';
+import {CAR_LENGTH,CAR_MIN_GAP,PHASE} from '../core/traffic-kernel.js?v=r44.19';
 export function trafficColor(wait,load){return wait>4?'#363b38':wait>1?'#e36351':load>.75?'#edaa51':load>.4?'#dbce68':'#67ab76';}
 export function sampleTrafficHeat(net,s){
  const edges=new Map();

@@ -3,8 +3,8 @@
 // Wait-For Graph Cycle Detector (3-Color DFS) และ Collision-Safe Graduated Breaker
 'use strict';
 
-import { PHASE, hasJunctionConflict, blocksEntry, checkMultiLaneDownstreamSpace } from './traffic-kernel.js?v=r20';
-import { getLaneTailOccBucketed } from './perf-index.js?v=wave1';
+import { PHASE, hasJunctionConflict, blocksEntry, checkMultiLaneDownstreamSpace } from './traffic-kernel.js?v=r44.19';
+import { getLaneTailOccBucketed } from './perf-index.js?v=r44.19';
 
 export const BLOCKER_REASON = Object.freeze({
   NONE: 0,

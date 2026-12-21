@@ -1,17 +1,17 @@
-import {ensureCityGates} from './city-gate.js?v=r44.1';
-import {sampleTrafficHeat} from './traffic-heat.js';
-import {smartSignal,signalList,syncSignals,changeSignal,controlSM1Signal,signalTimingTick} from './upgrades.js?v=r33.3';
-import {packCity} from './cloud-codec.js?v=r15';
+import {ensureCityGates} from './city-gate.js?v=r44.19';
+import {sampleTrafficHeat} from './traffic-heat.js?v=r44.19';
+import {smartSignal,signalList,syncSignals,changeSignal,controlSM1Signal,signalTimingTick} from './upgrades.js?v=r44.19';
+import {packCity} from './cloud-codec.js?v=r44.19';
 // Play uses the same simulation as LAB. Only this entry point runs city management.
-import {createCoreRuntime} from '../core/worker-runtime.js?v=roadlab22';
-import {createLiveIntelligence} from '../core/live-intelligence.js?v=r30-vehicles';
-import {createLiveParking} from '../core/live-parking.js?v=r44.1';
-import {PHASE,PATH_STATE} from '../core/traffic-kernel.js?v=roadlab22';
-import {removeBuildingPortal} from '../core/road-network.js?v=roadlab22';
-import {writePlaySave} from './local-save.js?v=r44.2';
-import {createManagement} from './management.js?v=r44.12';
-import {zoningError} from './buildings.js?v=r44.6';
-import {quote,purchase} from './city-rules.js?v=r44.1';
+import {createCoreRuntime} from '../core/worker-runtime.js?v=r44.19';
+import {createLiveIntelligence} from '../core/live-intelligence.js?v=r44.19';
+import {createLiveParking} from '../core/live-parking.js?v=r44.19';
+import {PHASE,PATH_STATE} from '../core/traffic-kernel.js?v=r44.19';
+import {removeBuildingPortal} from '../core/road-network.js?v=r44.19';
+import {writePlaySave} from './local-save.js?v=r44.19';
+import {createManagement} from './management.js?v=r44.19';
+import {zoningError} from './buildings.js?v=r44.19';
+import {quote,purchase} from './city-rules.js?v=r44.19';
 
 let city,seconds=0,lastView=-Infinity,lastLevel=0,lastLedgerHour=-1;
 let heatEnabled=false,lastHeat=-Infinity;

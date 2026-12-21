@@ -104,4 +104,8 @@ export const R19_EN=Object.freeze({
  "รับรางวัล ·":"Reward claimed ·",
  "ปิดบัญชีวันที่":"Close accounts for day",
  "ระงับย้ายเข้าถึงวันที่":"Admissions suspended until day",
+ "ความสุขและภาษี": "Happiness and taxes",
+ "แตะไอคอนใบหน้าดูความสุข รถติดหรือบริการขาดทำให้คนย้ายออก ไฟ น้ำ ขยะฟรีสำหรับ 50 คนแรก เมืองเก็บภาษีและหักค่าดูแลทุก 06:00": "Tap the face icon to check happiness. Traffic jams or service shortages can cause residents to move out. Electricity, water and waste collection are free for the first 50 residents. Taxes and upkeep are settled daily at 06:00.",
+ "เมืองได้รับรถเร็ว รถฉลาด รถบิน และรถวาร์ปฟรีแบบละ 1 คัน ระบบจัดคนขับให้เอง แตะไอคอนรถลอยฟ้าแล้วเปิดโรงรถและแตะติดตามเพื่อดูรถแต่ละคัน ถ้าคนขับไม่พอ รถจะรอคนย้ายเข้า": "Your city gets one free F1 car of each type: fast, smart, flying and warp. Drivers are assigned automatically. Tap the floating car icon, open the garage and tap Follow to track each car. Cars without drivers wait for new residents.",
+ "แตะไอคอนสำนักงานนายกสีทองเพื่อดูสถานะและคะแนนของคุณ แล้วแตะเรื่องรอจัดการเพื่อดูงานประจำวัน ทุกวันในเกมจะมีปัญหาและงานใหม่ให้เลือกแก้ไข อ่านรายละเอียดแล้วเลือกวิธีจัดการ ไม่รับงานไม่เสียคะแนน เมื่อพร้อมแล้วก็เริ่มบริหารเมืองของคุณได้เลยค่ะ": "Tap the gold mayor’s office icon to see your status and score. Open pending tasks to review the day’s work. Each game day brings new issues and tasks. Read the details and choose how to respond. Declining a task costs no points. Start running your city when you’re ready!",
 });

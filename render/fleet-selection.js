@@ -1,4 +1,4 @@
-import {vehicleVisualKind} from '../core/vehicle-visuals.js';
+import {vehicleVisualKind} from '../core/vehicle-visuals.js?v=r44.19';
 
 // Parking, road and flight packets all retain RGBA, including after reload.
 // Parked cars don't always have an agent ID, so use the same key throughout.

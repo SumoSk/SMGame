@@ -1,9 +1,15 @@
-import {R22_EN} from './locales/r22.js?v=r44.2';
-import {R21_EN} from './locales/r21.js?v=r21';
+import {R22_EN} from './locales/r22.js?v=r44.19';
+import {R21_EN} from './locales/r21.js?v=r44.19';
 // 7.4 preview: presentation-only localization. Never translate save data or game identifiers.
-import {R19_EN} from './locales/r19.js?v=r19';
-import { EN } from './locales/en.js?v=r14';
-import { EN_SUPPORT } from './locales/en-support.js?v=7.4-preview17';
+import {R19_EN} from './locales/r19.js?v=r44.19';
+let EN={},englishReady,selection=0;
+function loadEnglish(){
+ return englishReady??=import('./locales/en.js?v=r44.19').then(module=>{EN=module.EN;})
+  .catch(error=>{englishReady=null;throw error;});
+}
+// Headless translation consumers call englishText directly without a language dialog.
+if(typeof document==='undefined')await loadEnglish();
+import { EN_SUPPORT } from './locales/en-support.js?v=r44.19';
 const KEY='smcity-language-v1';
 let language='th',observer=null,dialog=null;
 const originals=new WeakMap(),attributeOriginals=new WeakMap();
@@ -506,8 +512,19 @@ function welcome(){
  img.style.display=language==='en'?'none':'';
  english.style.display=language==='en'?'block':'none';
 }
-export function setLanguage(next){
+export async function setLanguage(next){
  if(next!=='en'&&next!=='th')return;
+ const request=++selection;
+ if(next==='en'){
+  try{await loadEnglish();}
+  catch(error){
+   console.warn('English dictionary unavailable',error);
+   if(request!==selection)return false;
+   if(dialog?.open){dialog.querySelector('.language-note').textContent='Could not load English. Try again or select Thai.';return false;}
+   return chooseLanguage();
+  }
+ }
+ if(request!==selection)return false;
  observer?.disconnect();language=next;document.documentElement.lang=next;
  try{localStorage.setItem(KEY,next);}catch(_){}
  document.title=next==='en'?'SMCITY — Every journey matters':'SMCITY เมืองที่การเดินทางมีความหมาย';
@@ -521,12 +538,16 @@ export function chooseLanguage(){
   document.body.append(dialog);dialog.addEventListener('cancel',e=>e.preventDefault());
  }
  return new Promise(resolve=>{
-  const select=e=>{const btn=e.target.closest('[data-lang]');if(!btn)return;dialog.removeEventListener('click',select);setLanguage(btn.dataset.lang);dialog.close();resolve(language);};
+  const select=async e=>{
+   const btn=e.target.closest('[data-lang]');
+   if(!btn||await setLanguage(btn.dataset.lang)===false)return;
+   dialog.removeEventListener('click',select);dialog.close();resolve(language);
+  };
   dialog.addEventListener('click',select);dialog.showModal();
  });
 }
 export async function initLanguage(){
  let saved;try{saved=localStorage.getItem(KEY);}catch(_){}
- if(saved==='th'||saved==='en')setLanguage(saved);else await chooseLanguage();
+ if(saved==='th'||saved==='en')await setLanguage(saved);else await chooseLanguage();
 }
 window.SMCityLanguage={choose:chooseLanguage,get:()=>language,refresh:localize,setSourceText,text:value=>language==='en'?englishText(value):value};

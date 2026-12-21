@@ -1,11 +1,11 @@
-import {resolveLaneSignal,LANE_SIGNAL,TL_STATE} from '../core/traffic-kernel.js?v=restore374v1';
+import {resolveLaneSignal,LANE_SIGNAL,TL_STATE} from '../core/traffic-kernel.js?v=r44.19';
 export const techs=[
  {key:'speed',name:'รถเร็ว',cost:50000,description:'ความเร็วสูงสุด 3 เท่า ไม่แซงเพื่อทำความเร็ว'},
  {key:'smart',name:'รถอัจฉริยะ',cost:100000,description:'ความเร็วสูงสุด 3 เท่า แซงเมื่อปลอดภัย'},
  {key:'fly',name:'รถบิน',cost:1000000,description:'บินตามแนวถนน ข้ามคิวบนพื้น'},
  {key:'warp',name:'รถวาร์ป',cost:5000000,description:'ชาร์จ 20 นาทีเกมแล้วไปยังที่จอดปลายทาง'}
 ];
-import {styles as traits} from './lifestyle.js?v=r33';
+import {styles as traits} from './lifestyle.js?v=r44.19';
 export {traits};
 export const AI_PRICE=1000000;
 const empty=()=>({speed:0,smart:0,fly:0,warp:0});

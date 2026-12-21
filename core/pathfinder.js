@@ -2,7 +2,7 @@
 // A* ระดับ EdgeGroup ต้นทุน 4 มิติแบบ CS2 + รองรับ mustLoop + Async Budget Queue
 'use strict';
 
-import { TURN_TYPE } from './road-network.js?v=r20';
+import { TURN_TYPE } from './road-network.js?v=r44.19';
 
 class MinHeap {
   constructor() {
