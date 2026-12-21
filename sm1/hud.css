@@ -247,3 +247,11 @@
  #buildingQuickActions [hidden],#landscapeQuickActions [hidden]{display:none!important}
  @media(max-width:420px){#buildingQuickActions .selection-quick-name{display:none!important}}
 }
+@layer cityHud {
+ #hudDeck #editGuide #rotateDecor{background:#72efce!important;color:#103432!important;font-weight:750!important;white-space:nowrap;min-height:44px!important}
+ #hudDeck #editGuide #rotateDecor[hidden]{display:none!important}
+ @media(max-width:390px){
+  #hudDeck #editGuide:has(#rotateDecor:not([hidden])){gap:4px;padding-left:9px;font-size:12px}
+  #hudDeck #editGuide:has(#rotateDecor:not([hidden])) button{padding:0 7px!important}
+ }
+}

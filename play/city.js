@@ -130,19 +130,27 @@ const en=()=>document.documentElement.lang==='en';
 const textFor=(th,eng)=>en()?eng:th;
 const guide=document.createElement('div');
 guide.id='editGuide';guide.hidden=true;guide.className='hud-glass';
-guide.innerHTML='<span role="status"></span><button type="button" id="stopEdit"></button>';
+guide.innerHTML='<span role="status"></span><button type="button" id="rotateDecor" hidden></button><button type="button" id="stopEdit"></button>';
 get('hudDeck').prepend(guide);
+const rotateButton=guide.querySelector('#rotateDecor');
+rotateButton.onclick=decorRotate;
 guide.lastChild.onclick=()=>office.resetTool();
 function updateEditGuide(){
  const active=!roadLab&&!office.open&&!landMode&&document.documentElement.dataset.hud!=='view'&&(movePick||movingLot||deleting||decorTool||building||lotMode);
  if(guide.hidden===!!active)guide.hidden=!active;
  if(!active)return;
+ const canRotate=decorTool.startsWith('tree:')||decorTool==='treeRow'||decorTool==='treeBrush'||(decorTool==='landscapeSelect'&&decorSelection>=0);
+ if(rotateButton.hidden===canRotate)rotateButton.hidden=!canRotate;
+ if(canRotate){
+  const label=textFor('↻ หมุน','↻ Rotate')+' · '+decorRotation*90+'°';
+  if(rotateButton.textContent!==label)rotateButton.textContent=label;
+ }
  const msg=movePick?textFor('แตะหรือลากอาคารและของตกแต่ง','Tap or drag a building or decoration'):
   decorMoving?textFor('แตะจุดใหม่ หรือลากไปวาง','Tap a destination or drag to move'):
   movingLot?(lotPreview?.error||textFor('แตะหรือลากไปยังที่ว่างริมถนน','Tap or drag to an open roadside plot')):
   deleting?textFor('แตะของตกแต่ง อาคาร หรือถนนที่จะรื้อ','Tap a decoration, building or road to remove'):
   decorTool==='landscapeSelect'?textFor('แตะชิ้นเดิมซ้ำเพื่อเลือกชิ้นที่ซ้อนกัน','Tap again to cycle through stacked decorations'):
-  decorTool.startsWith('tree:')?textFor('แตะเพื่อวาง · เลือกย้ายเพื่อจัดตำแหน่ง','Tap to place · Choose Move to reposition'):
+  decorTool.startsWith('tree:')?(decorSelection>=0?textFor('หมุนชิ้นล่าสุด หรือแตะวางเพิ่ม','Rotate last or tap to add'):textFor('แตะเพื่อวาง','Tap to place')):
   decorTool==='eraseTree'?textFor('แตะของตกแต่งหรือต้นไม้ที่จะลบ','Tap a decoration or tree to remove'):
   decorTool?textFor('ลากเพื่อวางเป็นแนวหรือกลุ่ม','Drag to place a row or cluster'):
   building?(anchor?textFor('แตะปลายถนน','Tap the end of the road'):textFor('ลากถนน หรือแตะจุดเริ่มและปลาย','Drag or tap the start and end')):
@@ -164,7 +172,10 @@ function replaceDecor(decorations,hiddenDecorCells=map.hiddenDecorCells||[]){
 function decorPosition(p){if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!onIsland(p)||effects.locked(p))return null;const q=decorationPoint(p,decorSnap);return onIsland(q)&&!effects.locked(q)?q:null;}
 function plantDecor(points){const list=[...(map.decorations||[])];let changed=false;
  for(const p of points){if(list.length>=MAX_DECORATIONS)break;const q=decorPosition(p);if(!q)continue;list.push({...q,kind:decorKind,rotation:decorRotation});changed=true;}
- if(changed){sound('node');replaceDecor(list);}else notifySave(list.length>=MAX_DECORATIONS?'จำนวนของตกแต่งเต็มแล้ว':'เลือกพื้นที่บนเกาะที่ซื้อแล้ว');
+ if(changed){
+  if(decorTool.startsWith('tree:')){decorSelection=list.length-1;decorAnchor=list[decorSelection];}
+  sound('node');replaceDecor(list);
+ }else notifySave(list.length>=MAX_DECORATIONS?'จำนวนของตกแต่งเต็มแล้ว':'เลือกพื้นที่บนเกาะที่ซื้อแล้ว');
 }
 function decorPick(p,cycle=true){
  const items=map.decorations||[],hits=[],v=view(),target=project(p,v);
@@ -224,10 +235,34 @@ function decorTap(p){
   else{clearDecor();showQuick(demolitionTarget(map,p,0),p);}
   return;
  }
- if(decorTool.startsWith('tree:')){plantDecor([p]);decorAnchor=p;}
+ if(decorTool.startsWith('tree:'))plantDecor([p]);
  else if(decorTool==='treeRow'||decorTool==='treeBrush')plantDecor(strokePoints(p,p,decorTool==='treeBrush'));
 }
-function decorRotate(){if(!decorTool||staged)return;decorRotation=(decorRotation+1)%4;if(decorSelection>=0&&!decorMoving){const list=[...(map.decorations||[])];if(!list[decorSelection])return;list[decorSelection]={...list[decorSelection],rotation:(list[decorSelection].rotation+1)%4};decorRotation=list[decorSelection].rotation;replaceDecor(list);}}
+// A move is provisional until confirmed. Cache the preview so the district
+// mesh rebuilds only when the user changes the angle or the source changes.
+let rotationCache=null;
+function rotationPreview(){
+ const item=map.decorations?.[decorSelection];
+ if(!decorMoving||!item||item.rotation===decorRotation){rotationCache=null;return map;}
+ if(rotationCache?.source===map&&rotationCache.index===decorSelection&&rotationCache.angle===decorRotation)return rotationCache.preview;
+ const decorations=map.decorations.slice();
+ decorations[decorSelection]={...item,rotation:decorRotation};
+ const preview={...map,decorations};
+ rotationCache={source:map,index:decorSelection,angle:decorRotation,preview};
+ return preview;
+}
+function decorRotate(){
+ if(!decorTool||staged||office.open||decorTool==='eraseTree')return;
+ const item=map.decorations?.[decorSelection];
+ if(!item&&decorTool==='landscapeSelect')return;
+ decorRotation=(decorRotation+1)%4;
+ if(item&&!decorMoving){
+  const list=map.decorations.slice();
+  list[decorSelection]={...item,rotation:decorRotation};
+  decorAnchor=list[decorSelection];replaceDecor(list);
+ }
+ sound('node');
+}
 get('landscapeQuickRotate').onclick=decorRotate;
 get('landscapeQuickMove').onclick=()=>{const item=map.decorations?.[decorSelection];if(!item)return;decorMoving=true;decorRotation=item.rotation;hint.textContent='แตะตำแหน่งใหม่เพื่อย้ายของตกแต่ง';};
 get('landscapeQuickDelete').onclick=()=>removeDecor(decorSelection);
@@ -277,6 +312,13 @@ function drawEditSelection(v,dpr){
   ctx.lineWidth=2.5;ctx.strokeStyle=deleting||decorTool==='eraseTree'?'#ff796d':'#6affd1';
   if(a.depth>0){
    ctx.beginPath();ctx.ellipse(a.x,a.y,21,14,0,0,Math.PI*2);ctx.stroke();
+   if(!deleting&&decorTool!=='eraseTree'){
+    // Show orientation even for rotationally symmetric objects.
+    const angle=v.yaw-decorRotation*Math.PI/2;
+    ctx.save();ctx.translate(a.x,a.y);ctx.scale(1,14/21);ctx.rotate(angle);
+    ctx.beginPath();ctx.moveTo(0,32);ctx.lineTo(-6,20);ctx.lineTo(6,20);ctx.closePath();
+    ctx.fillStyle=ctx.strokeStyle;ctx.fill();ctx.restore();
+   }
    if(b?.depth>0){
     ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
     ctx.setLineDash([]);ctx.beginPath();ctx.arc(b.x,b.y,15,0,Math.PI*2);ctx.stroke();
@@ -294,7 +336,7 @@ function updateFloating(v){
  if(!confirmBox.hidden)positionFloat(confirmBox,confirmPoint,v,confirmBox.classList.contains('demolition'));
  if(!lotConfirm.hidden)positionFloat(lotConfirm,lotConfirmPoint,v);
  const d=map.decorations?.[decorSelection],placing=decorTool.startsWith('tree:');
- const p=d||decorAnchor,q=p&&project(p,v);decorQuick.hidden=decorMoving||!decorTool||(!d&&!placing)||!q||q.depth<=0||q.x<0||q.y<0||q.x>v.w||q.y>v.h||office.open||cloud.open||effects.open;
+ const p=d||decorAnchor,q=p&&project(p,v);decorQuick.hidden=decorMoving||!decorTool||(!roadLab&&placing)||(!d&&!placing)||!q||q.depth<=0||q.x<0||q.y<0||q.x>v.w||q.y>v.h||office.open||cloud.open||effects.open;
  if(!decorQuick.hidden){const move=get('landscapeQuickMove'),del=get('landscapeQuickDelete'),hidden=!d||decorMoving;if(move.hidden!==hidden||del.hidden!==hidden){move.hidden=del.hidden=hidden;resetFloat(decorQuick);}positionFloat(decorQuick,p,v);}
 }
 function showQuick(hit,p,signal=null){
@@ -670,7 +712,7 @@ function render(now) {
   }
   const planned=building&&anchor&&hover&&preview&&!preview.plan.error?preview:null;
   const lotPlan=lotMode&&lotPreview?.map?lotPreview:null;
-  const renderMap=lotPlan?lotPlan.map:planned?planned.plan.map:map;
+  const renderMap=lotPlan?lotPlan.map:planned?planned.plan.map:rotationPreview();
   const needed=topDown?{x:0,y:0,w,h}:perspectiveSource(w,h,tilt);
   const cars=collectCars({...v,w:needed.w,h:needed.h,ox:v.ox-needed.x,oy:v.oy-needed.y},now);
   try{
