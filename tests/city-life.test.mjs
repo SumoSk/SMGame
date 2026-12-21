@@ -73,14 +73,14 @@ test('new residents, daily taxes and tourism survive a mid-trip save',()=>{
  const next=sim(s.map,s);next.advance(560);
  const v=next.city.snapshot(true);assert.ok(v.current.ontime>0);
  assert.equal(v.current.bonus,0);assert.equal(v.current.tourism,0);assert.ok(v.current.visits);
- assert.equal(v.money,500000+v.current.bonus+v.current.tourism);
+ assert.equal(v.money,500000+v.current.bonus+v.current.tourism+Math.round(v.current.net*100)/100);
  assert.equal(next.p.snapshot({}).accounting.invalidLots,0);
 });
 test('mayor decisions pay once and settlement is idempotent at 06:00',()=>{
  const {city}=sim();const issue=city.snapshot(true).duties[0];const action={op:'choose',id:issue.id,index:0};
  assert.equal(city.command(action),'');const cash=city.data.money;assert.ok(city.command(action));assert.equal(city.data.money,cash);
  const v=city.snapshot();city.advance(1440);city.advance(1440);
- assert.equal(city.data.history.length,1);assert.equal(city.data.money,cash+v.net);
+ assert.equal(city.data.history.length,1);assert.equal(city.data.money,cash+v.net*24);
 });
 test('full day with real trips, save and remove home with active cars',()=>{
  const t=sim();t.advance(4350);
@@ -102,8 +102,8 @@ test('worker charges exactly once and refuses an unaffordable road before mutati
   const lot=planBuilding(m,'park_starter',xy(210,59));assert.ok(lot.lot);
   const res=await send({type:'editBatch',ops:[lot.op],action:{lot:lot.lot}});
   assert.equal(res.state.money,497500);assert.equal(snapshot.data.management.money,500000);
-  assert.equal(res.state.net,before.net-CATALOG.park_starter.maint);
-  assert.equal(res.state.maintenance,before.maintenance+CATALOG.park_starter.maint);
+  assert.equal(res.state.net,before.net-CATALOG.park_starter.maint/24);
+  assert.ok(Math.abs(res.state.maintenance-before.maintenance-CATALOG.park_starter.maint/24)<1e-8);
   const del=planDemolition(lot.map,lot.lot);
   const denied=await send({type:'editBatch',ops:del.ops,action:{road:{a:xy(195,55),b:xy(205,55),type:'large',length:1000}}});
   assert.equal(denied.type,'refused');
@@ -257,7 +257,7 @@ test('skip day closes at 06:00 without income, restores all residents and clears
  assert.equal(d.now,seconds+d.start);assert.equal(d.now%1440,360);
  assert.equal(d.current.day,day+1);assert.equal(d.current.total,0);
  assert.equal(d.history[0].skippedDay,true);assert.equal(d.history[0].tax,0);assert.equal(d.history[0].business,0);
- assert.equal(d.money,Math.max(-10000,prior.money-prior.maintenance));
+ assert.equal(d.money,Math.max(-10000,prior.money-prior.maintenance*24));
  assert.deepEqual([...d.people.keys()],ids);
  assert.ok([...d.people.values()].every(c=>c.at===c.homeId&&!c.flight&&!c.plan));
  assert.equal(t.p.trips.size,0);assert.equal(t.p.rests.size,0);assert.equal(t.soa.activeCount,0);
@@ -407,9 +407,9 @@ test('Resident tax ignores individual legacy work penalties',()=>{
  d.current.overdue=true;
  const preview=t.city.snapshot(),oldMoney=d.money;
  t.city.advance(1440);
- assert.equal(d.history[0].tax,preview.tax);assert.equal(d.history[0].tax,6*4700);
+ assert.equal(d.history[0].tax,preview.tax*24);assert.equal(d.history[0].tax,6*4700);
  assert.equal(people[0].lastTax,people[1].lastTax);assert.equal(d.factor,1);
- assert.ok(Math.abs(d.money-oldMoney-preview.net)<1e-6);
+ assert.ok(Math.abs(d.money-oldMoney-preview.net*24)<1e-6);
  const paid=d.money;t.city.advance(1440);assert.equal(d.money,paid);assert.equal(d.history.length,1);
 });
 
@@ -421,13 +421,13 @@ test('SM1 service reservations stay within capacity and survive save/load',()=>{
 
 test('R44 missed tourist activity records failure without refund after measured congestion',()=>{
  const t=sim();let c,trip;for(let i=0;i<800&&!trip;i++){t.advance(1);c=[...t.city.data.people.values()].find(c=>c.tourist&&c.flight?.service);trip=c&&[...t.p.trips.values()].find(x=>x.resident?.cityId===c.id);}
- assert.ok(trip,'expected actual tourist service dispatch');const d=t.city.data,cash=d.money;assert.equal(c.feePeriods.length,0);
+ assert.ok(trip,'expected actual tourist service dispatch');const d=t.city.data,cash=d.money-Math.round(d.current.net*100)/100;assert.equal(c.feePeriods.length,0);
  // Inject 60 minutes of already measured road queue evidence and an expired deadline;
  // let the real parking callback settle the missed activity.
  trip.congestionMinutes=60;c.flight.deadline=d.now-1;const prev=d.current.touristRefunds||0;
  let i=0;while(!c.trafficFailures&&i++<3000)t.advance(1);
  assert.equal(d.current.touristRefunds||0,prev);assert.equal(c.trafficFailures,1);
- t.advance(100);assert.equal(d.money,cash);
+ t.advance(100);assert.equal(d.money,cash+Math.round(d.current.net*100)/100);
 });
 
 test('SM1 resident service result is deferred until activity completion',()=>{
@@ -537,6 +537,7 @@ test('R33 worker closes on the 06:00 tick inside a speed batch without duplicate
   await import('../play/city-worker.js?time-boundary');
   const send=async data=>{await self.onmessage({data});assert.notEqual(last.type,'labNotice',last.message);return last;};
   const map=town(),s=sim(map);s.advance(270);
+  s.city.advance(1439.9); // Keep the hourly ledger aligned with the synthetic traffic clock.
   const saved=s.capture(),offset=1439.9-saved.seconds;
   saved.seconds=saved.traffic.nowSeconds=saved.parking.elapsed=1439.9;
   for(const t of saved.parking.trips.values())if(Number.isFinite(t.travelStartedAt))t.travelStartedAt+=offset;
@@ -736,10 +737,10 @@ test('R44.7 waives only utilities for two ledger days, including across reload',
  for(let day=0;day<3;day++){
   const bill=base+(day<2?0:75000);
   const view=t.city.snapshot();
-  assert.equal(view.maintenance,bill);
-  assert.equal(view.utilityWaiver,day<2?75000:0);
-  assert.equal(view.tax,view.pop*Math.round(4700*view.taxMultiplier));
-  assert.equal(view.net,view.tax+view.business-bill);
+  assert.equal(view.maintenance,bill/24);
+  assert.equal(view.utilityWaiver,day<2?75000/24:0);
+  assert.equal(view.tax,view.pop*Math.round(4700*view.taxMultiplier)/24);
+  assert.equal(view.net,view.tax+view.business-bill/24);
   t.advance(4320);
   const h=t.city.data.history[0];
   assert.equal(h.day,day);
@@ -750,7 +751,7 @@ test('R44.7 waives only utilities for two ledger days, including across reload',
   t=sim(map,saved);
   assert.equal(t.city.data.history[0].net,h.net);
  }
- assert.equal(t.city.snapshot().maintenance,base+75000);
+ assert.equal(t.city.snapshot().maintenance,(base+75000)/24);
 });
 
 test('R44.8 outgoing happiness applies only to resident tax across all tier boundaries',()=>{
@@ -760,15 +761,65 @@ test('R44.8 outgoing happiness applies only to resident tax across all tier boun
   d.civic.score=score;d.current.businessTax=8740;
   const preview=t.city.snapshot(),cash=d.money;
   assert.equal(preview.taxMultiplier,rate);
-  assert.equal(preview.tax,6*amount);
-  assert.equal(preview.net,6*amount+8740-preview.maintenance);
+  assert.equal(preview.tax,6*amount/24);
+  assert.equal(preview.net,6*amount/24+8740-preview.maintenance);
   t.city.advance(1440);
   const h=d.history[0];
   assert.equal(h.taxHappiness,score);
   assert.equal(h.taxMultiplier,rate);
   assert.equal(h.business,8740);
-  assert.equal(h.net,preview.net);
-  assert.equal(d.money,cash+preview.net);
-  for(const c of d.people.values())if(!c.tourist)assert.equal(c.lastTax,amount);
+  assert.equal(h.net,6*amount+8740-preview.maintenance*24);
+  assert.equal(d.money,cash+h.net);
+  for(const c of d.people.values())if(!c.tourist)assert.equal(c.lastTax,amount/24);
  }
+});
+
+test('hourly settlements credit actual business once and prorate mid-hour upkeep across a reload',()=>{
+ const t=sim(),d=t.city.data;
+ t.advance(90);
+ assert.equal(d.money,500000);
+ d.current.businessTax=240;
+ d.roadUpkeep+=2400;t.city.sync();
+ const forecast=t.city.snapshot();
+ assert.equal(forecast.nextHour,420);
+ assert.equal(forecast.nextNet,1363.17);
+ assert.equal(forecast.business,240);
+ const save=t.capture(),u=sim(save.map,decodePlaySave(save));
+ u.advance(90);
+ const end=u.city.snapshot();
+ assert.equal(end.business,0);
+ assert.equal(end.money,501463.17);
+ assert.equal(end.current.business,340);
+ assert.equal(end.current.tax,1175);
+ assert.equal(end.lastHour.net,forecast.nextNet+100);
+ const reloaded=u.capture(),v=sim(reloaded.map,decodePlaySave(reloaded));
+ v.city.advance(60);
+ assert.equal(v.city.data.money,end.money);
+ v.city.advance(120);
+ assert.equal(v.city.data.money,502536.33);
+ assert.equal(v.city.data.current.business,340);
+});
+
+test('skip preserves paid hours and charges only outstanding upkeep',()=>{
+ const {city}=sim();
+ city.data.current.businessTax=120;city.advance(60);
+ city.data.current.businessTax+=100;
+ city.skipDay();
+ assert.equal(city.data.money,500000+1175+120-44);
+ assert.equal(city.data.history[0].tax,1175);
+ assert.equal(city.data.history[0].business,120);
+ assert.equal(city.snapshot().business,0);
+});
+
+test('legacy unpaid daily saves catch up once at the next hour',()=>{
+ const t=sim();t.advance(270);
+ const s=t.capture(),d=s.management;
+ delete d.current.meter;
+ d.money=500000;d.current.businessTax=120;
+ const u=sim(s.map,decodePlaySave(s));
+ assert.equal(u.city.data.money,500000);
+ u.city.advance(120);
+ assert.equal(u.city.data.money,502466.33);
+ u.city.advance(120);
+ assert.equal(u.city.data.money,502466.33);
 });

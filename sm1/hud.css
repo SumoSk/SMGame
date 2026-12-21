@@ -279,3 +279,13 @@
  .smcity-gray-ui :is(#hudMoney,#hudBuildCost)[data-net=spare]{--net:#76efb4}
  .smcity-gray-ui :is(#hudMoney,#hudBuildCost)[data-net=short]{--net:#ff8c88}
 }
+
+@layer cityHud {
+ #hudTop #hudUtilities [data-meter=power] svg{color:#ad6800;fill:currentColor}
+ #hudTop #hudUtilities [data-meter=water] svg{color:#087ec6;fill:currentColor}
+ #hudTop #hudUtilities [data-meter=waste] svg{color:#9b53bd}
+ .smcity-gray-ui #hudTop #hudUtilities [data-meter=power] svg{color:#ffce54}
+ .smcity-gray-ui #hudTop #hudUtilities [data-meter=water] svg{color:#55ceff}
+ .smcity-gray-ui #hudTop #hudUtilities [data-meter=waste] svg{color:#dfa1ff}
+ #hudTop #hudMoney .hud-net,#hudDeck #hudBuildCost .hud-net{font-size:clamp(9px,2.65vw,12px)!important;letter-spacing:-.02em}
+}

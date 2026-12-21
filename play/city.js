@@ -11,7 +11,7 @@ import {createEffects} from '../sm1/effects.js?v=r44.1';
 import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.2';
 import {verifyRoadLab} from '../sm1/account.js?v=r44.2';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r44.2';
-import {cityPanel} from '../sm1/ui.js?v=r44.11';
+import {cityPanel} from '../sm1/ui.js?v=r44.12';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r44.1';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveUnprojectHeight,perspectiveSource} from '../render/camera.js?v=roadlab26';
@@ -573,7 +573,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=r44.11', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r44.12', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -637,7 +637,7 @@ const engine = createCoreBridge(new URL('./city-worker.js?v=r44.11', import.meta
       hideQuick();mood.clear();effects.clearMood();skipping=false;skipDayBtn.disabled=false;debt=0;lastTime=null;
       if(message.type==='daySkipped'){
         simulationSpeed=1;for(const b of queryAll('#speed-controls button')){const active=Number(b.dataset.speed)===1;b.setAttribute('aria-pressed',String(active));b.classList.toggle('active',active);}
-        notifySave('เริ่มวันใหม่ 06:00 · งดรายได้วันที่ข้าม');
+        notifySave('เริ่มวันใหม่ 06:00 · งดรายได้เฉพาะเวลาที่ข้าม');
       }else notifySave(message.message);
     }
     if(message.type==='trafficHeat'&&heatVisible){heatEdges=new Map(message.edges.map(e=>[e.id,e.color]));}

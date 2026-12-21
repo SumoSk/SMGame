@@ -81,6 +81,13 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
  if(d.version!==1||!(d.people instanceof Map)||!(d.opened instanceof Set)||!Number.isFinite(d.money))throw Error('ข้อมูลเมืองรุ่นนี้ไม่สมบูรณ์');
  d.now=d.start+seconds;
   if(Math.abs(d.now-Math.round(d.now))<1e-7)d.now=Math.round(d.now);
+ const meter=d.current.meter;
+ if(meter){
+  if(![meter.at,meter.next,meter.rate,meter.costMinutes,meter.taxUnits,d.current.net,d.current.business,d.current.tax,d.current.maintenance,d.now].every(Number.isFinite)
+   ||meter.next%60!==0||meter.next<=meter.at||meter.next>d.now+60.0001||meter.next<d.now-1e-6)throw Error('ข้อมูลรอบบัญชีไม่สมบูรณ์');
+ }else if(saved){
+  for(const c of d.people.values())if(Number.isFinite(c.lastTax))c.lastTax/=24;
+ }
  parking.setTravelOffset?.(d.start);
  d.current.diagnostics??=newDiagnostics();
  d.current.openingMoney??=d.current.total||d.current.spent||d.current.tourism?null:d.money;
@@ -295,7 +302,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   }
   for(const [k,v] of d.issues)if(!buildings.has(v.home)||!allowedTrip(v.kind))d.issues.delete(k);
   for(const id of d.lockedHomes.keys())if(!buildings.has(id))d.lockedHomes.delete(id);
-  civic.reset();vehicles.sync();paintFleet();level();nextReview=d.now;nextMayor=d.now;
+  changeRate();civic.reset();vehicles.sync();paintFleet();level();nextReview=d.now;nextMayor=d.now;
  }
  // Older LAB saves can contain commuters in a queue or away from their home.
  // Claim those identities first, then account for cars still parked at home.
@@ -657,29 +664,63 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
  // Charge the outgoing ledger day even when the clock has crossed 06:00.
  function utilityHoliday(){return !d.roadLab&&d.current.day<dayAt(d.start)+2;}
  function dailyMaintenance(){return parkUpkeep+d.roadUpkeep+(utilityHoliday()?0:utilityUpkeep);}
+ // Keep a running integral of upkeep, changing rates only at edits.
+ // The meter lives in the day record so a reload cannot repeat a payment.
+ function startMeter(){
+  const day=d.current;
+  if(day.meter)return;
+  const open=day.day*1440+360,at=Math.floor(d.now/60)*60;
+  // Daily saves have no hourly history. Estimate unposted elapsed hours
+  // once at their loaded rates and include them in the next settlement.
+  const elapsed=Math.max(0,at-open),rate=dailyMaintenance();
+  day.tax=day.business=day.maintenance=day.net=0;
+  day.meter={at,next:at+60,rate,costMinutes:elapsed*rate,
+   taxUnits:elapsed/60*pop*residentRate(civic.state.score).perResident};
+ }
+ function changeRate(){
+  const b=d.current.meter;
+  if(!b)return;
+  b.costMinutes+=(d.now-b.at)*b.rate;b.at=d.now;b.rate=dailyMaintenance();
+ }
+ function settleHour(until,skip=false){
+  const day=d.current,b=day.meter;
+  b.costMinutes+=(until-b.at)*b.rate;b.at=until;b.next=until+60;
+  const {perResident}=residentRate(civic.state.score);
+  if(!skip){
+   b.taxUnits+=pop*perResident;
+   day.tax=b.taxUnits/24;
+   day.business=day.businessTax||0;
+   for(const c of people.values())if(!c.tourist)c.lastTax=perResident/24;
+  }
+  day.maintenance=b.costMinutes/1440;
+  const total=day.tax+day.business-day.maintenance;
+  // Round cumulative postings rather than losing a fraction every hour.
+  const delta=Math.round(total*100)-Math.round(day.net*100);
+  d.money=Math.max(-10000,(Math.round(d.money*100)+delta)/100);
+  d.lastHour={at:until,net:delta/100,skipped:skip};
+  day.net=total;
+ }
  function closeDay(forfeitIncome=false){
   review();
-  const day=d.current,maintenance=dailyMaintenance(),business=d.current.businessTax||0;
-  // Crossing 06:00 is not a failed journey.
+  const day=d.current,{net}=day;
   const travel=parking.travelReport?.(day.day)??{average:null,count:0,minutes:0};
-  const {taxMultiplier,perResident}=residentRate(civic.state.score);
-  const closingTax=pop*perResident;
-  const net=forfeitIncome?-maintenance:closingTax+business-maintenance;
+  const {taxMultiplier}=residentRate(civic.state.score);
+  delete day.meter;
   civic.close(pop,forfeitIncome,habitRandom);
-  d.history.unshift({...day,happiness:civic.state.score,previous:civic.state.previous,reasons:civic.state.reasons,travel,taxHappiness:civic.state.previous,taxMultiplier,pop,tax:forfeitIncome?0:closingTax,maintenance,business:forfeitIncome?0:business,net,factor:d.factor,skippedDay:forfeitIncome});
+  d.history.unshift({...day,happiness:civic.state.score,previous:civic.state.previous,reasons:civic.state.reasons,travel,taxHappiness:civic.state.previous,taxMultiplier,pop,net,factor:d.factor,skippedDay:forfeitIncome});
   if(d.history.length>30)d.history.pop();
-  d.money=Math.max(-10000,d.money+net);d.factor=1;
-  log((forfeitIncome?'ข้ามวัน · งดรายได้ภาษีและธุรกิจ · ':'ปิดบัญชีวันที่ '+(day.day+1)+' · ')+money(net));
-  day.endingMoney=d.money;d.history[0].endingMoney=d.money;d.current=newDay(d.now);d.current.openingMoney=d.money;
+  d.factor=1;
+  log((forfeitIncome?'ข้ามวัน · สุทธิรวมรอบที่จ่ายแล้ว · ':'ปิดบัญชีวันที่ '+(day.day+1)+' · ')+money(net));
+  day.endingMoney=d.money;d.history[0].endingMoney=d.money;d.current=newDay(d.now);d.current.openingMoney=d.money;startMeter();
   for(const c of people.values()){
    if(!c.tourist&&!c.flight&&!c.retiring&&c.workId&&c.at===c.homeId&&c.id%7===dayAt(d.now)%7){
     const old=buildings.get(c.workId);old.workers--;employed--;unemployed++;c.workId=null;c.job=null;
     delete buildings.get(c.homeId).jobs;assign(c);c.plan=null;
    }
-   c.previousDay=c.day;c.lastTax=c.tourist?null:forfeitIncome?0:perResident;c.day=empty();
+   c.previousDay=c.day;c.day=empty();
   }
  }
- // Explicit day recovery: same 06:00 close, no tax/business payout, no fee.
+ // Leave posted hours intact. Charge remaining upkeep without unearned income.
  function skipDay(){
   const target=(dayAt(d.now)+1)*1440+360;
   const specs=[...lots.values()].map(f=>f.plot).filter(Boolean);
@@ -706,7 +747,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   }
   for(const spec of specs)parking.add({...spec,parked:homes.get(spec.id)||0,parkedColors:undefined});
   if(gateMode)for(const g of GATES)parking.add({...g,parked:0});
-  d.now=target;closeDay(true);parking.setElapsed(target-d.start);
+  d.now=target;settleHour(target,true);closeDay(true);parking.setElapsed(target-d.start);
   sync();duties();nextResidents=target+1;nextTour=target+5;
   log('เริ่มวันใหม่ 06:00 · รถกลับบ้านและเริ่มตารางชีวิตใหม่');
   return target-d.start;
@@ -742,7 +783,14 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   if(gateMode)clearGateBays(parking);
   d.now=d.start+seconds;
   if(Math.abs(d.now-Math.round(d.now))<1e-7)d.now=Math.round(d.now);
-  const changedDay=dayAt(d.now)>d.current.day;if(changedDay)closeDay();
+  const until=d.now;
+  let changedDay=false;
+  while(d.current.meter.next<=until){
+   d.now=d.current.meter.next;
+   settleHour(d.now);
+   if(dayAt(d.now)>d.current.day){closeDay();changedDay=true;}
+  }
+  d.now=until;
   if(changedDay||d.now>=nextMayor){nextMayor=d.now+1;duties();}
   civic.update(pop);
   if(d.now>=nextReview){nextReview=d.now+15;review();}
@@ -815,7 +863,9 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
  }
  function snapshot(detail=false,waiting=dailyWait){
   dailyWait=waiting;
-  const current=d.current,maintenance=dailyMaintenance(),business=d.current.businessTax||0;
+  const current=d.current,b=current.meter;
+  const maintenance=dailyMaintenance()/24,business=(current.businessTax||0)-current.business;
+  const nextCost=(b.costMinutes+(b.next-b.at)*b.rate)/1440;
   current.peakCars=Math.max(current.peakCars||0,parking.trips.size);current.peakWaiting=Math.max(current.peakWaiting||0,waiting);current.peakPopulation=Math.max(current.peakPopulation||0,pop);
   if(detail||!demandCache||d.now>=nextDemand){
    const complaints=Object.create(null);
@@ -826,8 +876,10 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   const {taxMultiplier,perResident}=residentRate(civic.state.score);
   const {score:happiness,homes,previous,reasons,grace}=civic.state;
   const {flags,demand}=civic.update(pop);
-  const view={residentTax:RESIDENT_TAX,utilityWaiver:utilityHoliday()?utilityUpkeep:0,happiness,homes,previous,reasons,grace,flags,travel,taxMultiplier,demand:{...demandCache,...demand},now:d.now,start:d.start,money:d.money,pop,housing,jobs,employed,unemployed,beds,visitors,tax:pop*perResident,maintenance,business,
-   net:pop*perResident+business-maintenance,current,waiting,roadVehicles:parking.trips.size,factor:d.factor,performancePenalties:true,gateEmigrationEnabled:gateMode,gatePending:pendingGate.size,performance:{...performanceBreakdown(current),satisfaction:happiness},immigrationBlock:immigrationBlock(),level:d.level,peak:d.peak,
+  const tax=pop*perResident/24;
+  const nextNet=(Math.round(((b.taxUnits+pop*perResident)/24+(current.businessTax||0)-nextCost)*100)-Math.round(current.net*100))/100;
+  const view={residentTax:RESIDENT_TAX/24,utilityWaiver:utilityHoliday()?utilityUpkeep/24:0,nextNet,nextHour:b.next,lastHour:d.lastHour,happiness,homes,previous,reasons,grace,flags,travel,taxMultiplier,demand:{...demandCache,...demand},now:d.now,start:d.start,money:d.money,pop,housing,jobs,employed,unemployed,beds,visitors,tax,maintenance,business,
+   net:tax+business-maintenance,current,waiting,roadVehicles:parking.trips.size,factor:d.factor,performancePenalties:true,gateEmigrationEnabled:gateMode,gatePending:pendingGate.size,performance:{...performanceBreakdown(current),satisfaction:happiness},immigrationBlock:immigrationBlock(),level:d.level,peak:d.peak,
    issueCount:d.issues.size,gifts:d.gifts.length,earned:Math.min(d.gifts.length,d.level-d.celebratedThrough),tasks:d.mayor.issues.filter(i=>i.status==='pending').length,
    roadLab:d.roadLab===true,quota:d.quota,freeTower:d.freeTower,purchased:d.purchased,ai:d.ai,cars:d.cars,tutorialRewards:{...d.tutorialRewards},tutorialSpeedCredit:d.tutorialSpeedCredit===1?1:0,tutorialFleetCredits:{smart:d.tutorialFleetCredits?.smart===1?1:0,fly:d.tutorialFleetCredits?.fly===1?1:0,warp:d.tutorialFleetCredits?.warp===1?1:0}};
   if(!detail)return view;
@@ -868,6 +920,6 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
     id:c.id,tourist:!!c.tourist,tech:c.tech,trait:c.tourist?'นักท่องเที่ยว':traits[c.profile.trait],work:c.workId,home:c.homeId,at:c.at,target:c.flight?.to,
     plan:c.plan?.steps.map(s=>clock(s.at)+' '+labels[s.kind]).join(' · ')}))};
  }
- cleanRetiredParking();sync();if(!saved){migrate();paintFleet();}duties();
+ cleanRetiredParking();sync();if(!saved){migrate();paintFleet();}startMeter();duties();
  return {data:d,hasTourists:()=>visitors>0,advance,snapshot,inspect,sync,finish,command,skipDay,visualStatus,lifeSnapshot};
 }

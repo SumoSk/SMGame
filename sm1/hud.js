@@ -138,11 +138,11 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
   // Use the same settlement preview as Budget, including waived upkeep.
   const cash='฿'+compact(d.money??500000),net=Number.isFinite(d.net)?Math.round(d.net):null;
   const sign=net>0?'+':net<0?'−':'',tone=net>0?'spare':net<0?'short':'even';
-  const daily=net==null?'—':sign+'฿'+compact(Math.abs(net));
-  const description=tr('งบประมาณ','Budget')+' '+cash+' · '+tr('สุทธิรอบ 06:00','Net at 06:00')+' '+(net==null?'—':sign+'฿'+fmt(Math.abs(net)));
+  const hourly=net==null?'—':sign+'฿'+compact(Math.abs(net))+'/hr';
+  const description=tr('งบประมาณ','Budget')+' '+cash+' · '+tr('สุทธิต่อชั่วโมง','Net per hour')+' '+(net==null?'—':sign+'฿'+fmt(Math.abs(net)));
   for(const id of ['hudMoney','hudBuildCost']){
    const cell=byId(id);
-   put(cell.firstElementChild,cash);put(cell.lastElementChild,daily);
+   put(cell.firstElementChild,cash);put(cell.lastElementChild,hourly);
    if(cell.dataset.net!==tone)cell.dataset.net=tone;
    if(cell.title!==description){cell.title=description;cell.setAttribute('aria-label',description);}
   }

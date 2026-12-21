@@ -9,11 +9,11 @@ import {createLiveParking} from '../core/live-parking.js?v=r44.1';
 import {PHASE,PATH_STATE} from '../core/traffic-kernel.js?v=roadlab22';
 import {removeBuildingPortal} from '../core/road-network.js?v=roadlab22';
 import {writePlaySave} from './local-save.js?v=r44.2';
-import {createManagement} from './management.js?v=r44.11';
+import {createManagement} from './management.js?v=r44.12';
 import {zoningError} from './buildings.js?v=r44.6';
 import {quote,purchase} from './city-rules.js?v=r44.1';
 
-let city,seconds=0,lastView=-Infinity,lastLevel=0,lastLedgerDay=-1;
+let city,seconds=0,lastView=-Infinity,lastLevel=0,lastLedgerHour=-1;
 let heatEnabled=false,lastHeat=-Infinity;
 function publishHeat(force=false){if(!heatEnabled||!city)return;const now=performance.now();if(!force&&now-lastHeat<500)return;lastHeat=now;post({type:"trafficHeat",edges:sampleTrafficHeat(core.getNet(),core.soa)});}
 const warpLandings=[];
@@ -26,10 +26,10 @@ const intel=createLiveIntelligence(),parking=createLiveParking(intel,(t,b,reason
 // Sample only real road congestion, not parking, route requests or elapsed trip time.
 let congestionSample=-Infinity;
 const gameplayObserver={onPreStep(dt,frame,now,r){if(city)city.data.now=city.data.start+now;if(frame%4===0&&(city?.data.signalSettings?.size||city?.data.signalDefaults))signalTimingTick(r.getNet());if(now-congestionSample<1&&now>=congestionSample)return;congestionSample=now;if(!city?.hasTourists()||!parking.trips.size)return;const s=r.soa;for(let i=0;i<s.highWater;i++){if(!s.active[i]||s.phase[i]!==PHASE.DRIVING||s.pathState[i]!==PATH_STATE.READY||s.waitSeconds[i]<=1)continue;const t=parking.trips.get(s.agentId[i]);if(!t||t.state!=='road')continue;const c=city.data.people.get(t.resident?.cityId);if(!c?.tourist||!c.flight||!c.flight.service)continue;t.congestionMinutes=(t.congestionMinutes||0)+Math.min(1,s.waitSeconds[i]-1);}}};
-// Close a day on the precise simulation tick even if an accelerated batch crosses 06:00.
+// Settle on the exact hour even when an accelerated batch crosses it.
 let settledAt=-1;
 const settlement={onPostStep(dt,frame,now){
- if(city&&now+city.data.start+1e-7>=(city.data.current.day+1)*1440+360){city.advance(now);settledAt=now;}
+ if(city&&now+city.data.start+1e-7>=city.data.current.meter.next){city.advance(now);settledAt=now;}
 }};
 const core=createCoreRuntime([intel,gameplayObserver,parking.plugin,settlement],{motionFactor:2}),cache=new Map();
 core.hooks.signalPolicy=smartSignal;
@@ -133,7 +133,7 @@ function emit(msg,transfer){
    const wins=[...payouts.values()],bad=failures.slice(0,wins.length?6:12);
    msg.payouts=[...bad,...wins.slice(0,12-bad.length)];payouts.clear();failures.length=0;
   }
-  if(now-lastView>=400||city.data.level!==lastLevel||city.data.current.day!==lastLedgerDay){lastLedgerDay=city.data.current.day;lastView=now;lastLevel=city.data.level;msg.state=city.snapshot(false,lab.waiting);msg.mood=status();}
+  if(now-lastView>=400||city.data.level!==lastLevel||city.data.current.meter.next!==lastLedgerHour){lastLedgerHour=city.data.current.meter.next;lastView=now;lastLevel=city.data.level;msg.state=city.snapshot(false,lab.waiting);msg.mood=status();}
  }
  post(msg,transfer);
 }
