@@ -46,6 +46,26 @@ export function utilityMesh(m,t,lod){
   }
   if(lod)for(let j=0;j<5;j++)box(side*1.52,j*.82-1.64,.23,.094,.11,roof-.24,ivory);
  }
+ // Large power station: compact rear transformer and heat-recovery gallery.
+ // Keep all additions inside the existing 10 x 4.5 equipment platform.
+ if(big&&power){
+  box(0,-1.88,.23,8.8,.64,.18,steel);
+  for(const side of [-1,1]){
+   const x=side*3.18;
+   box(x,-1.88,.41,2.56,.62,.72,0x526c78);
+   box(x,-1.88,1.13,2.64,.66,.10,ivory);
+   box(x,-2.21,.77,2.35,.04,.12,trim,11);
+   if(lod>0)for(let i=0;i<6;i++)
+    box(x-1.02+i*.4,-2.22,.43,.07,.06,.62,steel);
+   box(side*1.55,-1.85,.41,.46,.62,1.12,steel);
+   box(side*1.55,-1.85,1.53,.52,.68,.09,trim,11);
+  }
+  box(0,-1.88,.41,2.44,.62,.88,0x395361);
+  box(0,-1.88,1.29,2.56,.66,.12,ivory);
+  box(0,-2.21,.96,2.16,.04,.13,0x56ebff,11);
+  if(lod>1)for(let i=0;i<5;i++)
+   box(-.84+i*.42,-1.88,1.41,.24,.38,.09,steel);
+ }
  if(power)drum(0,0,roof+.22,1.32,1.32,.23,trim,11,false);
  if(lod>1)for(const a of [-1,1])for(let i=0;i<6;i++)box(a*(1.84+i*.49),1.98,.23,.38,.32,.32,0x538551);
 }
