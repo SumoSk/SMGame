@@ -47,10 +47,10 @@ function planting(map,rows){
  return trees;
 }
 export function markDirty(){prev='';grove=null;cacheView=null;perspectiveKey='';roadArt=null;buildingLight=null;}
-export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,yaw=0,drawBuildings=true,roadClarity=false){
+export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,yaw=0,drawBuildings=true,roadClarity=false,screenScale=0){
  const now=performance.now(),camera=[ox,oy,scale].join('/');
  if(camera!==lastCamera){lastCamera=camera;cameraChangedAt=now;}
- const hash=[w,h,dpr,tilt,visible,yaw,drawBuildings,roadClarity].join('/'),pad=Math.min(120,Math.ceil(Math.min(w,h)*.24));
+ const hash=[w,h,dpr,tilt,visible,yaw,drawBuildings,roadClarity].join('/'),pad=roadClarity?0:Math.min(120,Math.ceil(Math.min(w,h)*.24));
  if(cacheView&&prev===hash&&map===oldMap){
   const q=scale/cacheView.scale,dx=ox-cacheView.ox*q,dy=oy-cacheView.oy*q;
   const covers=dx<=0&&dy<=0&&dx+cacheView.w*q>=w&&dy+cacheView.h*q>=h;
@@ -77,7 +77,7 @@ export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,y
  const trims=new Map();
  // Slightly strengthen painted lane lines in the GPU atlas only, never the road geometry.
  const strokeWidth=width=>roadClarity&&width>=.018&&width<=.048
-  ?Math.max(width,Math.min(width===.018?.052:.06,1.15/(dpr*scale))):width;
+  ?Math.max(width,Math.min(width===.018?.052:.06,Math.max(1.15/(dpr*scale),screenScale?.82/screenScale:0))):width;
  const road=(curve,offset,width,color,dash=[])=>{
   const range=trims.get(curve)||[0,curve.length],join=width>.5?.008:0;
   const lo=Math.max(0,range[0]-join),hi=Math.min(curve.length,range[1]+join);if(hi<=lo)return;
@@ -234,6 +234,7 @@ export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,y
   c.restore();
  }
  if(drawBuildings){perspectiveKey='';renderLit(visible?map.lots:[],w,h,dpr,ox,oy,scale,tilt,yaw,null);}
+ return layer;
 }
 export function perspectiveSkyline(ctx,map,w,h,dpr,ox,oy,scale,tilt,yaw,pc){
  if(!ensureModels())return;

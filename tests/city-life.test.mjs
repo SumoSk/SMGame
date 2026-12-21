@@ -98,14 +98,18 @@ test('worker charges exactly once and refuses an unaffordable road before mutati
   const snapshot=await send({type:'savePlay',viaPage:true,city:{map:m,speed:1,camera:{center:xy(195,55),scale:16,yaw:0,tilt:.7}}});
   assert.equal(snapshot.type,'storeCity');
   assert.equal(decodePlaySave(snapshot.data).management.money,500000);
+  const before=(await send({type:'summary'})).state;
   const lot=planBuilding(m,'park_starter',xy(210,59));assert.ok(lot.lot);
   const res=await send({type:'editBatch',ops:[lot.op],action:{lot:lot.lot}});
   assert.equal(res.state.money,497500);assert.equal(snapshot.data.management.money,500000);
+  assert.equal(res.state.net,before.net-CATALOG.park_starter.maint);
+  assert.equal(res.state.maintenance,before.maintenance+CATALOG.park_starter.maint);
   const del=planDemolition(lot.map,lot.lot);
   const denied=await send({type:'editBatch',ops:del.ops,action:{road:{a:xy(195,55),b:xy(205,55),type:'large',length:1000}}});
   assert.equal(denied.type,'refused');
   assert.ok((await send({type:'inspect',id:lot.lot.id})).info);
   const final=await send({type:'editBatch',ops:del.ops,action:{}});
+  assert.equal(final.state.net,before.net);
   assert.equal(final.state.money,497500);assert.equal((await send({type:'inspect',id:lot.lot.id})).info,null);
  }finally{delete globalThis.self;}
 });

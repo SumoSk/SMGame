@@ -63,6 +63,7 @@ export const shadow=start+`void main(){cutout();}`;
 export const fragment=start+`
 uniform vec4 camera,screen,area;
 uniform vec2 angle;
+uniform vec3 roadArea;
 uniform sampler2D groundMap,shoreMap,noiseMap,venueSigns,venueFinishes,districtLights,outageMap;
 uniform vec4 dayCycle;
 float localLight;
@@ -141,7 +142,7 @@ vec3 rural(vec2 p,vec3 grass,float n,float grain){
 }
 vec3 ground(vec2 p,float vis){
  vec2 q=(p-area.xy)/area.z+.5;
- vec4 a=texture(groundMap,q);
+ vec4 a=texture(groundMap,(p-roadArea.xy)/roadArea.z+.5,-.38);
  float hi=noise2d(p*6.6);
  float grain=hash(floor(p*83.))-.5;
  // Opaque R27 asphalt covers the terrain. Skip the grass, parcel, water and

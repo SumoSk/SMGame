@@ -9,11 +9,11 @@ import {createLiveParking} from '../core/live-parking.js?v=r44.1';
 import {PHASE,PATH_STATE} from '../core/traffic-kernel.js?v=roadlab22';
 import {removeBuildingPortal} from '../core/road-network.js?v=roadlab22';
 import {writePlaySave} from './local-save.js?v=r44.2';
-import {createManagement} from './management.js?v=r44.10';
+import {createManagement} from './management.js?v=r44.11';
 import {zoningError} from './buildings.js?v=r44.6';
 import {quote,purchase} from './city-rules.js?v=r44.1';
 
-let city,seconds=0,lastView=-Infinity,lastLevel=0;
+let city,seconds=0,lastView=-Infinity,lastLevel=0,lastLedgerDay=-1;
 let heatEnabled=false,lastHeat=-Infinity;
 function publishHeat(force=false){if(!heatEnabled||!city)return;const now=performance.now();if(!force&&now-lastHeat<500)return;lastHeat=now;post({type:"trafficHeat",edges:sampleTrafficHeat(core.getNet(),core.soa)});}
 const warpLandings=[];
@@ -124,7 +124,7 @@ function emit(msg,transfer){
   for(let i=0,k=0;i<s.highWater&&k<msg.count;i++)
    if(s.active[i]&&s.phase[i]===PHASE.DRIVING&&s.laneId[i]>=0)ids[k++]=s.agentId[i];
   const lab=parking.snapshot(msg,cache);
-  lab.trucks=city.truckPoses();lab.simSeconds=seconds;msg.roadIds=ids;msg.lab=lab;
+  lab.simSeconds=seconds;msg.roadIds=ids;msg.lab=lab;
   if(warpLandings.length)msg.warpLandings=warpLandings.splice(0);
   if(followed){msg.followId=followed;msg.target=target();}
   const now=performance.now();
@@ -133,7 +133,7 @@ function emit(msg,transfer){
    const wins=[...payouts.values()],bad=failures.slice(0,wins.length?6:12);
    msg.payouts=[...bad,...wins.slice(0,12-bad.length)];payouts.clear();failures.length=0;
   }
-  if(now-lastView>=400||city.data.level!==lastLevel){lastView=now;lastLevel=city.data.level;msg.state=city.snapshot(false,lab.waiting);msg.mood=status();}
+  if(now-lastView>=400||city.data.level!==lastLevel||city.data.current.day!==lastLedgerDay){lastLedgerDay=city.data.current.day;lastView=now;lastLevel=city.data.level;msg.state=city.snapshot(false,lab.waiting);msg.mood=status();}
  }
  post(msg,transfer);
 }

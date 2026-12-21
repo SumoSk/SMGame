@@ -11,14 +11,14 @@ import {createEffects} from '../sm1/effects.js?v=r44.1';
 import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.2';
 import {verifyRoadLab} from '../sm1/account.js?v=r44.2';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r44.2';
-import {cityPanel} from '../sm1/ui.js?v=r44.10';
+import {cityPanel} from '../sm1/ui.js?v=r44.11';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r44.1';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveUnprojectHeight,perspectiveSource} from '../render/camera.js?v=roadlab26';
 import {coast} from './phuket-coast.js?v=island4';
 import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=r44.1';
-import { markDirty } from '../render/district.js?v=r44.1';
+import { markDirty } from '../render/district.js?v=r44.11';
 
 import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=r44.5';
 import {demolitionTarget,planDemolition} from './demolition.js?v=r44.1';
@@ -27,7 +27,7 @@ import {halfRoad} from '../core/plots.js?v=r44.1';
 import {buildStraightCurve,evalCurve} from '../core/math-curves.js?v=gw4ghost';
 import {signalSites,junctionArt} from '../render/road-art.js?v=r44.1';
 
-import {CATALOG,lotSlots} from '../core/catalog.js?v=r44.10';
+import {CATALOG,lotSlots} from '../core/catalog.js?v=r44.11';
 import {point} from '../core/plots.js?v=r44.1';
 import {roadFootprints} from './grid.js?v=r44.1';
 import {planBuilding,lotPortal} from './buildings.js?v=r44.7';
@@ -371,7 +371,7 @@ function graphicsFailed(error){
   graphicsMessage.textContent='Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2 หรือโหลดใหม่';
   graphicsRetry.hidden=false;graphicsStatus.hidden=false;const el=get('engine-error');el.hidden=false;el.textContent=graphicsMessage.textContent;
 }
-import('./andaman.js?v=r44.2').then(({andaman})=>{
+import('./andaman.js?v=r44.11').then(({andaman})=>{
   islandView=andaman(canvas);
   if(!islandView)throw Error('WebGL 2 unavailable');
   islandView.setQuality(graphicQuality);
@@ -392,12 +392,13 @@ let reduceLights=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').match
 try{const pref=localStorage.getItem('smcity.reduceLights');if(pref!==null)reduceLights=pref==='1'}catch{}
 let graphicQuality='medium';try{const q=localStorage.getItem('smcity2.graphics');if(['veryHigh','medium','low'].includes(q))graphicQuality=q;}catch{}
 let minDpr=Math.min(nativeDpr,graphicQuality==='low'?0.75:1.25);
-const maxDpr=()=>Math.min(nativeDpr,graphicQuality==='low'?1:2);
+// Give 1x screens a modest sampling margin. Adaptive resolution can
+// still return to native, and overlayDpr retains the same pixel budget.
+const maxDpr=()=>graphicQuality==='low'?Math.min(nativeDpr,1):Math.max(nativeDpr,graphicQuality==='veryHigh'?1.5:1.25);
 let targetDpr=Math.min(maxDpr(),matchMedia('(pointer:coarse)').matches?1.5:2),lastDraw=null,frameN=0,fpsAt=performance.now(),lowFps=0,highFps=0,lastDprChange=0;
 let prevPos=new Map(),nextPos=new Map(),poseAt=0,poseSpan=33,poseClock=-1,poseSimSpan=1/30;
 // Two independent frame buffers. Never mutate a pose used by interpolation.
-let previousPool=[],currentPool=[],truckFrames=[];
-const TRUCK_COLOR=0x49b878ff;
+let previousPool=[],currentPool=[];
 const drawnPose={x:0,y:0,angle:0};let roadIds=null;
 function resetMotion(){roadIds=null;prevPos.clear();nextPos.clear();previousPool.length=currentPool.length=0;poseAt=0;poseClock=-1;poseSimSpan=1/30;}
 function recordPose(index,id,x,y,angle,color,kind,roadHeight=0){
@@ -424,8 +425,6 @@ function receivePoses(f,u,count,ids,s){
     const o=i*6,id=ids[i];
     if(id)recordPose(index++,id,f[o],f[o+1],f[o+2],u[o+5],0,roadLab?f[o+3]:0);
   }
-  truckFrames=s?.trucks||[];
-  for(const t of truckFrames)recordPose(index++,-t.id,t.x,t.y,t.angle,TRUCK_COLOR,0);
   for(const v of s?.lotCars||[])if(v.agent)recordPose(index++,v.agent,v.x,v.y,v.angle,v.colorRGBA,vehicleMotionKind(v));
 }
 function pose(id,x,y,a,kind,color,t,out=drawnPose,roadHeight=0){
@@ -574,7 +573,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=r44.10', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r44.11', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -647,7 +646,7 @@ const engine = createCoreBridge(new URL('./city-worker.js?v=r44.10', import.meta
       pendingBuildingInspect=null;if(message.info&&!office.open&&!cloud.open&&!effects.open&&!staged){inspectedPlant=message.info.id;office.inspect(message.info);}
     }
     if(message.type==='playRestored'){
-      truckFrames=[];resetMotion();
+      resetMotion();
       readParking(message.stats);
       ready=true;build.disabled=erase.disabled=lotButton.disabled=false;
       if(deferredRoads && !message.stats.accounting.activeTrips){
@@ -1395,10 +1394,6 @@ function collectCars(v,now){
   for(const l of lotCars)draw(l.x,l.y,l.angle,l.colorRGBA,l.agent,vehicleMotionKind(l),l.air?l:null);
   const {f32,u32,count}=engine.getRenderViews();
   for(let i=0;f32&&i<count;i++){const k=i*6;draw(f32[k],f32[k+1],f32[k+2],u32[k+5],roadIds?.[i],0,null,roadLab?f32[k+3]:0);}
-  for(const t of truckFrames)if(inView(t.x,t.y)){
-   const id=-t.id,p=pose(id,t.x,t.y,t.angle,0,TRUCK_COLOR,now,drawnPose,0);
-   cars.push({x:p.x,y:p.y,angle:p.angle,id,truck:true,color:TRUCK_COLOR});
-  }
   for(const f of office.data?.flags||[])if(f.waste&&inView(f.x,f.y)){
    const u=.45-f.w/2,v=f.h/2-.45,c=Math.cos(f.angle),s=Math.sin(f.angle);
    cars.push({x:f.x+u*c-v*s,y:f.y+u*s+v*c,angle:f.angle,waste:true,color:0x444444ff});

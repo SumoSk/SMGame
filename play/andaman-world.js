@@ -602,7 +602,7 @@ export function campusMesh(key,lod){
  if(t.utility)utilityMesh(m,t,lod);else drawVenue(m,CATALOG[key],lod>=2,lod===3,shrub,tree,palm,random(1927),lod===0);
  return {...m.end(),motion:m.motion?.end(),rays:m.rays?.end()};
 }
-function building(m,l,detail,close,radius,instances,lod){
+function building(m,l,detail,close,instances,lod){
  const t=CATALOG[l.key];if(!t)return;
  const w=t.plotWidth,d=t.plotHeight,r=random(seedAt(l.id,1927)),k=t.kind;
  m.at(l.x,l.y,l.angle);
@@ -651,7 +651,7 @@ function building(m,l,detail,close,radius,instances,lod){
   }
   drawVenue(m,t,lod>=2,lod===3,shrub,tree,palm,r,lod===0);return;
  }
- if(detail&&!t.compactCottage&&radius<122)frontageGarden(m,t,close);
+ if(detail&&!t.compactCottage)frontageGarden(m,t,close);
  if(l.key==='home_mahanakhon'){mahanakhon(m,detail);return;}
  if(t.compactCottage){
    block(m,0,-.83,.015,2.13,1.04,2,r,k,detail);
@@ -738,6 +738,13 @@ export function venueLevel(radius,detail,edit,previous){
  if(!within(220,1))return 0;
  if(!detail||!within(122,2))return 1;
  return !edit&&within(66,3)?3:2;
+}
+// A world cell projects to scale CSS pixels at the camera focus.
+ // Keep building detail stable on rotation, independently of terrain padding.
+export function buildingLevel(scale,quality,edit,previous,dense=false,viewport=800){
+ const reference=Math.max(quality==='veryHigh'?440:540,viewport*(quality==='veryHigh'?.40:.50));
+ const radius=(dense?reference*1.3:reference)/scale;
+ return venueLevel(radius,quality!=='low',edit,previous);
 }
 export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instances=null,lod=venueLevel(radius,detail,edit),buildingDetail=detail){
  const m=new Mesh(),avoid=new Map(),nodes=new Map(map.nodes.map(n=>[n.id,n])),hidden=new Set(map.hiddenDecorCells||[]);
@@ -900,7 +907,7 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
    if(venues.has(t.kind)&&!near(l.x,l.y,.5*Math.hypot(w,h)+(isFestival(t)?14:isHighStreet(t)&&t.modelTier===3?8:6)))continue;
    // Keep tall residential silhouettes visible even at shallow tilt.
    if(isResidence(t)&&!near(l.x,l.y,.5*Math.hypot(w,h)+(t.key==='home_grand'?15:8)))continue;
-   building(m,l,rich,rich&&radius<66&&!edit,radius,instances,lod);
+   building(m,l,rich,rich&&lod===3,instances,lod);
  }
  // Stable world seeds, clustered groves, and an empty construction corridor.
  m.at(0,0);
@@ -950,15 +957,6 @@ export function vehicle(kind=0){
    m.box(x,y,.015,.22,.21,z,i%2?0x514640:0x323e3c);
    m.box(x,y,z,.09,.08,.055,0x7d7363);
   }
-  return m.end();
- }
- if(kind===3){
-  const m=new Mesh();
-  m.box(-.11,0,.058,.55,.306,.31,0x399968);
-  m.box(.275,0,.058,.21,.306,.255,0xf1f4e0);
-  m.box(.29,0,.195,.19,.31,.092,0x233744);
-  m.box(.26,0,.319,.044,.16,.023,0xffb322,11);
-  for(const x of [-.26,.26])m.box(x,0,.005,.124,.338,.125,0x182127);
   return m.end();
  }
  if(kind===1)return legacyTaxi();

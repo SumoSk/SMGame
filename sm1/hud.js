@@ -63,7 +63,7 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
  top.innerHTML=button('hudLevel','<b>Lv.<span id="hudLv">1</span></b><i></i>')+
   button('hudPopulation',icon('people')+'<b>0</b>')+button('hudTrip',icon('heart')+'<b>—</b>')+
   button('hudUtilities',services.map(k=>'<span data-meter="'+k+'">'+icon(k)+'<i><b></b></i></span>').join(''))+
-  button('hudMoney','฿500,000');
+  button('hudMoney','<b>฿500,000</b><small class="hud-net">—</small>');
  const bar=document.createElement('nav');
  bar.dataset.noLocalize='';bar.id='hudBar';bar.className='hud-glass';
  bar.innerHTML=button('hudPause',icon('pause'))+button('hudTime','<b></b><small></small>')+
@@ -75,7 +75,7 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
  const builder=byId('buildDock');
  builder.className='hud-glass';
  const head=document.createElement('div');head.dataset.noLocalize='';head.id='hudBuildHead';
- head.innerHTML='<b id="hudBuildCost"></b><span id="hudActive"></span>'+button('hudMove',icon('move')+pair('ย้าย','Move'))+button('hudErase',icon('erase')+pair('รื้อ','Clear'))+button('hudExit',icon('close')+pair('ปิด','Exit'));
+ head.innerHTML='<b id="hudBuildCost"><span></span><small class="hud-net">—</small></b><span id="hudActive"></span>'+button('hudMove',icon('move')+pair('ย้าย','Move'))+button('hudErase',icon('erase')+pair('รื้อ','Clear'))+button('hudExit',icon('close')+pair('ปิด','Exit'));
  builder.prepend(head);
  deck.append(bar,builder);
  const need=byId('hudNeed'),stop=byId('hudStopMap');
@@ -135,8 +135,17 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
   put(mood.lastChild,n+'%');
   const title=tips.hudTrip[lang()]+' '+n+'% · '+label[lang()];
   if(mood.title!==title){mood.title=title;mood.setAttribute('aria-label',title);}
-  put(byId('hudMoney'),'฿'+compact(d.money??500000));
-  put(byId('hudBuildCost'),'฿'+compact(d.money??500000));
+  // Use the same settlement preview as Budget, including waived upkeep.
+  const cash='฿'+compact(d.money??500000),net=Number.isFinite(d.net)?Math.round(d.net):null;
+  const sign=net>0?'+':net<0?'−':'',tone=net>0?'spare':net<0?'short':'even';
+  const daily=net==null?'—':sign+'฿'+compact(Math.abs(net));
+  const description=tr('งบประมาณ','Budget')+' '+cash+' · '+tr('สุทธิรอบ 06:00','Net at 06:00')+' '+(net==null?'—':sign+'฿'+fmt(Math.abs(net)));
+  for(const id of ['hudMoney','hudBuildCost']){
+   const cell=byId(id);
+   put(cell.firstElementChild,cash);put(cell.lastElementChild,daily);
+   if(cell.dataset.net!==tone)cell.dataset.net=tone;
+   if(cell.title!==description){cell.title=description;cell.setAttribute('aria-label',description);}
+  }
   syncStrip();
   const meters=byId('hudUtilities'),status=[];
   for(const item of meters.children){

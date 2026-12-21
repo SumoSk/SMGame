@@ -1299,7 +1299,7 @@ for(const [kind,name,staff,price,maintenance] of [
   const key=kind+(i?'_large':'_starter'),jobs=staff[i],cols=i?jobs/2:jobs;
   const base=CATALOG[i?'factory_large':'factory_starter'];
   CATALOG[key]={...base,key,kind,name:name+(i?'ใหญ่':'เล็ก'),utility:true,
-   supply:i?1200:150,clearance:13,radius:kind==='water'?(i?140:65):0,trucks:kind==='waste'?(i?16:2):0,
+   supply:i?1200:150,clearance:13,radius:kind==='water'?(i?140:65):0,
    jobs,cost:price[i],maint:maintenance[i],parkingCapacity:jobs,parkingColumns:cols,
    parkingRows:1,parkingPhysicalRows:i?2:1,parkingLayout:null,parkingStartU:(base.plotWidth-cols*base.parkingPitch)/2};
  }

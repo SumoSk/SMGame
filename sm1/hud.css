@@ -271,3 +271,11 @@
  #buildVariantPopup .utility-cost,#hudDeck .utility-cost{display:block!important;font-size:10px!important;line-height:1.4!important;white-space:nowrap;color:inherit!important}
  @media(max-width:370px){#hudTop #hudMoney{font-size:10px!important}}
 }
+@layer cityHud {
+ #hudTop #hudMoney,#hudDeck #hudBuildCost{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:1px!important;line-height:1.12!important}
+ #hudTop #hudMoney .hud-net,#hudDeck #hudBuildCost .hud-net{font-size:clamp(10px,2.75vw,12px)!important;line-height:1.1!important;font-weight:700!important;color:var(--net,var(--hud-sub))!important}
+ :is(#hudMoney,#hudBuildCost)[data-net=spare]{--net:#067345}
+ :is(#hudMoney,#hudBuildCost)[data-net=short]{--net:#bf2d39}
+ .smcity-gray-ui :is(#hudMoney,#hudBuildCost)[data-net=spare]{--net:#76efb4}
+ .smcity-gray-ui :is(#hudMoney,#hudBuildCost)[data-net=short]{--net:#ff8c88}
+}

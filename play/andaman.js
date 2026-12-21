@@ -5,11 +5,11 @@ import {signAtlas} from './city-venues.js?v=r41.1';
 import {vehicleVisualKind,vehicleDisplayColor} from '../core/vehicle-visuals.js';
 import {fleetBatch} from '../render/fleet-selection.js?v=r31';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
-import {renderDistrict,base,markDirty} from '../render/district.js?v=r44.1';
+import {renderDistrict,markDirty} from '../render/district.js?v=r44.11';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r27-graphics';
-import {random,landscape,campusMesh,venueLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r44.2';
+import {random,landscape,campusMesh,buildingLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r44.11';
 import {signalVisualGroups} from './signal-visuals.js?v=r18';
-import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r44';
+import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r44.11';
 
 export function andaman(target){
  const canvas=document.createElement('canvas');
@@ -28,7 +28,7 @@ export function andaman(target){
    }
    G.linkProgram(p);if(!G.getProgramParameter(p,G.LINK_STATUS))throw Error(G.getProgramInfoLog(p));
    const loc={};G.useProgram(p);
-   for(const name of ['camera','screen','area','angle','pass','grid','dayCycle','show'])loc[name]=G.getUniformLocation(p,name);
+   for(const name of ['camera','screen','area','roadArea','angle','pass','grid','dayCycle','show'])loc[name]=G.getUniformLocation(p,name);
    ['foliage','noiseMap','lightMap','shoreMap','groundMap','still','zMap','moodImage','venueSigns','venueFinishes','districtLights','outageMap'].forEach((n,i)=>G.uniform1i(G.getUniformLocation(p,n),i));
    return {p,...loc};
  }
@@ -94,7 +94,7 @@ export function andaman(target){
  const coarse=matchMedia('(pointer:coarse)').matches;
  const size=Math.min(limit,coarse?1536:2048);
  // Road paint has its own resolution budget; do not enlarge shadow/depth buffers.
- const paintSize=Math.min(limit,coarse?2048:3072);
+ const basePaintSize=Math.min(limit,coarse?2048:3072);
  const anisotropy=G.getExtension('EXT_texture_filter_anisotropic');
  const textures=Array.from({length:12},()=>G.createTexture());
  function use(i){
@@ -238,7 +238,7 @@ export function andaman(target){
     [.252+u*1.013,v*(.153+u*.272),.006,0,0,1,1,1,1,48,u,v])),
    indices:new Uint32Array([0,1,2,0,2,3])
  });
- const carBatches=[0,1,2].map(kind=>carBatch(vehicle(kind)));carBatches[32]=carBatch(vehicle(3));carBatches[33]=carBatch(vehicle(4));
+ const carBatches=[0,1,2].map(kind=>carBatch(vehicle(kind)));carBatches[33]=carBatch(vehicle(4));
  // Load in parallel with the scene. A missing asset must not stop gameplay.
  let originalVehicle=null;
  import('../render/original-fleet.js?v=r31').then(fleet=>{
@@ -267,7 +267,8 @@ export function andaman(target){
    }
    return true;
  }
- const paint=document.createElement('canvas'),p=paint.getContext('2d');
+ const blank=document.createElement('canvas');blank.width=blank.height=1;
+ let roads=null;
  const paintLights=lightPainter(coarse?512:768);
  const mask=document.createElement('canvas');mask.width=mask.height=512;
  const ink=mask.getContext('2d');let lastMask='',maskArea;
@@ -294,11 +295,28 @@ export function andaman(target){
    // Rotation alone must not flip the geometry detail level at each threshold.
    const threshold=quality==='veryHigh'?225:148;
    const detail=quality==='low'?0:span<threshold*(atlas?(atlas.detail?1.12:.88):1)?1:0;
-   // Double architectural detail range independently of tree density and shadows.
-   const buildingDetail=quality!=='low'&&span<2*threshold*(atlas?(atlas.buildingDetail?1.12:.88):1);
-   const level=venueLevel(span*.775,buildingDetail,edit,atlas?.level);
+   const level=buildingLevel(scale,quality,edit,atlas?.level,map.lots.length>500,Math.max(w,h));
+   const buildingDetail=level>=2;
    const covered=atlas&&atlas.level===level&&atlas.buildingDetail===buildingDetail&&atlas.detail===detail&&atlas.d<Math.max(20,span*2.65)&&
      Math.max(Math.abs(x0-atlas.x),Math.abs(x1-atlas.x),Math.abs(y0-atlas.y),Math.abs(y1-atlas.y))<atlas.d*.494;
+   // Keep the lane texture focused on the visible ground. Zooming in
+   // can refresh paint alone without rebuilding terrain or shadow meshes.
+   const extent=roads&&Math.max(Math.abs(x0-roads.x),Math.abs(x1-roads.x),Math.abs(y0-roads.y),Math.abs(y1-roads.y));
+   if(!roads||roads.map!==map||roads.d>span*1.78||extent>roads.d*.495){
+     const x=(x0+x1)/2,y=(y0+y1)/2,d=span*1.31;
+     roads={map,x,y,d};cached='';
+     if(!map.edges.length&&!map.lots.length&&!map.nodes.length)upload(4,blank);
+     else{
+       const size=Math.min(limit,basePaintSize+(quality==='veryHigh'?512:0));
+       const k=size/d;
+       const groundNodes=map.roadLab?map.nodes.filter(n=>!(n.elevation||0)):map.nodes;
+       const groundIds=map.roadLab?new Set(groundNodes.map(n=>n.id)):null;
+       const groundMap=map.roadLab?{...map,nodes:groundNodes,edges:map.edges.filter(e=>groundIds.has(e.startNodeId)&&groundIds.has(e.endNodeId))}:map;
+       markDirty();
+       const layer=renderDistrict(null,groundMap,curves,size,size,1,size/2-x*k,size/2-y*k,k,1,true,0,false,true,scale);
+       upload(4,layer);
+     }
+   }
    const sameWorld=covered&&atlas.map===map&&atlas.edit===edit;
    if(sameWorld)return;
    if(!sameWorld){
@@ -308,20 +326,7 @@ export function andaman(target){
      upload(3,coastline(x,y,d));
    }
    atlas.map=map;atlas.edit=edit;cached='';
-   const {x,y,d}=atlas,k=paintSize/d;
-   // A blank world has no roads, lots or gameplay paint to rasterize.
-   if(!map.edges.length&&!map.lots.length&&!map.nodes.length){
-     if(paint.width!==1||paint.height!==1)paint.width=paint.height=1;
-     else p.clearRect(0,0,1,1);
-   }else{
-     if(paint.width!==paintSize||paint.height!==paintSize)paint.width=paint.height=paintSize;
-     else p.clearRect(0,0,paintSize,paintSize);
-     const groundNodes=map.roadLab?map.nodes.filter(n=>!(n.elevation||0)):map.nodes;
-     const groundIds=map.roadLab?new Set(groundNodes.map(n=>n.id)):null;
-     const groundMap=map.roadLab?{...map,nodes:groundNodes,edges:map.edges.filter(e=>groundIds.has(e.startNodeId)&&groundIds.has(e.endNodeId))}:map;
-     markDirty();renderDistrict(p,groundMap,curves,paintSize,paintSize,1,paintSize/2-x*k,paintSize/2-y*k,k,1,true,0,false,true);base(p);
-   }
-   upload(4,paint);
+   const {x,y,d}=atlas;
    const groups=new Map();
    const geometry=landscape(map,x,y,d*.5,detail,edit,quality!=='low',groups,level,buildingDetail);
    world.load(geometry);
@@ -370,6 +375,7 @@ export function andaman(target){
      G.uniform4f(scene.camera,center.x,center.y,tilt,Math.sqrt(1-tilt*tilt));
      G.uniform4f(scene.screen,W,H,scale*ratio,v.perspective===false?-1:focalLength(h)*ratio);
      G.uniform4f(scene.area,atlas.x,atlas.y,atlas.d,size);
+     G.uniform3f(scene.roadArea,roads.x,roads.y,roads.d);
      G.uniform2f(scene.angle,Math.cos(yaw),Math.sin(yaw));
      let grid=1;while(grid*scale<3.5)grid*=5;
      G.uniform1f(scene.grid,showGrid<0?-grid:showGrid?grid:0);
@@ -400,7 +406,7 @@ export function andaman(target){
        const n=(vehicleDisplayColor(c.color)>>>0)||0xf5f0dbff;
        const depth=radius-(c.x-center.x)*alongX-(c.y-center.y)*alongY;
        const pixels=.56*focal*ratio/Math.max(.01,depth);
-       const slot=c.waste?33:c.truck?32:originalVehicle?fleetBatch(n,pixels,quality,cars.length):vehicleVisualKind(n);
+       const slot=c.waste?33:originalVehicle?fleetBatch(n,pixels,quality,cars.length):vehicleVisualKind(n);
        const b=carBatches[slot]??=carBatch(originalVehicle(slot-3));
        let i=reserveCar(b);
        const data=b.data,dx=Math.cos(c.angle),dy=Math.sin(c.angle);
@@ -489,5 +495,5 @@ export function andaman(target){
  canvas.setAttribute('aria-hidden','true');
  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100dvh;pointer-events:none';
  target.before(canvas);target.style.position='relative';
- return {canvas,frame,drawMood,present,setQuality(value){if(quality!==value){quality=value;atlas=null;cached='';}}};
+ return {canvas,frame,drawMood,present,setQuality(value){if(quality!==value){quality=value;atlas=null;roads=null;cached='';}}};
 }

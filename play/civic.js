@@ -1,5 +1,5 @@
-import {CATALOG} from '../core/catalog.js?v=r44.10';
-import {evalCurve} from '../core/math-curves.js?v=gw4ghost';
+import {CATALOG} from '../core/catalog.js?v=r44.11';
+
 
 export const rates={factory:240,mall:120,restaurant:100,pub:140};
 const leisure={mall:[5,12],park:[5,10],restaurant:[5,15],pub:[3,6]};
@@ -27,76 +27,20 @@ export function wellbeing(c,h={}){
 }
 export function civicSystem(d,buildings,parking,legacy){
  const state=d.civic??={score:60,grace:legacy?7:0,sites:{},fleet:[],last:d.now};
- let cache=null,routes=new Map(),next=0,lastPop=-1,coverage=new Map();
+ let cache=null,next=0,lastPop=-1,coverage=new Map();
  const info=b=>CATALOG[b.key];
- function route(a,b){
-  const k=a+':'+b;
-  if(!routes.has(k))routes.set(k,parking.roadPath?.(a,b)||null);
-  return routes.get(k);
- }
+ // Discard in-flight collection jobs from older saves, preserving site history.
+ state.fleet=[];
  function reset(){
-  routes.clear();coverage.clear();next=0;
+  coverage.clear();next=0;
   for(const id of Object.keys(state.sites))if(!buildings.has(+id))delete state.sites[id];
-  state.fleet=state.fleet.filter(t=>buildings.has(t.base)&&buildings.has(t.from)&&buildings.has(t.to));
- }
- // Sample the existing lane path between service updates. Rendering must
- // never advance the pickup clock or change the load stored in a save.
- const truckSpeed=1.5,truckIds=new WeakMap();
- let nextTruckId=1;
- function truckPoses(){
-  const poses=[],offset=Math.max(0,d.now-state.last)*truckSpeed;
-  for(const t of state.fleet){
-   if(t.from===t.to)continue;
-   const r=route(t.from,t.to);
-   if(!r)continue;
-   if(!truckIds.has(t))truckIds.set(t,nextTruckId++);
-   let s=r.from+Math.min(r.length,t.s+offset);
-   for(const lane of r.lanes){
-    if(s<=lane.length){
-     const p=evalCurve(lane.curve,s,{});
-     poses.push({id:truckIds.get(t),x:p.x,y:p.y,angle:Math.atan2(p.dy,p.dx)});
-     break;
-    }
-    s-=lane.length;
-   }
-  }
-  return poses;
- }
- function collect(depots,targets,dt){
-  const fleet=state.fleet,claimed=new Set(fleet.map(t=>t.to));
-  for(const depot of depots){
-   const id=depot.id;
-   for(let i=fleet.filter(t=>t.base===id).length;i<info(depot).trucks;i++)fleet.push({base:id,from:id,to:id,load:0,s:0});
-  }
-  const waiting=targets.filter(b=>{const h=state.sites[b.id];return h.eligible&&h.trash>=.45;});
-
-  for(const t of fleet){
-   if(t.from!==t.to){
-    const r=route(t.from,t.to);
-    if(!r){t.from=t.to=t.base;t.s=t.load=0;continue;}
-    t.s+=dt*truckSpeed;
-    if(t.s<r.length)continue;
-    t.from=t.to;t.s=0;
-    if(t.to===t.base)t.load=0;
-    else{const h=state.sites[t.to];t.load+=h.trash;h.trash*=h.uncollected||0;}
-   }
-   const a=buildings.get(t.from);
-   let best=null,cost=Infinity;
-   if(t.load<4)for(const b of waiting){
-    const h=state.sites[b.id];
-    if(claimed.has(b.id)||a.id===b.id)continue;
-    const n=Math.hypot(a.x-b.x,a.y-b.y)/(h.trash*h.trash);
-    if(n<cost&&route(a.id,b.id)&&route(b.id,t.base)){cost=n;best=b;}
-   }
-   t.to=best?.id??t.base;claimed.add(t.to);
-  }
  }
  function update(pop,force=false){
   if(!force&&cache&&lastPop===pop&&d.now<next)return cache;
   lastPop=pop;
   next=d.now+2;
   const dt=Math.max(0,d.now-state.last);state.last=d.now;
-  const demand={},sites=state.sites,plants=[],depots=[],targets=[],flags=[];
+  const demand={},sites=state.sites,plants=[],targets=[],flags=[];
   const services=['power','water','waste'];
   for(const k of services)demand[k]={capacity:0,waiting:0};
   for(const b of buildings.values()){
@@ -104,7 +48,7 @@ export function civicSystem(d,buildings,parking,legacy){
    if(t.utility){
     demand[t.kind].capacity+=t.supply;
     if(t.radius)plants.push(b);
-    if(t.trucks)depots.push(b);
+
    }else{
     targets.push(b);
     for(const k of services)demand[k].waiting+=t.usage[k];
@@ -140,14 +84,12 @@ export function civicSystem(d,buildings,parking,legacy){
    h.dry=need>0;
    h.powerHours=(h.powerHours||0)+dt/60*lost/u.power;
    h.waterHours=(h.waterHours||0)+dt/60*need/u.water;
-   const generated=u.waste-Math.min(u.waste,Math.max(0,basic-wasteOrdinal));
-   const overflow=Math.min(generated,Math.max(0,wasteOrdinal+u.waste-demand.waste.capacity));
-   h.eligible=generated>overflow;
-   h.uncollected=generated?overflow/generated:0;
-   h.trash=generated?Math.min(3,h.trash+dt/1440*generated/10):0;
+   // Only waste beyond the city's processing capacity accumulates.
+   const overflow=Math.min(u.waste,Math.max(0,wasteOrdinal+u.waste-demand.waste.capacity));
+   h.trash=overflow?Math.min(3,h.trash+dt/1440*overflow/10):0;
    wasteOrdinal+=u.waste;
   }
-  collect(depots,targets,dt);
+
   for(const b of targets){
    const h=sites[b.id],power=h.power;
    h.peak=Math.max(h.peak||0,h.trash);
@@ -178,5 +120,5 @@ export function civicSystem(d,buildings,parking,legacy){
   for(const h of Object.values(state.sites)){h.peak=h.trash;h.powerHours=h.waterHours=0;}
   state.last=d.now;next=0;
  }
- return {update,reset,close,state,truckPoses};
+ return {update,reset,close,state};
 }

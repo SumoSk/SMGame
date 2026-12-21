@@ -39,17 +39,17 @@ test('Happiness is smoothed and wealthy residents have no job penalty',()=>{
  const points=wellbeing(c,{waterHours:24,powerHours:24,peak:3});
  assert.equal(points.work,0);assert.equal(points.traffic,-25);assert.equal(c.happiness,42);
 });
-test('Water needs coverage, blackouts rotate and trucks need routes in both directions',()=>{
+test('Water needs coverage and waste is processed without routing',()=>{
  const a=site(1,'home_large',0,20),b=site(2,'home_mahanakhon',100,80);
- const sites=new Map([[1,a],[2,b]]),d={now:0},p={roadPath:()=>null};
+ const sites=new Map([[1,a],[2,b]]),d={now:0},p={roadPath:()=>assert.fail('unexpected truck routing')};
  const app=civicSystem(d,sites,p,false);
  assert.equal(app.update(100).demand.power.deficit,50);
  d.now=1440;
  let v=app.update(100);
  assert.ok(v.flags.some(f=>f.waste));assert.ok(v.flags.some(f=>f.power));
  sites.set(3,site(3,'water_starter',300));sites.set(4,site(4,'power_starter',240));sites.set(5,site(5,'waste_starter',200));app.reset();
- v=app.update(100);assert.equal(v.demand.water.deficit,50);assert.ok(v.flags.every(f=>!f.power));assert.ok(v.flags.some(f=>f.waste));
- sites.get(3).x=120;p.roadPath=()=>({from:0,length:2,lanes:[]});app.reset();
+ v=app.update(100);assert.equal(v.demand.water.deficit,50);assert.ok(v.flags.every(f=>!f.power));assert.ok(!v.flags.some(f=>f.waste));
+ sites.get(3).x=120;app.reset();
  assert.equal(app.update(100).demand.water.deficit,0);
  d.now+=3;v=app.update(100);
  assert.ok(!v.flags.length);
@@ -89,35 +89,30 @@ test('all utility size pairs can share a boundary and three plants can line up o
  assert.ok(planBuilding(map,'power_starter',{x:199,y:36}).error);
 });
 
-test('garbage trucks follow lanes every frame without changing the pickup clock',async()=>{
- const {buildStraightCurve}=await import('../core/math-curves.js');
- const lanes=[[0,0,4,0],[4,0,4,8]].map(coords=>{
-  const curve=buildStraightCurve(...coords);return {curve,length:curve.length};
- });
- const sites=new Map([[1,site(1,'waste_starter',0)],[2,site(2,'home_starter',4,6)]]);
- const parking={roadPath:()=>({from:1,length:8,lanes})};
- for(const step of [1/30,1/3]){
-  const d={now:0},c=civicSystem(d,sites,parking,false);
-  c.update(6);
-  const truck=c.state.fleet[0];truck.to=2;
-  let prev=c.truckPoses()[0];
-  assert.equal(prev.x,1);
-  for(let i=1;i<=Math.round(5/step);i++){
-   d.now=i*step;c.update(6);
-   const saved=structuredClone(c.state),p=c.truckPoses()[0];
-   assert.deepEqual(c.state,saved);
-   assert.equal(p.id,prev.id);
-   assert.ok(Math.abs(Math.hypot(p.x-prev.x,p.y-prev.y)-1.5*step)<1e-7);
-   assert.deepEqual(c.truckPoses()[0],p);
-   prev=p;
-  }
-  assert.equal(prev.x,4);assert.equal(prev.angle,Math.PI/2);
-  d.now=5.8;
-  assert.equal(c.truckPoses()[0].y,5);
-  assert.equal(truck.from,1);
-  d.now=6.1;c.update(6);
-  assert.equal(truck.from,2);
- }
+test('a legacy collection trip is retired without losing waste history or depot workers',()=>{
+ const lots=new Map([[1,site(1,'waste_starter',0)],[2,site(2,'home_grand',10)]]);
+ const d={now:0,civic:{last:0,score:72,grace:0,sites:{2:{peak:2,trash:1.5}},fleet:[{base:1,from:1,to:2,s:1}]}};
+ const c=civicSystem(d,lots,{},false);
+ assert.deepEqual(d.civic.fleet,[]);
+ assert.equal(c.update(0).demand.waste.capacity,200);
+ assert.equal(d.civic.sites[2].trash,0);
+ assert.equal(d.civic.sites[2].peak,2);
+ assert.equal(CATALOG.waste_starter.jobs,4);
+ assert.equal(CATALOG.waste_starter.maint,25000);
+ lots.delete(1);c.reset();c.update(0);d.now=1440;
+ assert.equal(c.update(0).flags.find(f=>f.id===2).waste,true);
+ assert.equal(d.civic.sites[2].trash,1);
+});
+
+test('architecture retains four zoom bands without flicker near a threshold',async()=>{
+ const {buildingLevel}=await import('../play/andaman-world.js');
+ const level=s=>buildingLevel(s,'medium',false);
+ assert.deepEqual([2,3,5,9,15,26].map(level),[0,1,2,3,3,3]);
+ assert.equal(buildingLevel(8,'medium',false,3),3);
+ assert.equal(buildingLevel(8,'medium',false,2),2);
+ assert.equal(buildingLevel(8,'veryHigh',false),3);
+ assert.equal(buildingLevel(26,'medium',true),2);
+ assert.equal(buildingLevel(26,'low',false),1);
 });
 
 test('per-plot utility demand includes vacant homes and businesses and returns after removal',()=>{
