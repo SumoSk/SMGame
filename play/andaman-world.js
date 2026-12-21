@@ -588,7 +588,7 @@ function frontageGarden(m,t,detail){
 }
 // These building families reuse one local-space buffer per model and LOD.
 // Lights stay in world space so the street and parking atlas can be reused.
-import {utilityMesh} from './utility-mesh.js?v=r44';
+import {utilityMesh} from './utility-mesh.js?v=r44.16';
 export function campusMesh(key,lod){
  const m=new Mesh();
  if(key==='home_grand'&&lod>0){m.motion=new Mesh();if(lod>=2)m.rays=new Mesh()}
