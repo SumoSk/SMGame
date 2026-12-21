@@ -31,6 +31,7 @@ export function happinessPanel(data,en=false){
  };
  return '<div class="mood-panel" data-no-localize data-mood="'+tier+'"><h2>'+tr('ความพึงพอใจประชาชน','Resident happiness')+'</h2>'+
   '<div class="mood-summary">'+face(tier)+'<b>'+n+'%</b> '+label[i]+'</div>'+
+  (data.residentTax&&data.taxMultiplier?'<div>'+tr('ภาษีประชาชน','Resident tax')+' ×'+data.taxMultiplier.toFixed(1)+' · ฿'+Math.round(data.residentTax*data.taxMultiplier).toLocaleString('en-US')+tr(' / คน / วัน',' / resident / day')+'</div>':'')+
   '<div class="mood-scale"><i style="left:'+n+'%"></i></div><div class="mood-range"><span>0–44</span><span>45–74</span><span>75–100</span></div>'+
   (today.length?'<section data-mood="low"><h3>'+tr('ปัญหาตอนนี้','Current shortages')+'</h3>'+today.join(' · ')+'</section>':'')+
   (rows.length?'<small>'+tr('ผลเฉลี่ยต่อคนจากรอบ 06:00 ล่าสุด','Average impact per resident at the last 06:00 review')+'</small>'+

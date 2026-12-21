@@ -11,7 +11,7 @@ import {createEffects} from '../sm1/effects.js?v=r44.1';
 import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.2';
 import {verifyRoadLab} from '../sm1/account.js?v=r44.2';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r44.2';
-import {cityPanel} from '../sm1/ui.js?v=r44.7';
+import {cityPanel} from '../sm1/ui.js?v=r44.8';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r44.1';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveUnprojectHeight,perspectiveSource} from '../render/camera.js?v=roadlab26';
@@ -571,7 +571,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=r44.7', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r44.8', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);

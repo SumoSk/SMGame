@@ -396,7 +396,7 @@ test('R5 removes hotel stays even when an old save requests one',()=>{
  assert.equal(t.p.snapshot({}).accounting.invalidLots,0);
 });
 
-test('R44 resident tax is fixed even when legacy work penalties exist',()=>{
+test('Resident tax ignores individual legacy work penalties',()=>{
  const t=sim();t.advance(5);const d=t.city.data,people=[...d.people.values()].filter(c=>!c.tourist);assert.equal(people.length,6);
  // Seed recorded work outcomes to isolate the accounting boundary from traffic timing.
  people[0].workDays={0:{success:0,late:1,missed:0}};people[1].workDays={0:{success:0,late:0,missed:1}};
@@ -734,17 +734,37 @@ test('R44.7 waives only utilities for two ledger days, including across reload',
   const view=t.city.snapshot();
   assert.equal(view.maintenance,bill);
   assert.equal(view.utilityWaiver,day<2?75000:0);
-  assert.equal(view.tax,view.pop*4700);
+  assert.equal(view.tax,view.pop*Math.round(4700*view.taxMultiplier));
   assert.equal(view.net,view.tax+view.business-bill);
   t.advance(4320);
   const h=t.city.data.history[0];
   assert.equal(h.day,day);
   assert.equal(h.maintenance,bill);
-  assert.equal(h.tax,h.pop*4700);
+  assert.equal(h.tax,h.pop*Math.round(4700*h.taxMultiplier));
   assert.equal(h.net,h.tax+h.business-bill);
   const saved=t.capture();
   t=sim(map,saved);
   assert.equal(t.city.data.history[0].net,h.net);
  }
  assert.equal(t.city.snapshot().maintenance,base+75000);
+});
+
+test('R44.8 outgoing happiness applies only to resident tax across all tier boundaries',()=>{
+ for(const [score,rate,amount] of [[0,.5,2350],[19.99,.5,2350],[20,.7,3290],[39.99,.7,3290],[40,.9,4230],[59.99,.9,4230],[60,1,4700],[74.99,1,4700],[75,1.2,5640],[89.99,1.2,5640],[90,1.5,7050],[100,1.5,7050]]){
+  const t=sim();t.advance(5);
+  const d=t.city.data;
+  d.civic.score=score;d.current.businessTax=8740;
+  const preview=t.city.snapshot(),cash=d.money;
+  assert.equal(preview.taxMultiplier,rate);
+  assert.equal(preview.tax,6*amount);
+  assert.equal(preview.net,6*amount+8740-preview.maintenance);
+  t.city.advance(1440);
+  const h=d.history[0];
+  assert.equal(h.taxHappiness,score);
+  assert.equal(h.taxMultiplier,rate);
+  assert.equal(h.business,8740);
+  assert.equal(h.net,preview.net);
+  assert.equal(d.money,cash+preview.net);
+  for(const c of d.people.values())if(!c.tourist)assert.equal(c.lastTax,amount);
+ }
 });
