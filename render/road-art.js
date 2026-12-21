@@ -114,7 +114,7 @@ export function junctionArt(map,curves){
  }
  // At a skew junction the inner curb intersection is farther along the acute arms.
  // Reserve the greater of the two side distances, before sharing short edges.
- if(sm&&map.roadLab)for(const [id,list] of arms){
+ if(sm&&(map.roadLab||map.freeRoads))for(const [id,list] of arms){
   if(list.length<3||list.every(v=>armNeeds.has(v)))continue;
   oblique.add(id);
   for(const p of list){

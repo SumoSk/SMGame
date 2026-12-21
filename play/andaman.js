@@ -5,9 +5,9 @@ import {signAtlas} from './city-venues.js?v=r41.1';
 import {vehicleVisualKind,vehicleDisplayColor} from '../core/vehicle-visuals.js';
 import {fleetBatch} from '../render/fleet-selection.js?v=r31';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
-import {renderDistrict,base,markDirty} from '../render/district.js?v=roadlab28';
+import {renderDistrict,base,markDirty} from '../render/district.js?v=ground43';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r27-graphics';
-import {random,landscape,campusMesh,venueLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=roadlab29';
+import {random,landscape,campusMesh,venueLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=ground43';
 import {signalVisualGroups} from './signal-visuals.js?v=r18';
 import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r40';
 

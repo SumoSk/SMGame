@@ -1,5 +1,5 @@
 import {audioEnabled,toggleAudio,getVolume,setVolume,sound as playSound} from './city-sound.js?v=roadlab18';
-// R42.4. The map, worker and existing dialogs continue to own game actions.
+// R43. The map, worker and existing dialogs continue to own game actions.
 // Keep original controls wired (including shortcuts used by the tutorial).
 const byId=id=>document.getElementById(id);
 const paths={
@@ -90,7 +90,7 @@ export function mountHud({choose,deselect,openCategory}){
  }
  const restore=byId('hudRestore');
  restore.innerHTML=icon('eye');
- sheet.innerHTML='<header><strong></strong><button type="button" id="hudBrand">SMCITY R42.4</button>'+button('hudClose',icon('close'))+'</header><div id="hudOptions"></div>';
+ sheet.innerHTML='<header><strong></strong><button type="button" id="hudBrand">SMCITY R43</button>'+button('hudClose',icon('close'))+'</header><div id="hudOptions"></div>';
  const content=byId('hudOptions');
  const isBuild=()=>root.dataset.hud==='build';
  const showMode=mode=>{

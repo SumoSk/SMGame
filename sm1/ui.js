@@ -6,9 +6,9 @@ const tripLabel=c=>Number.isFinite(c.tripMinutes)?'เที่ยวนี้':
 import {demandRows} from './demand-rows.js?v=r16';
 import {createMayorUI} from './mayor-ui.js?v=r33';
 import {startLesson} from './lesson.js?v=r42.1';
-import {mountHud} from './hud.js?v=roadlab18';
+import {mountHud} from './hud.js?v=ground43';
 import {CATALOG} from '../core/catalog.js';
-import {retiredKind,quota,clock,landPrice} from '../play/city-rules.js?v=roadlab2';
+import {retiredKind,quota,clock,landPrice} from '../play/city-rules.js?v=ground43';
 const $=id=>document.getElementById(id),fmt=n=>Math.round(n).toLocaleString('th-TH'),money=n=>Number.isFinite(n)?'฿'+fmt(n):'—',escapeSaveText=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KINDS=Object.fromEntries(Object.entries({home:'บ้าน',hotel:'โรงแรม',office:'สำนักงาน',factory:'โรงงาน',shop:'ร้านค้า',restaurant:'ร้านอาหาร',mall:'ห้าง',park:'สวน',pub:'ผับ',casino:'คาสิโน',civic:'พื้นที่เดิม'}).map(([key,name])=>[key,{name}]));
 const ROADS={small:{name:'ถนนเล็ก',lanes:2,cost:50},medium:{name:'ถนนกลาง',lanes:4,cost:150},large:{name:'ถนนใหญ่',lanes:8,cost:600}};

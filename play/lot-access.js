@@ -1,7 +1,7 @@
 import {homeAccess} from './home-frontage.js?v=roadlab18';
 import {CATALOG} from '../core/catalog.js';
 import {gates} from '../core/plots.js?v=gw4ghost';
-import {roadFootprints,plotTouchesRoad} from './grid.js?v=roadlab28';
+import {roadFootprints,plotTouchesRoad} from './grid.js?v=ground43';
 
 export function lotCorners(l){
  const t=CATALOG[l.key],c=Math.cos(l.angle),s=Math.sin(l.angle),w=t.plotWidth/2,h=t.plotHeight/2;
@@ -9,7 +9,10 @@ export function lotCorners(l){
 }
 export function lotRoadOverlap(l,fp){
  const t=CATALOG[l.key],c=Math.cos(l.angle),s=Math.sin(l.angle);
- const local=fp.map(f=>{const points=f.points.map(([x,y])=>[(x-l.x)*c+(y-l.y)*s,-(x-l.x)*s+(y-l.y)*c]);return {...f,points,left:Math.min(...points.map(p=>p[0])),right:Math.max(...points.map(p=>p[0])),top:Math.min(...points.map(p=>p[1])),bottom:Math.max(...points.map(p=>p[1]))};});
+ // Reject distant polygons before rotating their vertices into lot space.
+ const w=(Math.abs(c)*t.plotWidth+Math.abs(s)*t.plotHeight)/2;
+ const h=(Math.abs(s)*t.plotWidth+Math.abs(c)*t.plotHeight)/2;
+ const local=fp.filter(f=>!(f.right<l.x-w||f.left>l.x+w||f.bottom<l.y-h||f.top>l.y+h)).map(f=>{const points=f.points.map(([x,y])=>[(x-l.x)*c+(y-l.y)*s,-(x-l.x)*s+(y-l.y)*c]);return {...f,points,left:Math.min(...points.map(p=>p[0])),right:Math.max(...points.map(p=>p[0])),top:Math.min(...points.map(p=>p[1])),bottom:Math.max(...points.map(p=>p[1]))};});
  return plotTouchesRoad(-t.plotWidth/2,-t.plotHeight/2,t.plotWidth,t.plotHeight,local);
 }
 export function lotsOverlap(a,b){
@@ -46,7 +49,7 @@ export function roadEditLotError(before,after,geometry=null){
  for(const l of after.lots){
   if(!ids.has(l.edge))return 'ถนนนี้เชื่อมกับอาคารอยู่ · เว้นจุดเชื่อมหน้าอาคาร';
   const r=lotRect(l);
-  if(after.roadLab?lotRoadOverlap(l,fp):plotTouchesRoad(r.x,r.y,r.width,r.height,fp))return 'ถนนทับพื้นที่อาคาร';
+  if((after.roadLab||after.freeRoads)?lotRoadOverlap(l,fp):plotTouchesRoad(r.x,r.y,r.width,r.height,fp))return 'ถนนทับพื้นที่อาคาร';
   // Protect the driveway corridor against a separate road; host is permitted.
   const g=curbGates(l),n={x:-Math.sin(l.angle),y:Math.cos(l.angle)};
   for(const [key,p] of Object.entries(g)){

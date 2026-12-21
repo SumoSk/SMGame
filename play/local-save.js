@@ -1,4 +1,4 @@
-import {frontageRuns} from './home-frontage.js';
+import {frontageRuns,homeAccess} from './home-frontage.js';
 import {validGateSave} from './city-gate.js?v=r14';
 import {validDecorationState} from '../sm1/decoration.js';
 import {createVehiclesSoA,createOccupancyPool,MAX_VEHICLES} from '../core/traffic-kernel.js?v=gw4ghost';
@@ -18,14 +18,17 @@ export function validateCitySave(v){
  if(![1,2].includes(v?.version)||!Number.isFinite(v.seconds)||v.seconds<0||
     !Number.isSafeInteger(Math.floor(v.seconds*30))||![1,2,5,10].includes(v.speed))return false;
  const m=v.map,c=v.camera;
- if(m?.roadLab===true||v.management?.roadLab===true||m?.edges?.some?.(e=>e?.controlPoints)||m?.lots?.some?.(l=>l?.labGates))return false;
+ const free=m?.freeRoads===true;
+ if((m?.freeRoads!==undefined&&typeof m.freeRoads!=='boolean')||m?.roadLab||v.management?.roadLab)return false;
+ if(free&&[m.labNextNode,m.labNextEdge].some(id=>id!==undefined&&!validId(id)))return false;
  if(m?.roadStyle!=='smcity'||!validDecorationState(m)||![m.nodes,m.edges,m.lots].every(a=>Array.isArray(a)&&a.length<=100000))return false;
  if(![c?.center?.x,c?.center?.y,c?.scale,c?.yaw,c?.tilt].every(Number.isFinite)||
     !Number.isSafeInteger(Math.trunc(c.center.x))||!Number.isSafeInteger(Math.trunc(c.center.y))||
     c.scale<.00001||c.scale>MAX_CITY_SCALE||c.tilt<MIN_CITY_TILT||c.tilt>MAX_CITY_TILT)return false;
  const nodes=new Map(),positions=new Set(),edges=new Map(),pairs=new Set(),used=new Set(),lots=new Set();
  for(const n of m.nodes){
-  if(!validId(n?.id)||nodes.has(n.id)||!Number.isInteger(n.x)||!Number.isInteger(n.y)||
+  if(!validId(n?.id)||nodes.has(n.id)||(n.elevation??0)!==0||
+     !(free?Number.isFinite(n.x)&&Number.isFinite(n.y):Number.isInteger(n.x)&&Number.isInteger(n.y))||
      n.x<bounds[0]||n.x>bounds[1]||n.y<bounds[2]||n.y>bounds[3])return false;
   const pos=n.x+','+n.y;if(positions.has(pos))return false;
   nodes.set(n.id,n);positions.add(pos);
@@ -33,9 +36,14 @@ export function validateCitySave(v){
  const entrance=nodes.get(1);
  if(entrance?.x!==195||entrance.y!==-8)return false;
  for(const e of m.edges){
-  if(!validId(e?.id)||edges.has(e.id)||!sizes.includes(e.roadType))return false;
+  if(!validId(e?.id)||edges.has(e.id)||(!sizes.includes(e.roadType)&&!(free&&e.roadType==='oneway'))||(e.elevation??0)!==0)return false;
   const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);
-  if(!a||!b||a===b||(a.x!==b.x&&a.y!==b.y)||Math.abs(a.x-b.x)+Math.abs(a.y-b.y)<3)return false;
+  if(!a||!b||a===b||(!free&&a.x!==b.x&&a.y!==b.y))return false;
+  if(e.controlPoints){
+   const {c1x,c1y,c2x,c2y}=e.controlPoints;
+   if(!free||a.id===1||b.id===1||![c1x,c1y,c2x,c2y].every(Number.isFinite)||
+      Math.hypot(c1x-a.x,c1y-a.y)>241||Math.hypot(c2x-b.x,c2y-b.y)>241)return false;
+  }else if(Math.hypot(a.x-b.x,a.y-b.y)<3-1e-7)return false;
   const pair=Math.min(a.id,b.id)+':'+Math.max(a.id,b.id);
   if(pairs.has(pair))return false;
   pairs.add(pair);edges.set(e.id,e);used.add(a.id);used.add(b.id);
@@ -46,10 +54,23 @@ export function validateCitySave(v){
   if(!validId(l?.id)||lots.has(l.id)||typeof l.key!=='string'||!Object.hasOwn(CATALOG,l.key)||!edges.has(l.edge))return false;
   if(![l.x,l.y,l.angle,l.frontageGap,l.portalGap].every(Number.isFinite)||
      l.x<bounds[0]||l.x>bounds[1]||l.y<bounds[2]||l.y>bounds[3]||
-     ![0,Math.PI/2,Math.PI,3*Math.PI/2].includes(l.angle)||
+     (!free&&(![0,Math.PI/2,Math.PI,3*Math.PI/2].includes(l.angle)||l.labGates))||
      l.frontageGap<0||l.frontageGap>2||l.portalGap<0||l.portalGap>2||
      l.capacity!==CATALOG[l.key].parkingCapacity||!Number.isInteger(l.parked)||l.parked<0||l.parked>l.capacity)return false;
   const road=edges.get(l.edge),a=nodes.get(road.startNodeId),b=nodes.get(road.endNodeId);
+  if(free&&(road.controlPoints||a.x!==b.x&&a.y!==b.y)){
+   runs??=frontageRuns(m.edges,nodes);
+   const bound=homeAccess(l,CATALOG[l.key],road,nodes,runs.get(l.edge),()=>0);
+   if(!bound||![l.curbEntry,l.curbExit].every(Number.isFinite)||l.curbExit-l.curbEntry<.9)return false;
+   if(road.controlPoints){
+    for(const k of ['entry','exit']){
+     const g=l.labGates?.[k],expected=bound.labGates[k];
+     if(!Number.isFinite(g?.x)||!Number.isFinite(g?.y)||Math.hypot(g.x-expected.x,g.y-expected.y)>.001)return false;
+    }
+   }else if(l.labGates||Math.abs(Math.sin(l.angle-Math.atan2(b.y-a.y,b.x-a.x)))>1e-6)return false;
+   lots.add(l.id);continue;
+  }
+  if(l.labGates||![0,Math.PI/2,Math.PI,3*Math.PI/2].includes(l.angle))return false;
   const vertical=a.x===b.x,along=vertical?'y':'x';
   const half=CATALOG[l.key].plotWidth/2;
   if(vertical!==(l.angle===Math.PI/2||l.angle===3*Math.PI/2))return false;
@@ -161,11 +182,12 @@ function validPlayState(v){
  if(net.nodes.size!==v.map.nodes.length||net.edges.size!==v.map.edges.length||
     p.lots.size!==v.map.lots.length+(v.management?.gateVersion===1?2:0)||net.portals.size!==p.lots.size||!validGateSave(v))return false;
  for(const n of v.map.nodes){
-  const saved=net.nodes.get(n.id);if(saved?.x!==n.x||saved.y!==n.y)return false;
+  const saved=net.nodes.get(n.id);if(saved?.x!==n.x||saved.y!==n.y||(saved.elevation??0)!==0)return false;
  }
  for(const e of v.map.edges){
   const saved=net.edges.get(e.id);
-  if(saved?.startNodeId!==e.startNodeId||saved.endNodeId!==e.endNodeId||saved.roadType!==e.roadType)return false;
+  if(saved?.startNodeId!==e.startNodeId||saved.endNodeId!==e.endNodeId||saved.roadType!==e.roadType||
+     ['c1x','c1y','c2x','c2y'].some(k=>saved.controlPoints?.[k]!==e.controlPoints?.[k]))return false;
  }
  return v.map.lots.every(l=>{
   const f=p.lots.get(l.id),portal=net.portals.get(l.id);

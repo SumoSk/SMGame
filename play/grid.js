@@ -1,7 +1,7 @@
 // A plot cell spans [x,x+1] × [y,y+1]. Roads run along its boundaries.
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
 import {buildStraightCurve,buildArcTable,evalCurve} from '../core/math-curves.js?v=gw4ghost';
-import {junctionArt,terminalArc} from '../render/road-art.js?v=roadlab28';
+import {junctionArt,terminalArc} from '../render/road-art.js?v=ground43';
 
 export function gridPoint(p) {
   return {x:Math.round(p.x),y:Math.round(p.y)};
@@ -41,7 +41,7 @@ export function roadFootprints(map) {
     const c=curves.get(e.id);if(!c||c.length<EPS)continue;
     const [lo,hi]=trims.get(e.id)||[0,c.length],r=halfRoad(e.roadType)+CURB;
     // Allow for the model base and the chord error on the inside of a curve.
-    const margin=(map.roadLab&&e.controlPoints) ? .08 : 0;
+    const margin=((map.roadLab||map.freeRoads)&&e.controlPoints) ? .08 : 0;
     const at=(d,o)=>{const p=evalCurve(c,d,{});return [p.x-p.dy*o,p.y+p.dx*o];};
     if(hi>lo){const n=c.kind==='straight'?1:Math.max(8,Math.min(512,Math.ceil((hi-lo)/.35)));const points=[];for(let i=0;i<=n;i++)points.push(at(lo+(hi-lo)*i/n,r+margin));for(let i=n;i>=0;i--)points.push(at(lo+(hi-lo)*i/n,-r-margin));result.push({...footprintPolygon(points,e.id),startTrim:lo,endTrim:c.length-hi});}
   }

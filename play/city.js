@@ -8,30 +8,30 @@ import {floatPlacement} from './ui-layout.js?v=1';
 import {focusPoint,followCenter,drawFleet} from './f1-view.js?v=r33.3';
 import {createMoodOverlay} from './mood-overlay.js?v=r33.2';
 import {createEffects} from '../sm1/effects.js?v=r42';
-import {setupCloud,creatorActivity} from '../sm1/account.js?v=roadlab6';
-import {verifyRoadLab} from '../sm1/account.js?v=roadlab6';
-import {downloadBackup,openBackup} from '../sm1/backup.js?v=r37';
-import {cityPanel} from '../sm1/ui.js?v=roadlab18';
+import {setupCloud,creatorActivity} from '../sm1/account.js?v=ground43';
+import {verifyRoadLab} from '../sm1/account.js?v=ground43';
+import {downloadBackup,openBackup} from '../sm1/backup.js?v=ground43';
+import {cityPanel} from '../sm1/ui.js?v=ground43';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r26-mayor';
-import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=roadlab12';
+import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=ground43';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveUnprojectHeight,perspectiveSource} from '../render/camera.js?v=roadlab26';
 import {coast} from './phuket-coast.js?v=island4';
 import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
-import { markDirty } from '../render/district.js?v=roadlab28';
+import { markDirty } from '../render/district.js?v=ground43';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=roadlab28';
-import {demolitionTarget,planDemolition} from './demolition.js?v=roadlab28';
-import {lotRect,lotCorners} from './lot-access.js?v=roadlab28';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=ground43';
+import {demolitionTarget,planDemolition} from './demolition.js?v=ground43';
+import {lotRect,lotCorners} from './lot-access.js?v=ground43';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
 import {buildStraightCurve,evalCurve} from '../core/math-curves.js?v=gw4ghost';
-import {signalSites,junctionArt} from '../render/road-art.js?v=roadlab28';
+import {signalSites,junctionArt} from '../render/road-art.js?v=ground43';
 
 import {CATALOG,lotSlots} from '../core/catalog.js';
 import {point} from '../core/plots.js?v=gw4ghost';
-import {roadFootprints} from './grid.js?v=roadlab28';
-import {planBuilding,lotPortal} from './buildings.js?v=roadlab28';
-import {takeCloudSave} from './local-save.js?v=roadlab8';
+import {roadFootprints} from './grid.js?v=ground43';
+import {planBuilding,lotPortal} from './buildings.js?v=ground43';
+import {takeCloudSave} from './local-save.js?v=ground43';
 import {unpackCity} from './cloud-codec.js?v=r15';
 function labStorage(mode,blob){
  return new Promise((resolve,reject)=>{
@@ -51,35 +51,47 @@ if(roadLab){
  const exit=document.createElement('button');exit.textContent='ROAD LAB · กลับเกมหลัก';exit.style.cssText='position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);z-index:10000;background:#6d4218;color:white;border:1px solid #ffc36a;border-radius:8px;padding:8px;font:inherit';
  const leave=()=>{const u=new URL(location.href);u.searchParams.delete('roadlab');location.replace(u.href);};
  exit.onclick=()=>{if(confirm('ออกจากห้องทดลอง? การเปลี่ยนแปลงหลังเซฟล่าสุดจะหายไป'))leave();};
+ window.addEventListener('storage',e=>{if(e.key==='smcity2.session.v1'||e.key===null)leave();});
  document.body.append(exit);
+}
+{
  labTools=document.createElement('section');labTools.id='lab-road-tools';labTools.className='hud-glass';labTools.dataset.noLocalize='';labTools.hidden=true;labTools.setAttribute('aria-label','เครื่องมือวาดถนน');
  labTools.style.cssText='display:none;align-items:center;justify-content:safe center;gap:4px;padding:5px;min-width:0;box-sizing:border-box;max-width:100%;overflow-x:auto;pointer-events:auto;';
  const buttons=[];
- const sync=()=>{for(const {button,active} of buttons){const on=active();button.setAttribute('aria-pressed',String(on));button.style.background=on?'#267a8b':'transparent';button.style.color=on?'white':'inherit';}};
+ let bendSize=.3;
+ const strength=document.createElement('input');
+ strength.type='range';strength.min='10';strength.max='50';strength.step='5';strength.value='30';
+ strength.setAttribute('aria-label',window.SMCityLanguage?.get()==='en'?'Curvature':'ความโค้ง');strength.style.cssText='width:76px;flex:none';
+ strength.oninput=()=>{if(confirmation||staged){strength.value=String(bendSize*100);return;}
+   bendSize=Number(strength.value)/100;labBend=Math.sign(labBend)*bendSize;preview=null;};
+ const sync=()=>{strength.hidden=!labBend||labBend===2;for(const {button,active} of buttons){const on=active();button.setAttribute('aria-pressed',String(on));button.style.background=on?'#267a8b':'transparent';button.style.color=on?'white':'inherit';}};
  const tool=(id,label,svg,active,action)=>{
+  if(window.SMCityLanguage?.get()==='en')label=({free:'Free',left:'Left curve',right:'Right curve',ring:'Circle',two:'Two-way',one:'One-way'})[id]||label;
   const button=document.createElement('button');button.type='button';button.id='lab-road-'+id;button.title=label;button.setAttribute('aria-label',label);
   button.style.cssText='display:flex;flex:0 0 auto;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:42px;min-height:42px;border:1px solid #82949a55;border-radius:7px;padding:3px 5px;font:inherit;font-size:10px;cursor:pointer;touch-action:manipulation';
   button.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+svg+'</svg><span>'+label+'</span>';
   button.onclick=()=>{if(!building||staged||confirmation)return;cancelConfirmation();roadDrag=null;action();sync();};buttons.push({button,active});labTools.append(button);
  };
  tool('free','อิสระ','<path d="M4 20L20 4M4 15v5h5M15 4h5v5"/>',()=>labBend===0,()=>{labBend=0;});
- tool('left','โค้งซ้าย','<path d="M5 20Q5 5 20 5M15 2l5 3-3 5"/>',()=>labBend===.3,()=>{labBend=.3;});
- tool('right','โค้งขวา','<path d="M4 5Q19 5 19 20M14 16l5 4 3-5"/>',()=>labBend===-.3,()=>{labBend=-.3;});
+ tool('left','โค้งซ้าย','<path d="M5 20Q5 5 20 5M15 2l5 3-3 5"/>',()=>labBend===bendSize,()=>{labBend=bendSize;});
+ tool('right','โค้งขวา','<path d="M4 5Q19 5 19 20M14 16l5 4 3-5"/>',()=>labBend===-bendSize,()=>{labBend=-bendSize;});
+ labTools.append(strength);
  tool('ring','วงเวียน','<circle cx="12" cy="12" r="8"/><path d="M12 4l4 3-4 3M12 20l-4-3 4-3"/>',()=>labBend===2,()=>{labBend=2;});
  tool('two','สองทาง','<path d="M4 8h16l-4-4M20 16H4l4 4"/>',()=>!labOneWay&&labBend!==2,()=>{labOneWay=false;if(labBend===2)labBend=0;});
- tool('one','วันเวย์','<path d="M4 8h16l-4-4M4 16h16l-4-4"/>',()=>labOneWay||labBend===2,()=>{labOneWay=true;});
+ tool('one','วันเวย์','<path d="M4 8h16l-4-4M4 16h16l-4-4"/>',()=>labOneWay||labBend===2,()=>{labOneWay=true;if(labBend===2)labBend=0;});
  const levelSelect=(id,label,change)=>{
   const wrap=document.createElement('label');wrap.style.cssText='display:flex;flex:0 0 auto;flex-direction:column;font-size:10px;gap:2px';
   wrap.textContent=label;const select=document.createElement('select');select.id=id;select.setAttribute('aria-label',label);
   for(let n=-3;n<=3;n++){const o=document.createElement('option');o.value=n;o.textContent=n===0?'พื้นดิน':(n>0?'+':'')+(n*5)+' ม.';select.append(o);}
   select.value='0';select.onchange=()=>{if(staged||confirmation){select.value=String(id.endsWith('start')?labStartLevel:labEndLevel);return;}change(Number(select.value));preview=null;};wrap.append(select);labTools.append(wrap);
  };
- levelSelect('lab-level-start','ต้นทาง',n=>{labStartLevel=n;cancelConfirmation();roadDrag=null;});
- levelSelect('lab-level-end','ปลายทาง',n=>{labEndLevel=n;hover=null;});
+ if(roadLab)levelSelect('lab-level-start','ต้นทาง',n=>{labStartLevel=n;cancelConfirmation();roadDrag=null;});
+ if(roadLab)levelSelect('lab-level-end','ปลายทาง',n=>{labEndLevel=n;hover=null;});
  sync();document.getElementById('hudDeck').prepend(labTools);
+}
+if(roadLab){
  const save=document.createElement('button');save.type='button';save.textContent='บันทึกห้องทดลอง';save.style.cssText=exit.style.cssText+';top:calc(env(safe-area-inset-top,0px) + 80px);';
  save.onclick=async()=>{save.disabled=true;try{await openCloud();}finally{save.disabled=false;}};document.body.append(save);
- window.addEventListener('storage',e=>{if(e.key==='smcity2.session.v1'||e.key===null)leave();});
 }
 const gameBootKey=Symbol.for('smcity2.active-game');
 if(globalThis[gameBootKey])throw Error('SM City is already running in this page');
@@ -97,7 +109,8 @@ let map = savedCity?.map||starterCity();if(roadLab)map={...map,roadLab:true};els
 // the compact geometry immediately. Preserve an active simulation byte for
 // byte until the next edit, which already needs a network rebuild.
 let deferredRoads=null;
-if(savedCity&&!roadLab){
+map={...map,freeRoads:true};
+if(savedCity&&!roadLab&&!savedCity.map.freeRoads){
   const compact=compactRoads(map);
   if(compact.ops?.length){
     if(savedCity.version===2)deferredRoads={map,ops:compact.ops};
@@ -214,7 +227,7 @@ function graphicsFailed(error){
   graphicsMessage.textContent='Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2 หรือโหลดใหม่';
   graphicsRetry.hidden=false;graphicsStatus.hidden=false;const el=get('engine-error');el.hidden=false;el.textContent=graphicsMessage.textContent;
 }
-import('./andaman.js?v=roadlab29').then(({andaman})=>{
+import('./andaman.js?v=ground43').then(({andaman})=>{
   islandView=andaman(canvas);
   if(!islandView)throw Error('WebGL 2 unavailable');
   islandView.setQuality(graphicQuality);
@@ -414,7 +427,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=roadlab22', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=ground43', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -560,7 +573,7 @@ function render(now) {
   const cars=collectCars({...v,w:needed.w,h:needed.h,ox:v.ox-needed.x,oy:v.oy-needed.y},now);
   try{
     islandView.frame(renderMap,planned?planned.curves:curves,v,center,dpr,cars,
-      building||deleting||lotMode,showGrid||(!roadLab&&(building||deleting)),engine.getRenderViews().signals,sites,office.data?.signals, !landMode,minute,now,paused||office.open||cloud.open||effects.open||!!staged,reduceLights);
+      building||deleting||lotMode,showGrid||(!map.freeRoads&&(building||deleting)),engine.getRenderViews().signals,sites,office.data?.signals, !landMode,minute,now,paused||office.open||cloud.open||effects.open||!!staged,reduceLights);
     ctx.resetTransform();ctx.clearRect(0,0,width,height);
     // Air and warp cars are already rendered by islandView; no oversized progress rings.
     if(moodVisible&&!landMode){
@@ -601,7 +614,7 @@ function rebuildRoads() {
   }
   lotFootprints=roadFootprints(map);
   heatGeometry=map.edges.map(e=>{
-    if(roadLab&&e.controlPoints){
+    if(map.freeRoads&&e.controlPoints){
       const c=curves.get(e.id),r=halfRoad(e.roadType)*.80,n=Math.max(8,Math.min(96,Math.ceil(c.length))),left=[],right=[];
       for(let i=0;i<=n;i++){const p=evalCurve(c,c.length*i/n,{});left.push({x:p.x-p.dy*r,y:p.y+p.dx*r});right.push({x:p.x+p.dy*r,y:p.y-p.dx*r});}
       return {id:e.id,points:left.concat(right.reverse())};
@@ -610,7 +623,7 @@ function rebuildRoads() {
   preview=null;markDirty();const art=junctionArt(map,curves);sites=signalSites(map,curves,art);signalBounds=junctionBounds(art);
 }
 function project(p,v) {if(topDown)return {...projectGround(p.x,p.y,v.ox,v.oy,v.scale,v.tilt,v.yaw),depth:1};return perspectiveProject(p.x,p.y,roadLab?(p.elevation||0)/8:0,v.w,v.h,v.ox,v.oy,v.scale,v.tilt,v.yaw);}
-function laneType(){return roadLab&&(labOneWay||labBend===2)?'oneway':readLane();}
+function laneType(){return map.freeRoads&&(labOneWay||labBend===2)?'oneway':readLane();}
 function worldLine(a,b,v,color,width=1){
   const p=project(a,v),q=project(b,v);if(p.depth<=0||q.depth<=0)return;
   ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
@@ -690,7 +703,7 @@ function drawGuide(v,dpr,cars) {
       if(!confirmation&&(preview?.point!==hover||preview?.scale!==scale))
         preview={point:hover,scale,target:demolitionTarget(map,hover,Math.min(1,7/scale))};
       const {edge,range,error,lots}=confirmation?.plan.target||preview.target;
-      if(roadLab&&edge&&!range.bridge){labGhostArc(range.a,range.b,edge.controlPoints,edge.roadType,v,error?'#e5ad42':'#d84949');}
+      if(map.freeRoads&&edge&&!range.bridge){labGhostArc(range.a,range.b,edge.controlPoints,edge.roadType,v,error?'#e5ad42':'#d84949');}
       else if(edge?.controlPoints&&!range.bridge){
         const c=edgeCurve(edge,range.a,range.b),r=halfRoad(edge.roadType)+.19,n=Math.max(8,Math.min(96,Math.ceil(c.length))),points=[];
         for(const side of [1,-1])for(let i=0;i<=n;i++){const p=evalCurve(c,c.length*(side===1?i:n-i)/n,{});points.push({x:p.x-p.dy*r*side,y:p.y+p.dx*r*side});}
@@ -698,7 +711,7 @@ function drawGuide(v,dpr,cars) {
       }else if(edge)ghost(range.a,range.b,edge.roadType,v,error?'#e5ad42':'#d84949');
       for(const lot of lots||[]){
         const {x,y,width:w,height:h}=lotRect(lot);
-        worldPolygon(roadLab?lotCorners(lot).map(([x,y])=>({x,y})):[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}],v,'#e64b4b66','#d84949');
+        worldPolygon(map.freeRoads?lotCorners(lot).map(([x,y])=>({x,y})):[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}],v,'#e64b4b66','#d84949');
       }
     }
     ctx.restore();return;
@@ -719,14 +732,14 @@ function drawGuide(v,dpr,cars) {
       const plan=preview.plan;
       if(plan.error){
          const start=hover.sourceJoin||anchor;
-         if(roadLab)labGhost(start,hover,type,v,'#d84949');else{ghost(start,hover,type,v,'#d84949',true);ghost(start,hover,type,v,'#d84949');}
+         if(map.freeRoads)labGhost(start,hover,type,v,'#d84949');else{ghost(start,hover,type,v,'#d84949',true);ghost(start,hover,type,v,'#d84949');}
          if(hover.sourceJoin){const e=map.edges.find(e=>e.id===hover.sourceJoin.edgeId);if(e)ghost(anchor,start,e.roadType,v,'#d84949',true);}
          if(hover.terminalJoin){const n=map.nodes.find(n=>n.id===hover.terminalJoin.nodeId),e=map.edges.find(e=>e.id===hover.terminalJoin.edgeId);if(n&&e)ghost(n,hover,e.roadType,v,'#d84949',true);}
        }
       else {
         // The actual planned topology is painted by the same renderer as the final map.
          if(roadLab&&((anchor.elevation||0)<0||(hover.elevation||0)<0))labGhost(anchor,hover,type,v,'#57b8e6');
-         if(preview.quoteError){if(roadLab)labGhost(anchor,hover,type,v,'#d84949');else ghost(hover.sourceJoin||anchor,hover,type,v,'#d84949');if(plan.extraRoad)ghost(plan.extraRoad.a,plan.extraRoad.b,plan.extraRoad.type,v,'#d84949');}
+         if(preview.quoteError){if(map.freeRoads)labGhost(anchor,hover,type,v,'#d84949');else ghost(hover.sourceJoin||anchor,hover,type,v,'#d84949');if(plan.extraRoad)ghost(plan.extraRoad.a,plan.extraRoad.b,plan.extraRoad.type,v,'#d84949');}
         for(const end of [plan.start||anchor,plan.end||hover]){
           const p=project(end,v);if(p.depth<=0)continue;
           ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fillStyle='#76d497';ctx.fill();
@@ -739,10 +752,10 @@ function drawGuide(v,dpr,cars) {
   ctx.restore();
 }
 function roadPreviewKey(a,b,type){return [a.x,a.y,b.x,b.y,type,labBend,a.elevation||0,b.elevation||0,b.terminalJoin?.edgeId,b.terminalJoin?.nodeId,b.sourceJoin?.edgeId,b.sourceJoin?.nodeId,b.sourceJoin?.x,b.sourceJoin?.y,b.hitNode].join('/');}
-function roadAction(plan,a,b,type){return {a:plan.start||a,b:plan.end||b,type,length:plan.addedLength,...(plan.extraRoad?{extra:plan.extraRoad}:{})};}
+function roadAction(plan,a,b,type){return {a:plan.start||a,b:plan.end||b,type,length:plan.addedLength,bend:labBend,...(plan.extraRoad?{extra:plan.extraRoad}:{})};}
 function makePreview(key,a,b,type){
   const elevated=roadLab&&((a.elevation||0)!==0||(b.elevation||0)!==0);
-  const plan=roadLab?(labBend===2?(elevated?{error:'วงเวียนรองรับเฉพาะพื้นดิน'}:planLabRoundabout(map,a,b)):elevated?planLabElevatedRoad(map,a,b,type,(a.elevation||0)/5,(b.elevation||0)/5,8,labBend):labBend?planLabCurve(map,a,b,type,labBend):planLabRoad(map,a,b,type)):planSnappedRoad(map,a,b,type);
+  const plan=map.freeRoads?(labBend===2?(elevated?{error:'วงเวียนรองรับเฉพาะพื้นดิน'}:planLabRoundabout(map,a,b)):elevated?planLabElevatedRoad(map,a,b,type,(a.elevation||0)/5,(b.elevation||0)/5,8,labBend):labBend?planLabCurve(map,a,b,type,labBend):planLabRoad(map,a,b,type)):planSnappedRoad(map,a,b,type);
   if(plan.error)return {key,plan};
   const nodes=new Map(plan.map.nodes.map(n=>[n.id,n])),cs=new Map();
   for(const e of plan.map.edges){
@@ -778,13 +791,13 @@ function cancelConfirmation(clear=true){
 function requestConstruction(end){
   const type=laneType(),key=roadPreviewKey(anchor,end,type);
   if(preview?.key!==key)preview=makePreview(key,anchor,end,type);
-  if(preview.plan.error){sound('deny');hover=end;hint.textContent=preview.plan.error;return false;}
+  if(preview.plan.error){sound('deny');hover=end;notifySave(preview.plan.error);hint.textContent=preview.plan.error;return false;}
   const plan=preview.plan;
   const road=roadAction(plan,anchor,end,type);
   const q=quote({road},office.data);
-  if(q.error){sound('deny');hint.textContent=q.error;return false;}
+  if(q.error){sound('deny');notifySave(q.error);hint.textContent=q.error;return false;}
   sound('snap');hover=end;confirmation={plan,end,type,road};
-  confirmText.textContent='ถนน '+({small:2,medium:4,large:8,oneway:2}[type])+' เลน · '+(roadLab?Number((plan.addedLength+(plan.extraRoad?.length||0)).toFixed(2)):(plan.addedLength+(plan.extraRoad?.length||0)))+' ช่อง · '+money(q.cost);
+  confirmText.textContent='ถนน '+({small:2,medium:4,large:8,oneway:2}[type])+' เลน · '+(map.freeRoads?Number((plan.addedLength+(plan.extraRoad?.length||0)).toFixed(2)):(plan.addedLength+(plan.extraRoad?.length||0)))+' ช่อง · '+money(q.cost);
   confirmPoint=plan.end||end;office.confirm('สร้างถนน',confirmText.textContent,()=>confirmYes.click(),()=>cancelConfirmation());hint.textContent='ตรวจแนวถนน แล้วกดสร้างหรือยกเลิก';
   return true;
 }
@@ -813,8 +826,8 @@ function setMode(mode) {
   }
   lotMode=mode==='lot';catalog.hidden=!lotMode;lotButton.setAttribute('aria-pressed',String(lotMode));
   building=mode==='build';deleting=mode==='erase';anchor=hover=preview=null;
-  if(labTools){labTools.hidden=!(building||deleting);labTools.style.display=building||deleting?'flex':'none';for(const b of labTools.querySelectorAll('button'))b.disabled=!building;
-    labTools.querySelector('#lab-level-end').disabled=deleting;
+  if(labTools){labTools.hidden=!(building||roadLab&&deleting);labTools.style.display=building||roadLab&&deleting?'flex':'none';for(const b of labTools.querySelectorAll('button'))b.disabled=!building;
+    if(roadLab)labTools.querySelector('#lab-level-end').disabled=deleting;
     if(deleting)labTools.scrollLeft=labTools.scrollWidth;else labTools.scrollLeft=0;}
   build.setAttribute('aria-pressed',String(building));erase.setAttribute('aria-pressed',String(deleting));
   get('erase-shortcut').setAttribute('aria-pressed',String(deleting));
@@ -878,7 +891,7 @@ canvas.addEventListener('wheel',e=>{
 
 function target(x,y) {
   const p=world(x,y,roadLab?(anchor?labEndLevel:labStartLevel)*5:0),radius=Math.min(4,12/scale);
-  return roadLab?(labBend===2?{x:Math.round(p.x*64)/64,y:Math.round(p.y*64)/64,elevation:(anchor?labEndLevel:labStartLevel)*5}:snapLabRoad(map,p,(anchor?labEndLevel:labStartLevel)*5)):anchor?snapRoadTarget(map,anchor,p,radius):snap(map,p,radius);
+  return map.freeRoads?(labBend===2?{x:Math.round(p.x*64)/64,y:Math.round(p.y*64)/64,elevation:(anchor?labEndLevel:labStartLevel)*5}:snapLabRoad(map,p,(anchor?labEndLevel:labStartLevel)*5)):anchor?snapRoadTarget(map,anchor,p,radius):snap(map,p,radius);
 }
 function clearSignalHover(){
  if(hoveredSignal!==null){hoveredSignal=null;canvas.style.removeProperty('cursor');}
@@ -1005,8 +1018,10 @@ canvas.onpointerdown=e=>{
   if(e.button===0&&!e.shiftKey&&['treeRow','treeBrush'].includes(decorTool)&&!staged){sound('penDown');decorDrag={id:e.pointerId,start:world(e.clientX,e.clientY)};}
   if(e.button===0&&!e.shiftKey&&lotMode&&lotKey&&!staged){sound('equip');lotDrag=e.pointerId;lotLocked=false;lotConfirm.hidden=true;previewLot(e.clientX,e.clientY);}
   if(e.button===0&&!e.shiftKey&&building&&ready&&!staged&&!confirmation){
-    const start=roadLab?snapLabRoad(map,world(e.clientX,e.clientY,labStartLevel*5),labStartLevel*5):snap(map,world(e.clientX,e.clientY),Math.min(4,12/scale)),origin=anchor||start;
-    if(onIsland(origin)){sound('penDown');roadDrag={id:e.pointerId,start,previous:anchor};anchor=origin;hover=roadDrag.previous?target(e.clientX,e.clientY):null;preview=null;}
+    const raw=world(e.clientX,e.clientY,labStartLevel*5);
+    const start=labBend===2?{x:Math.round(raw.x*64)/64,y:Math.round(raw.y*64)/64,elevation:labStartLevel*5}:snapLabRoad(map,raw,labStartLevel*5),origin=anchor||start;
+    if(!onIsland(origin)){notifySave('เลือกจุดเริ่มถนนบนเกาะ');return;}
+    sound('penDown');roadDrag={id:e.pointerId,start,previous:anchor};anchor=origin;hover=roadDrag.previous?target(e.clientX,e.clientY):null;preview=null;
   }
 };
 canvas.onpointermove=e=>{
@@ -1122,10 +1137,10 @@ function previewLot(x,y){
 function drawLotGuide(v,dpr){
   const {x,y,width,height}=lotPreview.rect,ok=!lotPreview.error;
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
-  worldPolygon(roadLab&&lotPreview.lot?lotCorners(lotPreview.lot).map(([x,y])=>({x,y})):[{x,y},{x:x+width,y},{x:x+width,y:y+height},{x,y:y+height}],v,ok?'#65d89b25':'#e64b4b66',ok?'#76d497':'#e64b4b');
+  worldPolygon(map.freeRoads&&lotPreview.lot?lotCorners(lotPreview.lot).map(([x,y])=>({x,y})):[{x,y},{x:x+width,y},{x:x+width,y:y+height},{x,y:y+height}],v,ok?'#65d89b25':'#e64b4b66',ok?'#76d497':'#e64b4b');
   // While placing buildings, preview the actual road-local one-unit cells.
   // The road centerline retains its integer grid; only the lot row shifts.
-  if(!roadLab&&v.scale>=8){
+  if(!map.freeRoads&&v.scale>=8){
    ctx.beginPath();
    const line=(a,b)=>{const p=project(a,v),q=project(b,v);if(p.depth>0&&q.depth>0){ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);}};
    for(let i=1;i<width;i++)line({x:x+i,y},{x:x+i,y:y+height});

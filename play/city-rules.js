@@ -1,6 +1,7 @@
-import {buildArcTable} from '../core/math-curves.js?v=gw4ghost';
+import {labCurveControls,labRoundaboutArcs,edgeCurve} from './roads.js?v=ground43';
+import {buildArcTable,evalCurve} from '../core/math-curves.js?v=gw4ghost';
 import {CATALOG} from '../core/catalog.js';
-import {lotRect} from './lot-access.js?v=r17';
+import {lotRect} from './lot-access.js?v=ground43';
 import {coast} from './phuket-coast.js?v=island4';
 
 export const retiredKind=kind=>['hotel','office','shop','casino'].includes(kind);
@@ -62,6 +63,29 @@ export function landAvailable(id,opened){
 export function roadPlot(a,b){
  return {x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(a.x-b.x)+.001,height:Math.abs(a.y-b.y)+.001};
 }
+// Rebuild the drawn path for both the preview and the worker. Charge the
+// actual centreline and check each crossed parcel, including the bend.
+function groundQuote(road,d){
+ const {a,b,type,bend,length}=road;
+ if(!(Object.hasOwn(RATES,type)||type==='oneway')||!Number.isFinite(length)||!Number.isFinite(bend)||
+    ![a?.x,a?.y,b?.x,b?.y].every(Number.isFinite)||a.elevation||b.elevation||road.extra||
+    (bend===2?type!=='oneway':Math.abs(bend)>.5||Math.hypot(b.x-a.x,b.y-a.y)>240))return {error:'ข้อมูลถนนไม่ถูกต้อง'};
+ const paths=bend===2?labRoundaboutArcs(a,b):[{a,b,controlPoints:bend?labCurveControls(a,b,bend):null}];
+ let total=0;
+ for(const part of paths){
+  const c=edgeCurve(part,part.a,part.b);
+  if(!Number.isFinite(c.length)||c.length<3||c.length>240)return {error:'ความยาวถนนไม่ถูกต้อง'};
+  total+=c.length;
+  const n=Math.ceil(c.length*2);
+  for(let i=0;i<=n;i++){
+   const p=evalCurve(c,c.length*i/n,{});
+   if(!d.opened.has(sheet(p.x,p.y)))return {error:'อยู่นอกเขตเมือง · เปิดเมนูที่ดินเพื่อซื้อพื้นที่'};
+  }
+ }
+ if(!paths.length||Math.abs(total-length)>1e-6)return {error:'ความยาวถนนไม่ถูกต้อง'};
+ const cost=Math.ceil(total*RATES[type==='oneway'?'small':type][0]-1e-8);
+ return cost>d.money?{error:'เงินไม่พอ · ต้องใช้ '+money(cost)}:{cost};
+}
 export function quote(action,d){
  if(!action)return {cost:0};
  const {lot,road,move}=action;
@@ -76,6 +100,7 @@ export function quote(action,d){
   if(!q.remaining)return {error:'สร้าง'+q.requires+' อีก 1 หลังเพื่อปลดล็อก'};
   cost=q.cost;rect=lotRect(lot);
  }else if(road){
+  if(road.bend!==undefined)return groundQuote(road,d);
   if(!Object.hasOwn(RATES,road.type)||!Number.isSafeInteger(road.length)||road.length<=0||
      ![road.a?.x,road.a?.y,road.b?.x,road.b?.y].every(Number.isFinite)||
      (road.a.x!==road.b.x&&road.a.y!==road.b.y)||road.length>Math.abs(road.a.x-road.b.x)+Math.abs(road.a.y-road.b.y))
@@ -100,10 +125,10 @@ export function roadInfo(map){
  const opened=new Set();
  for(const e of map.edges){
   const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);
-  const c=map.roadLab&&e.controlPoints;
+  const c=e.controlPoints;
   let size=c?buildArcTable(a.x,a.y,c.c1x,c.c1y,c.c2x,c.c2y,b.x,b.y,64).length:Math.hypot(a.x-b.x,a.y-b.y);
   if(!c&&a.x===195&&b.x===195)size-=Math.max(0,Math.min(Math.max(a.y,b.y),55)-Math.max(Math.min(a.y,b.y),-8));
-  length+=size;upkeep+=size*(map.roadLab&&e.roadType==='oneway'?.5:RATES[e.roadType][1]);
+  length+=size;upkeep+=size*(e.roadType==='oneway'?.5:RATES[e.roadType][1]);
   for(const id of sheetsFor(roadPlot(a,b)))opened.add(id);
  }
  return {upkeep,length,opened};

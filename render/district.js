@@ -4,7 +4,7 @@ import {point,halfRoad,inside} from '../core/plots.js?v=gw4ghost';
 import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=gw4ghost';
 import {architecture} from './architecture.js?v=lab-render1';
 import {FIXED_LIGHT} from './light-clock.js?v=light1';
-import {curvedAprons,junctionArt,bendGuide,laneMarkOffsets,terminalArc,junctionBorders,bendLaneMarks} from './road-art.js?v=roadlab28';
+import {curvedAprons,junctionArt,bendGuide,laneMarkOffsets,terminalArc,junctionBorders,bendLaneMarks} from './road-art.js?v=ground43';
 
 // The perspective texture is filtered twice (atlas and screen). Use brighter
 // paint here while keeping the flat map's existing, softer colours.
@@ -202,7 +202,7 @@ export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,y
   if(arm.edge.roadType!=='oneway')for(const offset of laneMarkOffsets(arm.edge.roadType))
     paintGuide(terminalArc(n,arm,offset),laneDash,true);
  }
- const hosts=map.roadLab?new Map(map.edges.map(e=>[e.id,e])):null;
+ const hosts=(map.roadLab||map.freeRoads)?new Map(map.edges.map(e=>[e.id,e])):null;
  if(visible)for(const l of map.lots){
   if(!l.key)continue;
   const t=CATALOG[l.key],W=t.plotWidth,H=t.plotHeight;if(!on(l.x,l.y,Math.hypot(W,H)/2+1))continue;

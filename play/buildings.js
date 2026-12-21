@@ -2,11 +2,11 @@ import {buildArcTable,projectPointOnCurve,evalCurve} from '../core/math-curves.j
 import {homeAccess,frontageRuns} from './home-frontage.js?v=roadlab18';
 import {CATALOG} from '../core/catalog.js';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
-import {roadFootprints,plotTouchesRoad,frontageRow} from './grid.js?v=roadlab28';
-import {onIsland} from './roads.js?v=roadlab28';
+import {roadFootprints,plotTouchesRoad,frontageRow} from './grid.js?v=ground43';
+import {onIsland} from './roads.js?v=ground43';
 
-import {lotRect,lotPortal,lotCorners,lotRoadOverlap,lotsOverlap} from './lot-access.js?v=roadlab28';
-export {lotRect,lotPortal,roadEditLotError} from './lot-access.js?v=roadlab28';
+import {lotRect,lotPortal,lotCorners,lotRoadOverlap,lotsOverlap} from './lot-access.js?v=ground43';
+export {lotRect,lotPortal,roadEditLotError} from './lot-access.js?v=ground43';
 const overlap=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
 export function planBuilding(map,key,p,footprints=roadFootprints(map),moving=null){
  const t=CATALOG[key];if(!t)return {error:'เลือกอาคารก่อน'};
@@ -32,7 +32,7 @@ export function planBuilding(map,key,p,footprints=roadFootprints(map),moving=nul
   const bounds=roadBounds.get(e.id);
   const run=runs.get(e.id);if(!run)continue;
   if(run.curved){
-   if(!map.roadLab)continue;
+   if(!(map.roadLab||map.freeRoads))continue;
    const cp=e.controlPoints,c=buildArcTable(a.x,a.y,cp.c1x,cp.c1y,cp.c2x,cp.c2y,b.x,b.y,64),raw=projectPointOnCurve(c,p.x,p.y,64),half=t.plotWidth/2;
    if(c.length<t.plotWidth)continue;
    const q=evalCurve(c,Math.max(half,Math.min(c.length-half,raw.s)),{});
@@ -49,7 +49,7 @@ export function planBuilding(map,key,p,footprints=roadFootprints(map),moving=nul
    }continue;
   }
   if(run.diagonal){
-   if(!map.roadLab||len<t.plotWidth)continue;
+   if(!(map.roadLab||map.freeRoads)||len<t.plotWidth)continue;
    const ux=dx/len,uy=dy/len,row=frontageRow(e.roadType),depth=row+t.plotHeight/2,raw=(p.x-a.x)*ux+(p.y-a.y)*uy;
    const along=Math.max(t.plotWidth/2,Math.min(len-t.plotWidth/2,Math.round(raw*8)/8));
    for(const side of [-1,1]){
@@ -109,9 +109,9 @@ export function planBuilding(map,key,p,footprints=roadFootprints(map),moving=nul
  for(const {lot,rect,score} of candidates){
   if(score>candidates[0].score+1.125)break;
   let error;
-  if(map.roadLab?lotRoadOverlap(lot,footprints):plotTouchesRoad(rect.x,rect.y,rect.width,rect.height,footprints))error='พื้นที่อาคารทับถนน';
-  else if(map.lots.some(l=>l.id!==moving?.id&&(map.roadLab?lotsOverlap(lot,l):overlap(rect,lotRect(l)))))error='พื้นที่อาคารทับอาคารเดิม';
-  else if(map.roadLab){if(lotCorners(lot).some(([x,y])=>!onIsland({x,y})))error='พื้นที่อาคารต้องอยู่บนเกาะ';}
+  if((map.roadLab||map.freeRoads)?lotRoadOverlap(lot,footprints):plotTouchesRoad(rect.x,rect.y,rect.width,rect.height,footprints))error='พื้นที่อาคารทับถนน';
+  else if(map.lots.some(l=>l.id!==moving?.id&&((map.roadLab||map.freeRoads)?lotsOverlap(lot,l):overlap(rect,lotRect(l)))))error='พื้นที่อาคารทับอาคารเดิม';
+  else if((map.roadLab||map.freeRoads)){if(lotCorners(lot).some(([x,y])=>!onIsland({x,y})))error='พื้นที่อาคารต้องอยู่บนเกาะ';}
   else {
    outer:for(let x=0;x<=rect.width;x++)for(let y=0;y<=rect.height;y++){
     if(!onIsland({x:rect.x+x,y:rect.y+y})){error='พื้นที่อาคารต้องอยู่บนเกาะ';break outer;}

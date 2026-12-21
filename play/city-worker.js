@@ -8,9 +8,9 @@ import {createLiveIntelligence} from '../core/live-intelligence.js?v=r30-vehicle
 import {createLiveParking} from '../core/live-parking.js?v=junction-home-1';
 import {PHASE,PATH_STATE} from '../core/traffic-kernel.js?v=roadlab22';
 import {removeBuildingPortal} from '../core/road-network.js?v=roadlab22';
-import {writePlaySave} from './local-save.js?v=junction-lots-2';
+import {writePlaySave} from './local-save.js?v=ground43';
 import {createManagement} from './management.js?v=roadlab12';
-import {quote,purchase} from './city-rules.js?v=roadlab12';
+import {quote,purchase} from './city-rules.js?v=ground43';
 
 let city,seconds=0,lastView=-Infinity,lastLevel=0;
 let heatEnabled=false,lastHeat=-Infinity;
