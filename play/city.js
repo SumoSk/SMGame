@@ -396,7 +396,8 @@ const maxDpr=()=>Math.min(nativeDpr,graphicQuality==='low'?1:2);
 let targetDpr=Math.min(maxDpr(),matchMedia('(pointer:coarse)').matches?1.5:2),lastDraw=null,frameN=0,fpsAt=performance.now(),lowFps=0,highFps=0,lastDprChange=0;
 let prevPos=new Map(),nextPos=new Map(),poseAt=0,poseSpan=33,poseClock=-1,poseSimSpan=1/30;
 // Two independent frame buffers. Never mutate a pose used by interpolation.
-let previousPool=[],currentPool=[];
+let previousPool=[],currentPool=[],truckFrames=[];
+const TRUCK_COLOR=0x49b878ff;
 const drawnPose={x:0,y:0,angle:0};let roadIds=null;
 function resetMotion(){roadIds=null;prevPos.clear();nextPos.clear();previousPool.length=currentPool.length=0;poseAt=0;poseClock=-1;poseSimSpan=1/30;}
 function recordPose(index,id,x,y,angle,color,kind,roadHeight=0){
@@ -423,6 +424,8 @@ function receivePoses(f,u,count,ids,s){
     const o=i*6,id=ids[i];
     if(id)recordPose(index++,id,f[o],f[o+1],f[o+2],u[o+5],0,roadLab?f[o+3]:0);
   }
+  truckFrames=s?.trucks||[];
+  for(const t of truckFrames)recordPose(index++,-t.id,t.x,t.y,t.angle,TRUCK_COLOR,0);
   for(const v of s?.lotCars||[])if(v.agent)recordPose(index++,v.agent,v.x,v.y,v.angle,v.colorRGBA,vehicleMotionKind(v));
 }
 function pose(id,x,y,a,kind,color,t,out=drawnPose,roadHeight=0){
@@ -571,7 +574,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=r44.8', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r44.9', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -644,6 +647,7 @@ const engine = createCoreBridge(new URL('./city-worker.js?v=r44.8', import.meta.
       pendingBuildingInspect=null;if(message.info&&!office.open&&!cloud.open&&!effects.open&&!staged){inspectedPlant=message.info.id;office.inspect(message.info);}
     }
     if(message.type==='playRestored'){
+      truckFrames=[];resetMotion();
       readParking(message.stats);
       ready=true;build.disabled=erase.disabled=lotButton.disabled=false;
       if(deferredRoads && !message.stats.accounting.activeTrips){
@@ -1391,9 +1395,9 @@ function collectCars(v,now){
   for(const l of lotCars)draw(l.x,l.y,l.angle,l.colorRGBA,l.agent,vehicleMotionKind(l),l.air?l:null);
   const {f32,u32,count}=engine.getRenderViews();
   for(let i=0;f32&&i<count;i++){const k=i*6;draw(f32[k],f32[k+1],f32[k+2],u32[k+5],roadIds?.[i],0,null,roadLab?f32[k+3]:0);}
-  for(const t of office.data?.trucks||[])if(inView(t.x,t.y)){
-   const id=-t.id,p=pose(id,t.x,t.y,t.angle,0,0x49b878ff,now,drawnPose,0);
-   cars.push({x:p.x,y:p.y,angle:p.angle,id,truck:true,color:0x49b878ff});
+  for(const t of truckFrames)if(inView(t.x,t.y)){
+   const id=-t.id,p=pose(id,t.x,t.y,t.angle,0,TRUCK_COLOR,now,drawnPose,0);
+   cars.push({x:p.x,y:p.y,angle:p.angle,id,truck:true,color:TRUCK_COLOR});
   }
   for(const f of office.data?.flags||[])if(f.waste&&inView(f.x,f.y)){
    const u=.45-f.w/2,v=f.h/2-.45,c=Math.cos(f.angle),s=Math.sin(f.angle);

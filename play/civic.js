@@ -39,27 +39,43 @@ export function civicSystem(d,buildings,parking,legacy){
   for(const id of Object.keys(state.sites))if(!buildings.has(+id))delete state.sites[id];
   state.fleet=state.fleet.filter(t=>buildings.has(t.base)&&buildings.has(t.from)&&buildings.has(t.to));
  }
+ // Sample the existing lane path between service updates. Rendering must
+ // never advance the pickup clock or change the load stored in a save.
+ const truckSpeed=1.5,truckIds=new WeakMap();
+ let nextTruckId=1;
+ function truckPoses(){
+  const poses=[],offset=Math.max(0,d.now-state.last)*truckSpeed;
+  for(const t of state.fleet){
+   if(t.from===t.to)continue;
+   const r=route(t.from,t.to);
+   if(!r)continue;
+   if(!truckIds.has(t))truckIds.set(t,nextTruckId++);
+   let s=r.from+Math.min(r.length,t.s+offset);
+   for(const lane of r.lanes){
+    if(s<=lane.length){
+     const p=evalCurve(lane.curve,s,{});
+     poses.push({id:truckIds.get(t),x:p.x,y:p.y,angle:Math.atan2(p.dy,p.dx)});
+     break;
+    }
+    s-=lane.length;
+   }
+  }
+  return poses;
+ }
  function collect(depots,targets,dt){
   const fleet=state.fleet,claimed=new Set(fleet.map(t=>t.to));
   for(const depot of depots){
    const id=depot.id;
    for(let i=fleet.filter(t=>t.base===id).length;i<info(depot).trucks;i++)fleet.push({base:id,from:id,to:id,load:0,s:0});
   }
-  const trucks=[],waiting=targets.filter(b=>{const h=state.sites[b.id];return h.eligible&&h.trash>=.45;});
+  const waiting=targets.filter(b=>{const h=state.sites[b.id];return h.eligible&&h.trash>=.45;});
 
-  for(const [index,t] of fleet.entries()){
+  for(const t of fleet){
    if(t.from!==t.to){
     const r=route(t.from,t.to);
     if(!r){t.from=t.to=t.base;t.s=t.load=0;continue;}
-    t.s+=dt*1.5;
-    if(t.s<r.length){
-     let s=t.s+r.from;
-     for(const lane of r.lanes){
-      if(s<=lane.length){const p=evalCurve(lane.curve,s,{});trucks.push({id:t.base*32+index,x:p.x,y:p.y,angle:Math.atan2(p.dy,p.dx)});break;}
-      s-=lane.length;
-     }
-     continue;
-    }
+    t.s+=dt*truckSpeed;
+    if(t.s<r.length)continue;
     t.from=t.to;t.s=0;
     if(t.to===t.base)t.load=0;
     else{const h=state.sites[t.to];t.load+=h.trash;h.trash*=h.uncollected||0;}
@@ -74,7 +90,6 @@ export function civicSystem(d,buildings,parking,legacy){
    }
    t.to=best?.id??t.base;claimed.add(t.to);
   }
-  return trucks;
  }
  function update(pop,force=false){
   if(!force&&cache&&lastPop===pop&&d.now<next)return cache;
@@ -126,7 +141,7 @@ export function civicSystem(d,buildings,parking,legacy){
    h.trash=covered===1?0:Math.min(3,h.trash+dt/1440*(1-covered)*Math.max(1,n/10));
    ordinal+=n;
   }
-  const trucks=collect(depots,targets,dt);
+  collect(depots,targets,dt);
   for(const b of targets){
    const h=sites[b.id],power=h.power;
    h.peak=Math.max(h.peak||0,h.trash);
@@ -134,7 +149,7 @@ export function civicSystem(d,buildings,parking,legacy){
   }
   for(const q of Object.values(demand)){q.free=q.capacity;q.deficit=Math.max(0,pop-q.capacity);}
   demand.water.deficit=unserved;
-  return cache={demand,flags,trucks};
+  return cache={demand,flags};
  }
  function close(pop,skip,random){
   if(!skip)update(pop,true);
@@ -157,5 +172,5 @@ export function civicSystem(d,buildings,parking,legacy){
   for(const h of Object.values(state.sites)){h.peak=h.trash;h.powerHours=h.waterHours=0;}
   state.last=d.now;next=0;
  }
- return {update,reset,close,state};
+ return {update,reset,close,state,truckPoses};
 }

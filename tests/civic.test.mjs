@@ -88,3 +88,34 @@ test('all utility size pairs can share a boundary and three plants can line up o
  }
  assert.ok(planBuilding(map,'power_starter',{x:199,y:36}).error);
 });
+
+test('garbage trucks follow lanes every frame without changing the pickup clock',async()=>{
+ const {buildStraightCurve}=await import('../core/math-curves.js');
+ const lanes=[[0,0,4,0],[4,0,4,8]].map(coords=>{
+  const curve=buildStraightCurve(...coords);return {curve,length:curve.length};
+ });
+ const sites=new Map([[1,site(1,'waste_starter',0)],[2,site(2,'home_starter',4,6)]]);
+ const parking={roadPath:()=>({from:1,length:8,lanes})};
+ for(const step of [1/30,1/3]){
+  const d={now:0},c=civicSystem(d,sites,parking,false);
+  c.update(6);
+  const truck=c.state.fleet[0];truck.to=2;
+  let prev=c.truckPoses()[0];
+  assert.equal(prev.x,1);
+  for(let i=1;i<=Math.round(5/step);i++){
+   d.now=i*step;c.update(6);
+   const saved=structuredClone(c.state),p=c.truckPoses()[0];
+   assert.deepEqual(c.state,saved);
+   assert.equal(p.id,prev.id);
+   assert.ok(Math.abs(Math.hypot(p.x-prev.x,p.y-prev.y)-1.5*step)<1e-7);
+   assert.deepEqual(c.truckPoses()[0],p);
+   prev=p;
+  }
+  assert.equal(prev.x,4);assert.equal(prev.angle,Math.PI/2);
+  d.now=5.8;
+  assert.equal(c.truckPoses()[0].y,5);
+  assert.equal(truck.from,1);
+  d.now=6.1;c.update(6);
+  assert.equal(truck.from,2);
+ }
+});

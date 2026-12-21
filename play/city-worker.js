@@ -9,7 +9,7 @@ import {createLiveParking} from '../core/live-parking.js?v=r44.1';
 import {PHASE,PATH_STATE} from '../core/traffic-kernel.js?v=roadlab22';
 import {removeBuildingPortal} from '../core/road-network.js?v=roadlab22';
 import {writePlaySave} from './local-save.js?v=r44.2';
-import {createManagement} from './management.js?v=r44.8';
+import {createManagement} from './management.js?v=r44.9';
 import {zoningError} from './buildings.js?v=r44.6';
 import {quote,purchase} from './city-rules.js?v=r44.1';
 
@@ -124,7 +124,7 @@ function emit(msg,transfer){
   for(let i=0,k=0;i<s.highWater&&k<msg.count;i++)
    if(s.active[i]&&s.phase[i]===PHASE.DRIVING&&s.laneId[i]>=0)ids[k++]=s.agentId[i];
   const lab=parking.snapshot(msg,cache);
-  lab.simSeconds=seconds;msg.roadIds=ids;msg.lab=lab;
+  lab.trucks=city.truckPoses();lab.simSeconds=seconds;msg.roadIds=ids;msg.lab=lab;
   if(warpLandings.length)msg.warpLandings=warpLandings.splice(0);
   if(followed){msg.followId=followed;msg.target=target();}
   const now=performance.now();

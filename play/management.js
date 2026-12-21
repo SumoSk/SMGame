@@ -1,4 +1,4 @@
-import {civicSystem,rates} from './civic.js?v=r44.1';
+import {civicSystem,rates} from './civic.js?v=r44.9';
 import {TOURIST_TAXI_COLOR} from '../core/vehicle-visuals.js';
 import {recordMissionFailure,failureReason} from '../sm1/mission-failures.js?v=r44.1';
 import {GATE_IN,GATE_OUT,GATES,isGate,requestGateEntry,clearGateBays} from './city-gate.js?v=r44.1';
@@ -825,8 +825,8 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   const travel=parking.travelReport?.(current.day,detail)??{average:null,count:0,minutes:0};
   const {taxMultiplier,perResident}=residentRate(civic.state.score);
   const {score:happiness,homes,previous,reasons,grace}=civic.state;
-  const {flags,trucks,demand}=civic.update(pop);
-  const view={residentTax:RESIDENT_TAX,utilityWaiver:utilityHoliday()?utilityUpkeep:0,happiness,homes,previous,reasons,grace,flags,trucks,travel,taxMultiplier,demand:{...demandCache,...demand},now:d.now,start:d.start,money:d.money,pop,housing,jobs,employed,unemployed,beds,visitors,tax:pop*perResident,maintenance,business,
+  const {flags,demand}=civic.update(pop);
+  const view={residentTax:RESIDENT_TAX,utilityWaiver:utilityHoliday()?utilityUpkeep:0,happiness,homes,previous,reasons,grace,flags,travel,taxMultiplier,demand:{...demandCache,...demand},now:d.now,start:d.start,money:d.money,pop,housing,jobs,employed,unemployed,beds,visitors,tax:pop*perResident,maintenance,business,
    net:pop*perResident+business-maintenance,current,waiting,roadVehicles:parking.trips.size,factor:d.factor,performancePenalties:true,gateEmigrationEnabled:gateMode,gatePending:pendingGate.size,performance:{...performanceBreakdown(current),satisfaction:happiness},immigrationBlock:immigrationBlock(),level:d.level,peak:d.peak,
    issueCount:d.issues.size,gifts:d.gifts.length,earned:Math.min(d.gifts.length,d.level-d.celebratedThrough),tasks:d.mayor.issues.filter(i=>i.status==='pending').length,
    roadLab:d.roadLab===true,quota:d.quota,freeTower:d.freeTower,purchased:d.purchased,ai:d.ai,cars:d.cars,tutorialRewards:{...d.tutorialRewards},tutorialSpeedCredit:d.tutorialSpeedCredit===1?1:0,tutorialFleetCredits:{smart:d.tutorialFleetCredits?.smart===1?1:0,fly:d.tutorialFleetCredits?.fly===1?1:0,warp:d.tutorialFleetCredits?.warp===1?1:0}};
@@ -869,5 +869,5 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
     plan:c.plan?.steps.map(s=>clock(s.at)+' '+labels[s.kind]).join(' · ')}))};
  }
  cleanRetiredParking();sync();if(!saved){migrate();paintFleet();}duties();
- return {data:d,hasTourists:()=>visitors>0,advance,snapshot,inspect,sync,finish,command,skipDay,visualStatus,lifeSnapshot};
+ return {data:d,hasTourists:()=>visitors>0,advance,truckPoses:civic.truckPoses,snapshot,inspect,sync,finish,command,skipDay,visualStatus,lifeSnapshot};
 }
