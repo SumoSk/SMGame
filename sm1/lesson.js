@@ -1,6 +1,6 @@
 // Short, optional guide. The starter fleet is allocated independently of the guide.
 // construction and purchases still require real player actions.
-import {lessonTarget} from './lesson-targets.js?v=r44';
+import {lessonTarget} from './lesson-targets.js?v=r44.1';
 const home=({map})=>map?.lots?.some(b=>b.key.startsWith('home_'));
 const work=({map})=>map?.lots?.some(b=>b.key.startsWith('factory_'));
 const road=({map})=>map?.edges?.some(e=>e.roadType==='medium');
@@ -17,7 +17,7 @@ export const LESSON_STEPS=[
  {"title":"สร้างสวนเริ่มต้น","message":"เปิดหมวดพักผ่อน เลือกสวนเริ่มต้น แล้ววางตามกรอบ เพื่อให้ประชาชนมีที่พักผ่อน","kind":"park","building":"park_starter","category":"leisure","done":({map})=>map?.lots?.some(b=>b.key==="park_starter")},
  {"title":"สร้างผับเริ่มต้น","message":"เลือกผับเริ่มต้นในหมวดพักผ่อน แล้ววางตามกรอบ เพื่อเติมสถานที่สำหรับกิจกรรมยามค่ำ","kind":"pub","building":"pub_starter","category":"leisure","done":({map})=>map?.lots?.some(b=>b.key==="pub_starter")},
  {"title":"กฎประชาชน","message":"ประชาชนเริ่มที่บ้าน มี 4 รูปแบบชีวิต แต่ละคนเผื่อเวลาเดินทาง 180, 120 หรือ 90 นาที เปิดรายชื่อเพื่อดูแผนของแต่ละคน","selector":"[data-city-shortcut=\"citizenDashboard\"]"},
- {"title":"ความสุขและภาษี","message":"แตะหัวใจดูความสุข รถติดหรือบริการขาดทำให้คนย้ายออก ไฟ น้ำ ขยะฟรีสำหรับ 50 คนแรก เมืองเก็บภาษีและหักค่าดูแลทุก 06:00","selector":"#hudTrip"},
+ {"title":"ความสุขและภาษี","message":"แตะไอคอนใบหน้าดูความสุข รถติดหรือบริการขาดทำให้คนย้ายออก ไฟ น้ำ ขยะฟรีสำหรับ 50 คนแรก เมืองเก็บภาษีและหักค่าดูแลทุก 06:00","selector":"#hudTrip"},
  {"title":"จัดการจราจร","message":"รับโควต้า AI ฟรี 1 จุดจากบทสอน กดสี่แยกแล้วใช้โควต้าเพื่อติดตั้ง","reward":"ai","kind":"junction","selector":"[data-city-shortcut=\"signalManage\"]"},
  {"title":"ติดตามรถ F1 ทั้ง 4 แบบ","message":"เมืองได้รับรถเร็ว รถฉลาด รถบิน และรถวาร์ปฟรีแบบละ 1 คัน ระบบจัดคนขับให้เอง เปิดโรงรถแล้วแตะติดตามเพื่อดูรถแต่ละคัน ถ้าคนขับไม่พอ รถจะรอคนย้ายเข้า","selector":"[data-city-shortcut=\"vehicleUpgrade\"]"},
  {"title":"สร้างบ้านเล็ก","message":"เลือกบ้านเล็ก วางตามกรอบแล้วกดยืนยัน บ้านนี้รองรับประชาชนเพิ่มอีก 20 คน ประชาชนจะเริ่มที่บ้านเมื่อมีช่องจอดว่าง","kind":"smallHome","building":"home_large","category":"home","done":({map})=>map?.lots?.some(b=>b.key==="home_large")},

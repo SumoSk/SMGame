@@ -1,13 +1,13 @@
-import {civicSystem,rates} from './civic.js?v=r44';
+import {civicSystem,rates} from './civic.js?v=r44.1';
 import {TOURIST_TAXI_COLOR} from '../core/vehicle-visuals.js';
-import {recordMissionFailure,failureReason} from '../sm1/mission-failures.js?v=r44';
-import {GATE_IN,GATE_OUT,GATES,isGate,requestGateEntry,clearGateBays} from './city-gate.js?v=r44';
+import {recordMissionFailure,failureReason} from '../sm1/mission-failures.js?v=r44.1';
+import {GATE_IN,GATE_OUT,GATES,isGate,requestGateEntry,clearGateBays} from './city-gate.js?v=r44.1';
 // City decisions only. LAB owns movement, route selection, queues and parking.
-import {CATALOG} from '../core/catalog.js?v=r44';
-import {BAY_STATE,seedOccupiedBay} from '../core/parking-sim.js?v=r44';
+import {CATALOG} from '../core/catalog.js?v=r44.1';
+import {BAY_STATE,seedOccupiedBay} from '../core/parking-sim.js?v=r44.1';
 import {createMayorCore,MAYOR_EVENTS,MAYOR_CATEGORIES} from './mayor-core.js?v=r33';
 import {profile,planForDay,styles,departureHabit,PLAN_VERSION,serviceWindow,SERVICE_STAY,habitRandom} from './lifestyle.js?v=r33';
-import {retiredKind,score,dayAt,newDay,newLedger,newDiagnostics,performanceBreakdown,quota,landAvailable,landPrice,labels,clock,money} from './city-rules.js?v=r44';
+import {retiredKind,score,dayAt,newDay,newLedger,newDiagnostics,performanceBreakdown,quota,landAvailable,landPrice,labels,clock,money} from './city-rules.js?v=r44.1';
 
 const retiredText=/(hotel|office|shop_|casino|โรงแรม|สำนักงาน|ออฟฟิ|ร้านค้า|คาสิโน)/i;
 const demandReplacements=new Map([['admin-shops','admin-mall-demand'],['people-shopping','people-mall-demand'],['admin-office-supply','admin-factory-demand'],['people-jobs','people-factory-demand']]);

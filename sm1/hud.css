@@ -51,7 +51,7 @@
  #hudLevel{flex-direction:column}
  #hudLevel i{width:62%;height:3px;border-radius:4px;background:linear-gradient(to right,var(--hud-accent) var(--progress),var(--hud-line) var(--progress))}
  .hud-notice:after{content:'';position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--hud-cash)}
- #hudTop #hudTrip{color:var(--hud-accent)!important}
+ #hudTop #hudTrip{color:var(--mood,var(--hud-accent))!important}
  #hudTop #hudMoney,#hudBuildCost{color:var(--hud-cash)!important;font-weight:750!important}
  #hudDeck{bottom:0;padding-bottom:var(--hud-safe);display:flex;flex-direction:column;align-items:center;gap:9px;pointer-events:none}
  #hudDeck>*{pointer-events:auto}
@@ -193,3 +193,25 @@
  #hudDeck #tools,#hudDeck #subcategories{touch-action:pan-x}
  #hudDeck #hudBuildHead #hudActive{color:var(--hud-sub)!important}
 }
+
+[data-mood=low]{--mood:#bd3446}
+[data-mood=mid]{--mood:#956200}
+[data-mood=high]{--mood:#007754}
+.smcity-gray-ui [data-mood=low]{--mood:#ff8488}
+.smcity-gray-ui [data-mood=mid]{--mood:#ffda67}
+.smcity-gray-ui [data-mood=high]{--mood:#6df3ad}
+#hudTop #hudTrip[data-mood],#dialog .mood-panel .mood-summary,#dialog .mood-panel section h3,#dialog .mood-panel section b{color:var(--mood)!important}
+#dialog .mood-panel{padding:6px 3px;line-height:1.45;text-align:left}
+#dialog .mood-panel h2{font-size:1.2rem;margin:0 30px 10px 0}
+.mood-summary,.mood-row,.mood-range,.mood-panel footer{display:flex;align-items:center;gap:10px}
+.mood-summary svg{width:32px;height:32px}
+.mood-summary b{font-size:1.65rem}
+.mood-scale{position:relative;margin:13px 6px 7px;height:8px;border-radius:10px;background:linear-gradient(90deg,#f06069 44.7%,transparent 44.7% 45.3%,#f7c340 45.3% 74.7%,transparent 74.7% 75.3%,#2fd29b 75.3%)}
+.mood-scale i{position:absolute;top:50%;transform:translate(-50%,-50%);background:#152638;width:10px;height:10px;border:2px solid white;border-radius:50%;box-shadow:0 1px 4px #0006}
+.mood-row,.mood-range{justify-content:space-between}
+.mood-range{font-size:12px;margin-bottom:14px}
+#dialog .mood-panel section{border-left:3px solid var(--mood);padding:7px 12px;background:color-mix(in srgb,var(--mood) 8%,transparent);border-radius:6px;margin:10px 0}
+#dialog .mood-panel h3{font-size:1rem;margin:0 0 3px}
+.mood-row{font-size:14px;line-height:1.7;font-variant-numeric:tabular-nums}
+#dialog .mood-panel footer{margin-top:14px}
+#dialog .mood-panel footer button{flex:1;min-width:0;padding:8px 4px}

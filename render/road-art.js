@@ -1,5 +1,5 @@
 import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=gw4ghost';
-import {halfRoad} from '../core/plots.js?v=r44';
+import {halfRoad} from '../core/plots.js?v=r44.1';
 import {DEFAULT_ROAD_SPECS} from '../core/road-network.js?v=gw4ghost';
 import {projectGround,perspectiveProject} from './camera.js?v=persp1';
 

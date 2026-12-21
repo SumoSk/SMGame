@@ -1,10 +1,10 @@
 // Read-only tutorial suggestions. Reuse the very same construction planners and
 // budget/ownership checks as gameplay; never commit a road or building here.
-import {planSnappedRoad} from '../play/roads.js?v=r44';
-import {planBuilding} from '../play/buildings.js?v=r44';
-import {roadFootprints,frontageRow} from '../play/grid.js?v=r44';
-import {quote} from '../play/city-rules.js?v=r44';
-import {CATALOG} from '../core/catalog.js?v=r44';
+import {planSnappedRoad} from '../play/roads.js?v=r44.1';
+import {planBuilding} from '../play/buildings.js?v=r44.1';
+import {roadFootprints,frontageRow} from '../play/grid.js?v=r44.1';
+import {quote} from '../play/city-rules.js?v=r44.1';
+import {CATALOG} from '../core/catalog.js?v=r44.1';
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function nearbyEdges(map,center){
  const nodes=new Map(map.nodes.map(n=>[n.id,n]));

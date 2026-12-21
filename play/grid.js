@@ -1,7 +1,7 @@
 // A plot cell spans [x,x+1] × [y,y+1]. Roads run along its boundaries.
-import {halfRoad} from '../core/plots.js?v=r44';
+import {halfRoad} from '../core/plots.js?v=r44.1';
 import {buildStraightCurve,buildArcTable,evalCurve} from '../core/math-curves.js?v=gw4ghost';
-import {junctionArt,terminalArc} from '../render/road-art.js?v=r44';
+import {junctionArt,terminalArc} from '../render/road-art.js?v=r44.1';
 
 export function gridPoint(p) {
   return {x:Math.round(p.x),y:Math.round(p.y)};

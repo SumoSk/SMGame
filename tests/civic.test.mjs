@@ -54,3 +54,20 @@ test('Water needs coverage, blackouts rotate and trucks need routes in both dire
  d.now+=3;v=app.update(100);
  assert.ok(!v.flags.length);
 });
+
+test('R44.1 uses 20 cells on all six utilities and both sides of the boundary',()=>{
+ for(const t of Object.values(CATALOG).filter(t=>t.utility)){
+  assert.equal(t.clearance,20);
+  const a=site(1,'home_starter',0),b=site(2,t.key,20+(3+t.plotWidth)/2);
+  assert.ok(!zoningError(a,[b]));assert.ok(!zoningError(b,[a]));
+  b.x-=.01;
+  assert.ok(zoningError(a,[b]));assert.ok(zoningError(b,[a]));
+ }
+});
+test('Mood colors match the heatmap and separate service problems from last-day points',async()=>{
+ const {moodLevel,happinessPanel}=await import('../sm1/happiness.js');
+ assert.deepEqual([0,44.9,45,74.9,75,100].map(n=>moodLevel(n).tier),['low','low','mid','mid','high','high']);
+ const panel=happinessPanel({happiness:62,pop:60,flags:[{power:true}],reasons:[['water',-7],['park',3],['traffic',-10]]});
+ assert.ok(panel.includes('ไฟฟ้า · 1 อาคาร')&&panel.includes('−7.0')&&panel.includes('+3.0'));
+ assert.ok(panel.indexOf('การเดินทาง')<panel.indexOf('ประปา'));
+});

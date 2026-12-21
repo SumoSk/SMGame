@@ -1,3 +1,4 @@
+import {face,moodLevel} from './happiness.js?v=r44.1';
 import {audioEnabled,toggleAudio,getVolume,setVolume,sound as playSound} from './city-sound.js?v=roadlab18';
 // R43. The map, worker and existing dialogs continue to own game actions.
 // Keep original controls wired (including shortcuts used by the tutorial).
@@ -49,7 +50,7 @@ const tips={
  hudRestore:['กลับไปเล่น','Back to city'],hudErase:['รื้อถอน','Demolish'],hudClose:['ปิด','Close'],
  hudLevel:['เลเวลและรางวัล','Level and rewards'],hudTrip:['ความพึงพอใจ','Happiness']
 };
-export function mountHud({choose,deselect,openCategory}){
+export function mountHud({choose,deselect,openCategory,openHappiness}){
  const top=byId('hudTop'),deck=byId('hudDeck'),sheet=byId('hudSheet');
  const root=document.documentElement;
  let data={},panel='',current='hand';
@@ -119,7 +120,14 @@ export function mountHud({choose,deselect,openCategory}){
   byId('hudLevel').classList.toggle('hud-notice',d.gifts>0);
   byId('hudMenu').classList.toggle('hud-notice',d.tasks>0);
   put(byId('hudPopulation').lastChild,fmt(d.pop));
-  put(byId('hudTrip').lastChild,fmt(d.happiness??60)+'%');
+  const mood=byId('hudTrip'),{n,tier,label}=moodLevel(d.happiness);
+  if(mood.dataset.mood!==tier){
+   mood.dataset.mood=tier;
+   mood.innerHTML=face(tier)+'<b></b>';
+  }
+  put(mood.lastChild,n+'%');
+  const title=tips.hudTrip[lang()]+' '+n+'% · '+label[lang()];
+  if(mood.title!==title){mood.title=title;mood.setAttribute('aria-label',title);}
   put(byId('hudMoney'),'฿'+compact(d.money??500000));
   put(byId('hudBuildCost'),'฿'+compact(d.money??500000));
   syncStrip();
@@ -250,7 +258,7 @@ export function mountHud({choose,deselect,openCategory}){
   const el=byId(id);el.setAttribute('aria-expanded','false');el.setAttribute('aria-controls','hudSheet');el.onclick=()=>open(key);
  }
  byId('hudLevel').onclick=()=>byId('cityLevelButton').click();
- byId('hudTrip').onclick=()=>byId('missionMoodCollector').click();
+ byId('hudTrip').onclick=openHappiness;
  byId('hudPopulation').onclick=()=>choose('citizenDashboard');
  byId('hudMoney').onclick=()=>document.querySelector('[data-inspect="money"]').click();
  byId('hudBuild').onclick=()=>enter();

@@ -1,4 +1,4 @@
-import {samplePath} from './plots.js?v=r44';
+import {samplePath} from './plots.js?v=r44.1';
 // core/parking-sim.js
 // ระบบจอดรถ v3.2.1: Atomic Token Reservation Ledger + On-Approach Check & Overflow Reroute
 // + Bounded Entry Queue + Hybrid Garage / Surface-Lot 1D Aisle & Bay Curve (O(1) Active Flag)

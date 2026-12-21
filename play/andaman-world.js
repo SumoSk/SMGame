@@ -5,9 +5,9 @@ import {isResidence} from './residences.js?v=r40';
 import {isFestival} from './festival.js?v=r39';
 import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js';
 // SM CITY II · world-space scenery. All coordinates remain in simulation units.
-import {CATALOG} from '../core/catalog.js?v=r44';
-import {halfRoad,gates} from '../core/plots.js?v=r44';
-import {laneMarkOffsets,junctionArt} from '../render/road-art.js?v=r44';
+import {CATALOG} from '../core/catalog.js?v=r44.1';
+import {halfRoad,gates} from '../core/plots.js?v=r44.1';
+import {laneMarkOffsets,junctionArt} from '../render/road-art.js?v=r44.1';
 import {buildArcTable,evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=gw4ghost';
 import {coast} from './phuket-coast.js?v=island4';
 

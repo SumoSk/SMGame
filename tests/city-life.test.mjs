@@ -685,8 +685,8 @@ test('R33.3 aircraft, warp and tracker effects use finite mobile coordinates and
 });
 
 test('R44 real gate admissions, employment at a water plant, save and departure',async()=>{
- let m=planRoad(starterCity(),xy(195,55),xy(224,55),'medium').map;
- for(const [k,x] of [['home',202],['water',220]]){
+ let m=planRoad(starterCity(),xy(195,55),xy(234,55),'medium').map;
+ for(const [k,x] of [['home',202],['water',226]]){
   const q=planBuilding(m,k+'_starter',xy(x,51));assert.ok(q.lot,q.error);m=q.map;
  }
  m.lots[0].parked=0;

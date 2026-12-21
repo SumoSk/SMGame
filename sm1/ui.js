@@ -1,14 +1,15 @@
+import {happinessPanel} from './happiness.js?v=r44.1';
 import {styles as CITIZEN_TRAITS,habits} from '../play/lifestyle.js?v=r33';
 const minutes=n=>Number.isFinite(n)?n.toFixed(1)+' นาที':'N/A';
 const rateText=n=>Number.isFinite(n)?Number((100*n).toFixed(1))+'%':'N/A';
 const tripTime=c=>(c.partialTrip?'≥ ':'')+minutes(c.tripMinutes??c.lastTripMinutes);
 const tripLabel=c=>Number.isFinite(c.tripMinutes)?'เที่ยวนี้':'เที่ยวล่าสุด';
 import {demandRows} from './demand-rows.js?v=r16';
-import {createMayorUI} from './mayor-ui.js?v=r44';
-import {startLesson} from './lesson.js?v=r44';
-import {mountHud} from './hud.js?v=r44';
-import {CATALOG} from '../core/catalog.js?v=r44';
-import {retiredKind,quota,clock,landPrice} from '../play/city-rules.js?v=r44';
+import {createMayorUI} from './mayor-ui.js?v=r44.1';
+import {startLesson} from './lesson.js?v=r44.1';
+import {mountHud} from './hud.js?v=r44.1';
+import {CATALOG} from '../core/catalog.js?v=r44.1';
+import {retiredKind,quota,clock,landPrice} from '../play/city-rules.js?v=r44.1';
 const $=id=>document.getElementById(id),fmt=n=>Math.round(n).toLocaleString('th-TH'),money=n=>Number.isFinite(n)?'฿'+fmt(n):'—',escapeSaveText=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KINDS=Object.fromEntries(Object.entries({power:'โรงไฟฟ้า',water:'ประปา',waste:'ศูนย์ขยะ',home:'บ้าน',hotel:'โรงแรม',office:'สำนักงาน',factory:'โรงงาน',shop:'ร้านค้า',restaurant:'ร้านอาหาร',mall:'ห้าง',park:'สวน',pub:'ผับ',casino:'คาสิโน',civic:'พื้นที่เดิม'}).map(([key,name])=>[key,{name}]));
 const ROADS={small:{name:'ถนนเล็ก',lanes:2,cost:50},medium:{name:'ถนนกลาง',lanes:4,cost:150},large:{name:'ถนนใหญ่',lanes:8,cost:600}};
@@ -667,7 +668,9 @@ function missionReportMarkup(which='current'){
 
  }
  function refreshTools(){const key=[tool,category,openBuildingKind,openLandscapeGroup,JSON.stringify(data?.quota||{}),data?.freeTower].join('|');if(key!==lastToolKey){lastToolKey=key;renderTools();}}
- function update(d,receipt){if(!d)return;const old=data;data={...data,...d};mayorUI.update(data,!!d.categories);hud?.summary(data);state.money=d.money;state.time=d.now;state.vehicleTechLevels=data.vehicles||state.vehicleTechLevels;const m=d.current||{};const set=(id,value)=>{const e=$(id);if(!e)return;const lang=window.SMCityLanguage;if(lang?.setSourceText)lang.setSourceText(e,value);else if(e.textContent!==String(value))e.textContent=value;};set('money',money(d.money));set('population',fmt(d.pop));set('tourists',fmt(d.visitors));set('cityLevelValue',d.level);set('cityLevelProgress','เพิ่มประชาชนอีก '+Math.max(0,d.level*20-d.pop)+' คน');set('cityLevelNext','เลเวล '+(d.level+1));set('cityLevelCompact','อีก '+Math.max(0,d.level*20-d.pop)+' คน');set('cityCrateBadge','🎁 '+d.gifts);set('cityAiQuotaValue',d.ai);set('travelTotalCount',fmt(d.travel?.count??0));set('travelActiveCount',fmt(d.travel?.active??0));set('missionMoodValue',Number.isFinite(d.travel?.average)?fmt(d.travel.average)+' นาที':'N/A');set('travelTax','ภาษี '+fmt(d.happiness??60)+'%');set('advisorOverview','ประชาชน '+fmt(d.pop)+' คน · งาน '+fmt(d.jobs)+' ตำแหน่ง');set('advisorHeadline',d.unemployed?'ประชาชนต้องการงาน':'มาดูเมืองของเรากันค่ะ');const delta=Number.isFinite(m.openingMoney)?d.money-m.openingMoney:null;set('moneyDelta',delta==null?'วันนี้ —':'วันนี้ '+(delta>=0?'+':'−')+money(Math.abs(delta)));set('status','รถรอ '+fmt(d.waiting||0)+' คัน');const dem=$('demand');const dh=demandRows(d.demand,cityKindIcon,k=>LIFE_VIEW_NAMES[k]||KINDS[k]?.name||k);if(dem.dataset.last!==dh){dem.dataset.last=dh;dem.innerHTML=dh;}if(activeModal==='vehicles'&&$('dialog').open){
+ function update(d,receipt){if(!d)return;const old=data;data={...data,...d};mayorUI.update(data,!!d.categories);hud?.summary(data);
+ if(activeModal==='happiness'&&$('dialog').open&&old?.current?.day!==data.current?.day)openHappiness();
+ state.money=d.money;state.time=d.now;state.vehicleTechLevels=data.vehicles||state.vehicleTechLevels;const m=d.current||{};const set=(id,value)=>{const e=$(id);if(!e)return;const lang=window.SMCityLanguage;if(lang?.setSourceText)lang.setSourceText(e,value);else if(e.textContent!==String(value))e.textContent=value;};set('money',money(d.money));set('population',fmt(d.pop));set('tourists',fmt(d.visitors));set('cityLevelValue',d.level);set('cityLevelProgress','เพิ่มประชาชนอีก '+Math.max(0,d.level*20-d.pop)+' คน');set('cityLevelNext','เลเวล '+(d.level+1));set('cityLevelCompact','อีก '+Math.max(0,d.level*20-d.pop)+' คน');set('cityCrateBadge','🎁 '+d.gifts);set('cityAiQuotaValue',d.ai);set('travelTotalCount',fmt(d.travel?.count??0));set('travelActiveCount',fmt(d.travel?.active??0));set('missionMoodValue',Number.isFinite(d.travel?.average)?fmt(d.travel.average)+' นาที':'N/A');set('travelTax','ภาษี '+fmt(d.happiness??60)+'%');set('advisorOverview','ประชาชน '+fmt(d.pop)+' คน · งาน '+fmt(d.jobs)+' ตำแหน่ง');set('advisorHeadline',d.unemployed?'ประชาชนต้องการงาน':'มาดูเมืองของเรากันค่ะ');const delta=Number.isFinite(m.openingMoney)?d.money-m.openingMoney:null;set('moneyDelta',delta==null?'วันนี้ —':'วันนี้ '+(delta>=0?'+':'−')+money(Math.abs(delta)));set('status','รถรอ '+fmt(d.waiting||0)+' คัน');const dem=$('demand');const dh=demandRows(d.demand,cityKindIcon,k=>LIFE_VIEW_NAMES[k]||KINDS[k]?.name||k);if(dem.dataset.last!==dh){dem.dataset.last=dh;dem.innerHTML=dh;}if(activeModal==='vehicles'&&$('dialog').open){
   if(d.vehicles)openVehicleUpgrade();
   if(!d.garage&&old&&(old.pop!==d.pop||old.cars!==d.cars))send({type:'summary',garage:true});
  }else if(d.opened&&((['tasks','level'].includes(activeModal)&&$('dialog').open)||(['budget','signals'].includes(activeModal)&&!$('inspector').classList.contains('hidden')))){const focused=document.activeElement;const signalEditing=activeModal==='signals'&&(Date.now()<signalPointerUntil||focused?.matches?.('input.signal-minutes')||$('inspectContent').querySelector?.('.signal-settings[open]'));if(!signalEditing)renderPanel();}if(tab==='signals'&&focusId!=null&&!$('inspector').classList.contains('hidden')&&!$('dialog').open&&Date.now()-lastRequest>1500&&!$('inspectContent').querySelector?.('.signal-settings[open]')){lastRequest=Date.now();send({type:'summary'});}if((tab==='people'||tab==='travel')&&!$(tab==='people'?'citizensDashboard':'touristsDashboard').classList.contains('hidden')&&Date.now()-lastRequest>1500){lastRequest=Date.now();send({type:'summary',life:tab});}refreshTools();}
@@ -697,8 +700,14 @@ function missionReportMarkup(which='current'){
  $('menuClose').onclick=closeModal;$('lessonMenu').onclick=()=>{closeModal();startTutorial();};$('accountMenu').onclick=()=>{closeModal();api.account();};$('graphicsMenu').onclick=openGraphicsMenu;$('mapToolsMenu').onclick=openMapMenu;$('languageMenu').onclick=()=>{closeModal();window.SMCityLanguage?.choose()};$('saveMenu').onclick=openSaveMenu;$('newCityMenu').onclick=openNewCityDialog;
  }
 
+ function openHappiness(){
+  if(!data)return;
+  activeModal='happiness';tab='';
+  modal(happinessPanel(data,document.documentElement.lang==='en'));
+  $('moodReport').onclick=()=>{closeModal();$('missionMoodCollector').click();};
+ }
  function connect(a){api=a;$('handTool').onclick=deselect;$('inspectContent').addEventListener('pointerdown',()=>{if(tab==='signals')signalPointerUntil=Date.now()+1000;});mayorUI.connect();
- hud=mountHud({choose,deselect,openCategory(next,kind){
+ hud=mountHud({choose,deselect,openHappiness,openCategory(next,kind){
   category=next;openBuildingKind=kind;renderTools();
   document.querySelector('#subcategories .active')?.scrollIntoView({inline:'nearest',block:'nearest'});
  }});

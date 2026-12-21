@@ -1,7 +1,7 @@
 // Use each active trip’s absolute arrival deadline, including trips crossing midnight.
 // Reuse car poses already collected by the renderer, and cache raster emojis.
 import {perspectiveProject,projectGround,focalLength} from '../render/camera.js?v=persp1';
-import {CATALOG} from '../core/catalog.js?v=r44';
+import {CATALOG} from '../core/catalog.js?v=r44.1';
 const icons={work:'💼',restaurant:'🍴',mall:'🛍️',park:'🌳',pub:'🎵'};
 export const tripMood=(deadline,now)=>Number.isFinite(deadline)&&Number.isFinite(now)&&now>deadline?'😡':null;
 export function createMoodOverlay(){

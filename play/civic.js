@@ -1,4 +1,4 @@
-import {CATALOG} from '../core/catalog.js?v=r44';
+import {CATALOG} from '../core/catalog.js?v=r44.1';
 import {evalCurve} from '../core/math-curves.js?v=gw4ghost';
 
 export const rates={factory:240,mall:120,restaurant:100,pub:140};
