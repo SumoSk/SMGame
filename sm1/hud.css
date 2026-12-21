@@ -233,3 +233,17 @@
   #hudDeck #tools[data-build-section=buildings] button[data-build-kind=restaurant]{min-width:55px!important}
  }
 }
+@layer cityHud {
+ #hudDeck #hudMove[aria-pressed=true]{background:#65e7c8!important;color:#0e352d!important}
+ #hudDeck #hudErase[aria-pressed=true]{background:#ff948b!important;color:#431918!important}
+ #hudDeck #editGuide:not([hidden]){display:flex;align-items:center;gap:8px;padding:4px 6px 4px 14px;font-size:13px;line-height:1.45;max-width:100%}
+ #hudDeck #editGuide span{min-width:0;overflow-wrap:anywhere}
+ #hudDeck #editGuide button{background:var(--hud-fill)!important;padding:0 12px!important;min-height:40px!important;flex:none}
+ #hudBuildHead{gap:3px}
+ #hudBuildHead button{padding:0 5px!important}
+ @media(max-width:390px){#hudBuildHead #hudActive{visibility:hidden}#hudBuildHead button{font-size:12px!important}}
+ #landscapeQuickActions,#buildingQuickActions{transform:translateX(-50%)!important;z-index:92!important}
+ #landscapeQuickActions button,.building-quick-actions .building-quick-action{font-size:13px!important;min-height:42px!important;white-space:nowrap}
+ #buildingQuickActions [hidden],#landscapeQuickActions [hidden]{display:none!important}
+ @media(max-width:420px){#buildingQuickActions .selection-quick-name{display:none!important}}
+}

@@ -4,6 +4,7 @@ import {audioEnabled,toggleAudio,getVolume,setVolume,sound as playSound} from '.
 // Keep original controls wired (including shortcuts used by the tutorial).
 const byId=id=>document.getElementById(id);
 const paths={
+ move:'M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4',
  heart:'M12 21 3 12C-2 5 7 0 12 7 17 0 26 5 21 12Z',
  power:'M14 2 4 14h7l-1 8 10-13h-7Z',water:'M12 2Q-3 21 12 22Q27 21 12 2Z',waste:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
  people:'M15 20v-2a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v2 M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7 M16 4a3.4 3.4 0 0 1 0 6.5M17 14q4 1 4 6',
@@ -47,7 +48,7 @@ const tips={
  hudPause:['หยุดหรือเล่นต่อ','Pause or resume'],hudTime:['เวลาและความเร็ว','Time and speed'],
  hudTraffic:['จราจร','Traffic'],saveGameQuick:['บันทึก / โหลด','Save / load'],accountQuick:['บัญชีผู้ใช้','Account'],
  hudMenu:['เมนู','Menu'],hudPopulation:['ประชาชน','Residents'],hudMoney:['งบประมาณ','Budget'],
- hudRestore:['กลับไปเล่น','Back to city'],hudErase:['รื้อถอน','Demolish'],hudClose:['ปิด','Close'],
+ hudRestore:['กลับไปเล่น','Back to city'],hudMove:['ย้ายอาคารหรือของตกแต่ง','Move a building or decoration'],hudErase:['รื้อถอน','Demolish'],hudClose:['ปิด','Close'],
  hudLevel:['เลเวลและรางวัล','Level and rewards'],hudTrip:['ความพึงพอใจ','Happiness']
 };
 export function mountHud({choose,deselect,openCategory,openHappiness}){
@@ -68,7 +69,7 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
  const builder=byId('buildDock');
  builder.className='hud-glass';
  const head=document.createElement('div');head.dataset.noLocalize='';head.id='hudBuildHead';
- head.innerHTML='<b id="hudBuildCost"></b><span id="hudActive"></span>'+button('hudErase',icon('erase')+pair('รื้อ','Clear'))+button('hudExit',icon('close')+pair('ยกเลิก','Exit'));
+ head.innerHTML='<b id="hudBuildCost"></b><span id="hudActive"></span>'+button('hudMove',icon('move')+pair('ย้าย','Move'))+button('hudErase',icon('erase')+pair('รื้อ','Clear'))+button('hudExit',icon('close')+pair('ปิด','Exit'));
  builder.prepend(head);
  deck.append(bar,builder);
  const need=byId('hudNeed'),stop=byId('hudStopMap');
@@ -165,6 +166,7 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
  }
  function tools(key,title){
   current=key;
+  byId('hudMove').setAttribute('aria-pressed',String(key==='move'));
   byId('hudErase').setAttribute('aria-pressed',String(key==='erase'));
   put(byId('hudActive'),(title&&window.SMCityLanguage?.text(title))||title||tr('เลือกเครื่องมือ','Select tool'));
   byId('hudTraffic').classList.toggle('hud-on',pressed(document.querySelector('[data-city-shortcut="trafficHeat"]')));
@@ -262,7 +264,7 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
  byId('hudPopulation').onclick=()=>choose('citizenDashboard');
  byId('hudMoney').onclick=()=>document.querySelector('[data-inspect="money"]').click();
  byId('hudBuild').onclick=()=>enter();
- byId('hudErase').onclick=()=>{if(current==='erase')return deselect();choose('erase');};
+ for(const [id,key] of [['hudMove','move'],['hudErase','erase']])byId(id).onclick=()=>choose(current===key?'hand':key);
  byId('hudExit').onclick=deselect;
  restore.onclick=exit;
  document.addEventListener('pointerdown',e=>{
