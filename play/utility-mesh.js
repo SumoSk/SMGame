@@ -66,6 +66,34 @@ export function utilityMesh(m,t,lod){
   if(lod>1)for(let i=0;i<5;i++)
    box(-.84+i*.42,-1.88,1.41,.24,.38,.09,steel);
  }
+ // Dedicated power yard on the open apron, outside the original platform.
+ if(big&&power){
+  const yard=(x,v,z,w,d,h,c,mat=0)=>box(x,v-y,z,w,d,h,c,mat);
+  yard(0,-1.55,0,8.8,2.65,.10,0x52616a);
+  for(const side of [-1,1]){
+   const x=side*2.65;
+   yard(x,-1.55,.10,3.1,2.22,.13,0xb8cbd0);
+   yard(x,-1.55,.23,2.45,1.65,.88,steel);
+   yard(x,-1.55,1.11,2.58,1.75,.13,ivory);
+   yard(x,-2.43,.54,2.45,.09,.14,trim,11);
+   for(const dx of [-.78,0,.78]){
+    drum(x+dx,-1.55-y,1.24,.23,.23,.43,0x8299a6);
+    drum(x+dx,-1.55-y,1.67,.30,.30,.09,trim,11);
+   }
+   if(lod>0)for(let j=0;j<7;j++)
+    yard(x-1.05+j*.35,-2.39,.27,.10,.12,.66,0x263c49);
+   yard(x,-.35,.10,2.55,.16,.18,trim,11);
+  }
+  yard(0,-1.55,.10,1.45,2.25,.12,0x293e49);
+  for(const v of [-2.15,-1.02]){
+   drum(0,v-y,.22,.53,.53,.88,0x8da5b1);
+   drum(0,v-y,1.10,.55,.55,.12,0x56ebff,11);
+  }
+  yard(0,-1.55,.30,.15,1.1,.17,trim,11);
+  yard(0,-.37,.10,7.8,.10,.11,0x56ebff,11);
+  if(lod>1)for(const side of [-1,1])for(let j=0;j<5;j++)
+   yard(side*4.15,-2.55+j*.46,.10,.08,.24,.025,trim);
+ }
  if(power)drum(0,0,roof+.22,1.32,1.32,.23,trim,11,false);
  if(lod>1)for(const a of [-1,1])for(let i=0;i<6;i++)box(a*(1.84+i*.49),1.98,.23,.38,.32,.32,0x538551);
 }
