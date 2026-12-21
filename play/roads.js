@@ -1,3 +1,4 @@
+import {junctionArt} from '../render/road-art.js?v=ground43';
 import {buildArcTable,buildStraightCurve,evalCurve,projectPointOnCurve,segmentsDistance2D} from '../core/math-curves.js?v=gw4ghost';
 import {frontageRuns} from './home-frontage.js?v=roadlab18';
 import {gridPoint,roadEnd,roadFootprints} from './grid.js?v=ground43';
@@ -179,6 +180,46 @@ export function roadConflict(nodes,one,two){
   return gap<halfRoad(one.roadType)+halfRoad(two.roadType)+.28-1e-7;
 }
 
+// A shared node permits a junction, not overlapping pavement beyond its trim.
+// Match the renderer's actual end sections (including .14 curb on each side).
+// Include the next junction because short spans share the available trim.
+function foldedJunction(map,nodes,edges,touched){
+ const near=new Set(touched),localNodes=new Map(),curves=new Map(),localEdges=[];
+ for(const e of edges){
+  if(touched.has(e.startNodeId))near.add(e.endNodeId);
+  if(touched.has(e.endNodeId))near.add(e.startNodeId);
+ }
+ for(const e of edges){
+  if(!near.has(e.startNodeId)&&!near.has(e.endNodeId))continue;
+  const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);
+  localNodes.set(a.id,a);localNodes.set(b.id,b);localEdges.push(e);
+  curves.set(e.id,edgeCurve(e,a,b));
+ }
+ const {layouts}=junctionArt({...map,nodes:[...localNodes.values()],edges:localEdges},curves);
+ for(const id of touched){
+  const layout=layouts.get(id);
+  if(!layout)continue;
+  const sections=layout.ports.map(p=>{
+   const dx=p.dy*(p.r+.14),dy=-p.dx*(p.r+.14);
+   return [p.x+dx,p.y+dy,p.x-dx,p.y-dy];
+  });
+  for(let i=0;i<sections.length;i++)for(let j=0;j<i;j++){
+   if(segmentsDistance2D(...sections[i],...sections[j])<1e-5)return true;
+  }
+  // Across a width change, the shorter section can lie entirely inside
+  // the wider arm. Check the direction of both rendered curb guides too.
+  if(layout.bend){
+   const [a,b]=layout.ports;
+   if(a.dx*b.dx+a.dy*b.dy<=0)continue;
+   for(const side of [layout.curb.slice(0,layout.curb.length/2),layout.curb.slice(layout.curb.length/2).reverse()]){
+    const forward=(p,q,v)=>(q[0]-p[0])*v.dx+(q[1]-p[1])*v.dy;
+    if(forward(side[0],side[1],a)>1e-6||forward(side.at(-1),side.at(-2),b)>1e-6)return true;
+   }
+  }
+ }
+ return false;
+}
+
 // The graph contains real junctions, bends and width transitions only.
 // Temporary drag endpoints are dissolved before testing junction clearance.
 function editGraph(map){
@@ -299,6 +340,8 @@ function editGraph(map){
       if(len<need(e.startNodeId)+need(e.endNodeId)+.10-1e-7)
         return {error:'ช่วงถนนสั้นเกินไปสำหรับมุมโค้งหรือทางแยก · เว้นระยะเพิ่ม'};
     }
+    if(changed.length&&(map.freeRoads||map.roadLab)&&map.roadStyle==='smcity'&&foldedJunction(map,nodes,edges,touched))
+      return {error:'ขอบถนนทับกัน · กางมุมให้กว้างขึ้นหรือลดความโค้ง',folded:true};
     // The footprint of retained roads hasn't changed. Only compare new
     // spans near one another, including a side road next to a new junction.
     for(const e of changed){

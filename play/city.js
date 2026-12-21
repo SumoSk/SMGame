@@ -20,7 +20,7 @@ import { createCoreBridge } from '../core/core-bridge.js?v=gw4ghost';
 import { mapOps } from '../render/scenarios.js?v=gw4ghost';
 import { markDirty } from '../render/district.js?v=ground43';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=ground43';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=fold431';
 import {demolitionTarget,planDemolition} from './demolition.js?v=ground43';
 import {lotRect,lotCorners} from './lot-access.js?v=ground43';
 import {halfRoad} from '../core/plots.js?v=gw4ghost';
@@ -1079,7 +1079,7 @@ canvas.onpointerup=e=>{
     const moved=dragged||Math.hypot(e.clientX-p.startX,e.clientY-p.startY)>=5;
     if(moved&&d.previous&&onIsland(d.start)){anchor=d.start;d.previous=null;preview=null;}
      if(moved||d.previous){
-      if(!requestConstruction(target(e.clientX,e.clientY))&&!d.previous){anchor=hover=preview=null;}
+      if(!requestConstruction(target(e.clientX,e.clientY))&&!d.previous&&!preview?.plan.folded){anchor=hover=preview=null;}
     }else{hover=null;hint.textContent='แตะปลายถนน หรือลากจากจุดนี้';}
     return;
   }
