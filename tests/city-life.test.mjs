@@ -403,7 +403,7 @@ test('R44 resident tax is fixed even when legacy work penalties exist',()=>{
  d.current.overdue=true;
  const preview=t.city.snapshot(),oldMoney=d.money;
  t.city.advance(1440);
- assert.equal(d.history[0].tax,preview.tax);assert.equal(d.history[0].tax,6*500);
+ assert.equal(d.history[0].tax,preview.tax);assert.equal(d.history[0].tax,6*4700);
  assert.equal(people[0].lastTax,people[1].lastTax);assert.equal(d.factor,1);
  assert.ok(Math.abs(d.money-oldMoney-preview.net)<1e-6);
  const paid=d.money;t.city.advance(1440);assert.equal(d.money,paid);assert.equal(d.history.length,1);
@@ -717,4 +717,34 @@ test('R43 saves keep funds, jobs and population with one seven-day grace period'
  assert.equal(old.city.snapshot().pop,6);
  old.advance(4321);
  assert.equal(sim(town(),decodePlaySave(old.capture())).city.snapshot().grace,6);
+});
+
+test('R44.7 waives only utilities for two ledger days, including across reload',()=>{
+ let map=town();
+ for(const [i,kind] of ['power','water','waste'].entries()){
+  const plan=planBuilding(map,kind+'_starter',xy(191,30+i*3));
+  assert.ok(plan.map,plan.error);map=plan.map;
+  assert.equal(CATALOG[kind+'_large'].maint,[204000,136000,170000][i]);
+ }
+ let t=sim(map);
+ const base=roadInfo(map).upkeep+CATALOG.park_starter.maint;
+ assert.ok(base>0);
+ for(let day=0;day<3;day++){
+  const bill=base+(day<2?0:75000);
+  const view=t.city.snapshot();
+  assert.equal(view.maintenance,bill);
+  assert.equal(view.utilityWaiver,day<2?75000:0);
+  assert.equal(view.tax,view.pop*4700);
+  assert.equal(view.net,view.tax+view.business-bill);
+  t.advance(4320);
+  const h=t.city.data.history[0];
+  assert.equal(h.day,day);
+  assert.equal(h.maintenance,bill);
+  assert.equal(h.tax,h.pop*4700);
+  assert.equal(h.net,h.tax+h.business-bill);
+  const saved=t.capture();
+  t=sim(map,saved);
+  assert.equal(t.city.data.history[0].net,h.net);
+ }
+ assert.equal(t.city.snapshot().maintenance,base+75000);
 });

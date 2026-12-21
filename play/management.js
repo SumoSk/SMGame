@@ -3,7 +3,7 @@ import {TOURIST_TAXI_COLOR} from '../core/vehicle-visuals.js';
 import {recordMissionFailure,failureReason} from '../sm1/mission-failures.js?v=r44.1';
 import {GATE_IN,GATE_OUT,GATES,isGate,requestGateEntry,clearGateBays} from './city-gate.js?v=r44.1';
 // City decisions only. LAB owns movement, route selection, queues and parking.
-import {CATALOG} from '../core/catalog.js?v=r44.1';
+import {CATALOG} from '../core/catalog.js?v=r44.7';
 import {BAY_STATE,seedOccupiedBay} from '../core/parking-sim.js?v=r44.1';
 import {createMayorCore,MAYOR_EVENTS,MAYOR_CATEGORIES} from './mayor-core.js?v=r33';
 import {profile,planForDay,styles,departureHabit,PLAN_VERSION,serviceWindow,SERVICE_STAY,habitRandom} from './lifestyle.js?v=r33';
@@ -42,7 +42,8 @@ const activeEvents=MAYOR_EVENTS.flatMap(e=>{
 const events=new Map(activeEvents.map(e=>[e.id,e]));
 import {traits,fleet} from './upgrades.js?v=r33.3';
 const distance=(p,q)=>Math.abs(p.x-q.x)+Math.abs(p.y-q.y);
-const empty=()=>({total:0,ontime:0,tax:500});
+const RESIDENT_TAX=4700;
+const empty=()=>({total:0,ontime:0,tax:RESIDENT_TAX});
 const dayIndex=t=>Math.floor(t/1440);
 const TOURISM={populationRatio:.65,maxDuration:600};
 
@@ -108,7 +109,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
  const visitorSlots=t=>['park','mall'].includes(t.kind)?Math.max(1,Math.floor((t.parkingCapacity-t.jobs)/3)):0;
  const buildings=new Map(),byKind=new Map(),counts={},ids={};
  const civic=civicSystem(d,buildings,parking,!!saved);
- let pop=0,visitors=0,housing=0,jobs=0,employed=0,unemployed=0,upkeep=0,beds=0;
+ let pop=0,visitors=0,housing=0,jobs=0,employed=0,unemployed=0,utilityUpkeep=0,parkUpkeep=0,beds=0;
  let nextReview=d.now,nextTour=d.now+5,nextMayor=d.now,nextResidents=d.now;
 
  const isEffect=kind=>d.mayor.effects.some(e=>e.kind===kind&&e.expires>d.now);
@@ -225,7 +226,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   demandCache=null;nextTourLimit=-Infinity;
   buildings.clear();byKind.clear();serviceClaims.clear();hotelClaims.clear();agenda.clear();
   for(const k in counts){delete counts[k];delete ids[k]}
-  housing=jobs=upkeep=beds=pop=visitors=employed=unemployed=0;
+  housing=jobs=utilityUpkeep=parkUpkeep=beds=pop=visitors=employed=unemployed=0;
   for(const f of lots.values()){
    const l=f.plot;if(!l)continue;
    const t=CATALOG[l.key],b={...l,workers:0,occupants:0};
@@ -233,7 +234,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
    if(retiredKind(t.kind))continue;
    if(!byKind.has(t.kind))byKind.set(t.kind,[]);
    byKind.get(t.kind).push(b);
-   housing+=t.residents;jobs+=t.jobs;if(t.utility||t.kind==='park')upkeep+=t.maint;beds+=t.beds||0;
+   housing+=t.residents;jobs+=t.jobs;if(t.utility)utilityUpkeep+=t.maint;else if(t.kind==='park')parkUpkeep+=t.maint;beds+=t.beds||0;
    counts[l.key]=(counts[l.key]||0)+1;(ids[l.key]??=[]).push(l.id);
   }
   for(const id of d.lockedHomes.keys())if(!buildings.has(id))d.lockedHomes.delete(id);
@@ -647,13 +648,16 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
    else if(i.due<=d.now)d.current.overdue=true;
   }
  }
+ // Charge the outgoing ledger day even when the clock has crossed 06:00.
+ function utilityHoliday(){return !d.roadLab&&d.current.day<dayAt(d.start)+2;}
+ function dailyMaintenance(){return parkUpkeep+d.roadUpkeep+(utilityHoliday()?0:utilityUpkeep);}
  function closeDay(forfeitIncome=false){
   review();
-  const day=d.current,maintenance=upkeep+d.roadUpkeep,business=d.current.businessTax||0;
+  const day=d.current,maintenance=dailyMaintenance(),business=d.current.businessTax||0;
   // Crossing 06:00 is not a failed journey.
   const travel=parking.travelReport?.(day.day)??{average:null,count:0,minutes:0};
   const taxMultiplier=1;
-  const closingTax=pop*500*taxMultiplier;
+  const closingTax=pop*RESIDENT_TAX*taxMultiplier;
   const net=forfeitIncome?-maintenance:closingTax+business-maintenance;
   civic.close(pop,forfeitIncome,habitRandom);
   d.history.unshift({...day,happiness:civic.state.score,previous:civic.state.previous,reasons:civic.state.reasons,travel,taxMultiplier,pop,tax:forfeitIncome?0:closingTax,maintenance,business:forfeitIncome?0:business,net,factor:d.factor,skippedDay:forfeitIncome});
@@ -666,7 +670,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
     const old=buildings.get(c.workId);old.workers--;employed--;unemployed++;c.workId=null;c.job=null;
     delete buildings.get(c.homeId).jobs;assign(c);c.plan=null;
    }
-   c.previousDay=c.day;c.lastTax=c.tourist?null:forfeitIncome?0:500*taxMultiplier;c.day=empty();
+   c.previousDay=c.day;c.lastTax=c.tourist?null:forfeitIncome?0:RESIDENT_TAX*taxMultiplier;c.day=empty();
   }
  }
  // Explicit day recovery: same 06:00 close, no tax/business payout, no fee.
@@ -805,7 +809,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
  }
  function snapshot(detail=false,waiting=dailyWait){
   dailyWait=waiting;
-  const current=d.current,maintenance=upkeep+d.roadUpkeep,business=d.current.businessTax||0;
+  const current=d.current,maintenance=dailyMaintenance(),business=d.current.businessTax||0;
   current.peakCars=Math.max(current.peakCars||0,parking.trips.size);current.peakWaiting=Math.max(current.peakWaiting||0,waiting);current.peakPopulation=Math.max(current.peakPopulation||0,pop);
   if(detail||!demandCache||d.now>=nextDemand){
    const complaints=Object.create(null);
@@ -816,8 +820,8 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   const taxMultiplier=1;
   const {score:happiness,homes,previous,reasons,grace}=civic.state;
   const {flags,trucks,demand}=civic.update(pop);
-  const view={happiness,homes,previous,reasons,grace,flags,trucks,travel,taxMultiplier,demand:{...demandCache,...demand},now:d.now,start:d.start,money:d.money,pop,housing,jobs,employed,unemployed,beds,visitors,tax:pop*500*taxMultiplier,maintenance,business,
-   net:pop*500*taxMultiplier+business-maintenance,current,waiting,roadVehicles:parking.trips.size,factor:d.factor,performancePenalties:true,gateEmigrationEnabled:gateMode,gatePending:pendingGate.size,performance:{...performanceBreakdown(current),satisfaction:happiness},immigrationBlock:immigrationBlock(),level:d.level,peak:d.peak,
+  const view={residentTax:RESIDENT_TAX,utilityWaiver:utilityHoliday()?utilityUpkeep:0,happiness,homes,previous,reasons,grace,flags,trucks,travel,taxMultiplier,demand:{...demandCache,...demand},now:d.now,start:d.start,money:d.money,pop,housing,jobs,employed,unemployed,beds,visitors,tax:pop*RESIDENT_TAX*taxMultiplier,maintenance,business,
+   net:pop*RESIDENT_TAX*taxMultiplier+business-maintenance,current,waiting,roadVehicles:parking.trips.size,factor:d.factor,performancePenalties:true,gateEmigrationEnabled:gateMode,gatePending:pendingGate.size,performance:{...performanceBreakdown(current),satisfaction:happiness},immigrationBlock:immigrationBlock(),level:d.level,peak:d.peak,
    issueCount:d.issues.size,gifts:d.gifts.length,earned:Math.min(d.gifts.length,d.level-d.celebratedThrough),tasks:d.mayor.issues.filter(i=>i.status==='pending').length,
    roadLab:d.roadLab===true,quota:d.quota,freeTower:d.freeTower,purchased:d.purchased,ai:d.ai,cars:d.cars,tutorialRewards:{...d.tutorialRewards},tutorialSpeedCredit:d.tutorialSpeedCredit===1?1:0,tutorialFleetCredits:{smart:d.tutorialFleetCredits?.smart===1?1:0,fly:d.tutorialFleetCredits?.fly===1?1:0,warp:d.tutorialFleetCredits?.warp===1?1:0}};
   if(!detail)return view;

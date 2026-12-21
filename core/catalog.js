@@ -1291,9 +1291,9 @@ export const CATALOG={
 };
 // Public services operate continuously. Only the employees use the car park.
 for(const [kind,name,staff,price,maintenance] of [
- ['power','โรงไฟฟ้า',[3,20],[32000,230000],[2800,20000]],
- ['water','ประปา',[3,20],[24000,180000],[2000,14500]],
- ['waste','ศูนย์จัดการขยะ',[4,24],[30000,210000],[2500,18000]]
+ ['power','โรงไฟฟ้า',[3,20],[32000,230000],[30000,204000]],
+ ['water','ประปา',[3,20],[24000,180000],[20000,136000]],
+ ['waste','ศูนย์จัดการขยะ',[4,24],[30000,210000],[25000,170000]]
 ]){
  for(const i of [0,1]){
   const key=kind+(i?'_large':'_starter'),jobs=staff[i],cols=i?jobs/2:jobs;
