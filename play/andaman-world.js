@@ -706,6 +706,92 @@ function span(m,a,b,w,col){
  m.quad([a[0]-w,a[1],a[2]],[b[0]-w,b[1],b[2]],[b[0]+w,b[1],b[2]],[a[0]+w,a[1],a[2]],[0,0,1],col);
  m.quad([a[0],a[1]-u,a[2]-v],[b[0],b[1]-u,b[2]-v],[b[0],b[1]+u,b[2]+v],[a[0],a[1]+u,a[2]+v],[-1,0,0],col);
 }
+// Local scenery only. The protected six-lane road and the two trip portals
+// stay where they are. The canopy hides the turnaround beyond the tunnel.
+function headland(m,detail){
+ m.at(195,0);
+ const r=random(8134),stone=0xeee5cf,gold=0xffc275,teal=0x105666;
+ function crag(x,y,w,d,h,n,base=0){
+  const phase=r()*TAU,steps=detail?16:10;
+  let prev;
+  for(const [height,scale] of [[0,1],[.28,.89],[.73,.65],[.94,.48],[1,.28],[1.02,0]]){
+   const ring=[];
+   for(let i=0;i<steps;i++){
+    const a=phase+i*TAU/steps,f=scale*(.85+r()*.15);
+    ring.push([x+w*(cos(a)*f+height*.09),y+sin(a)*d*f,base+(h-base)*height*(1+f*.14*r())]);
+   }
+   if(prev)for(let i=0;i<steps;i++){
+    const j=(i+1)%steps,a=phase+(i+.5)*TAU/steps;
+    const palette=height>.9?[0x365b36,0x527638,0x426b39]:[0x8d9183,0xb2afa0,0x717b75,0x9f9f8f];
+    const z=height>.9?.86:.36,l=Math.sqrt(1-z*z);
+    m.quad(prev[i],prev[j],ring[j],ring[i],[cos(a)*l,sin(a)*l,z],palette[Math.floor(r()*palette.length)]);
+   }
+   prev=ring;
+  }
+  for(let i=0;i<(detail?n:n>>1);i++){
+   const a=r()*TAU,f=Math.sqrt(r())*.47;
+   tree(m,x+w*(.09+cos(a)*f),y+sin(a)*d*f,base+(h-base)*(.93-.59*f*f),.72+r()*1.25,r,0);
+  }
+ }
+ crag(-3,-15,10,9,7.8,50);crag(5,-14,8,8,5.1,42);
+ crag(-10,-13,6,5,4.3,24);crag(10,-16,6,5,7,28);
+ crag(0,-8.7,5.1,6.2,4.3,42,1.94);
+ for(const j of [-1,1]){
+  crag(j*5.8,-6.8,3.6,4.4,j<0?4.7:3.4,24);
+  crag(j*8.4,-6.4,2.6,2.6,2,14);
+  for(let k=0;k<(detail?46:16);k++){
+   const x=3+r()*8,y=-1.95-(x-3)*.68-r()*2.3;
+   tree(m,j*x,y,0,.64+r()*1.25,r,0);
+  }
+  for(let k=0;k<5;k++)palm(m,j*(3.25+k*1.16),-1.35-k*.68,0,.78+r()*.53,r);
+ }
+ // Double portals with inset soffits, luminous ribs and a solid planted roof.
+ const y=-1.83;
+ m.box(0,y-4.42,1.5,5.9,8.8,.48,0xb6aa91,0,0x556d3e);
+ m.box(0,y-4.1,0,5.9,.15,1.55,0x080e19);
+ m.flat(0,y-2.8,.014,4.08,5.4,0x222932);
+ for(const j of [-1,1]){
+  m.box(2.58*j,y-4.38,0,.82,8.88,1.58,stone);
+  m.box(2.49*j,y+.085,0,.22,.06,1.54,teal);
+  m.box(2.49*j,y+.125,.15,.045,.035,1.23,gold,11);
+  const x=j*1.075;
+  for(let k=0;k<12;k++){
+   const point=(i,depth,expand=0)=>[x+(1.025+expand)*cos(i*Math.PI/12),y-depth,.74+(.58+expand)*sin(i*Math.PI/12)];
+   const a=point(k,0),b=point(k+1,0),top=p=>[p[0],y,1.52];
+   m.quad(a,b,top(b),top(a),[0,1,0],stone);
+   m.quad(a,b,point(k+1,5.4),point(k,5.4),[0,0,-1],0x303536);
+   for(const [depth,width,tint] of [[-.025,.11,teal],[-.036,.026,gold]]){
+    m.quad(point(k,depth),point(k+1,depth),point(k+1,depth,width),point(k,depth,width),[0,1,0],tint,tint===gold?11:0);
+   }
+  }
+  for(let k=0;k<6;k++)for(const s of [-1,1])m.box(x+s*.65,y-.36-k*.83,1.09,.1,.34,.035,gold,11);
+  for(let k=0;k<3;k++)m.box(x+(k-1)*.64,y+.048,1.38,.12,.03,.044,0x62ffca,11);
+  m.light(x,y+.22,1.26,3,.84);
+ }
+ m.box(0,y-3,0,.1,6.05,1.54,stone);
+ m.box(0,y,1.5,6.15,.38,.47,teal);
+ m.box(0,y,1.965,6.32,.53,.048,stone);
+ m.box(0,y+.27,1.965,6.32,.025,.04,gold,11);
+ m.box(0,y,1.48,6.3,.48,.05,stone);
+ lettering(m,'PHANG NGA',y+.2,1.74,.051,1);
+ for(let i=0;i<35;i++)tree(m,r()*5.7,y-.65-r()*2.1,1.93,.43+r()*.82,r,0);
+}
+// Thin vector strokes stay crisp without another texture or render pass.
+function lettering(m,label,y,z,u,face){
+ const paths={P:'040030413202',H:'0004 4044 0242',A:'04103044 1232',N:'04004440',G:'4010010314444222',U:'000314344340',K:'0004 400244',E:'40000444 0232',T:'0040 2024'};
+ for(let i=0;i<label.length;i++){
+  if(label[i]===' ')continue;
+  const x=(i-(label.length-1)/2)*7;
+  for(const path of paths[label[i]].split(' ')){
+   for(let k=2;k<path.length;k+=2){
+    const dx=path[k]-path[k-2],dz=path[k-1]-path[k+1],f=.42/Math.hypot(dx,dz);
+    const p=(a,b)=>[face*u*(x+Number(path[a])-2+b*dz*f),y,z+u*(2-path[a+1]-b*dx*f)];
+    m.quad(p(k-2,1),p(k,1),p(k,-1),p(k-2,-1),[0,face,0],0xffedb7,11);
+   }
+  }
+ }
+}
+
 function bridge(m){
  m.at(195,0);
  for(const j of [-1,1]){
@@ -716,11 +802,32 @@ function bridge(m){
    for(let y=1;y<20;y+=3)m.light(x*.73,y,2.17,3,.81);
    for(const y of [5,15]){
      m.box(x,y,.01,.26,.42,4.5,0xeceae2);
-     m.box(x,y,4.5,.25,.4,.065,0xd95431,11);
+     m.box(x,y,4.5,.25,.4,.065,0xffb557,11);
      for(let i=1;i<=7;i++)for(const s of [-1,1])span(m,[x,y,2.35+i*.28],[x,y+s*(1+i*.53),.1],.018,0xfaf6df);
    }
  }
- for(const y of [5,15])m.box(0,y,3.12,4.25,.3,.21,0xeceae2);
+ for(const y of [5,15]){
+   for(const j of [-1,1]){
+    const x=j*2.08;
+    m.box(x,y,.02,.36,.68,.49,0x155b66);
+    m.box(x,y,.51,.38,.7,.06,0xffbf60,11);
+    m.box(x,y,4.13,.3,.46,.33,0x155b66);
+    m.box(x,y,4.09,.32,.48,.045,0xffbf60,11);
+    m.box(x+j*.14,y,.64,.035,.1,3.42,0xffcf85,11);
+    m.box(x,y,4.57,.12,.16,.32,0xfef2da);
+   }
+   for(let i=-10;i<10;i++){
+    const p=(k,b,h)=>[k*.208,y+b,3.49-.86*(k/10)**2+h];
+    m.quad(p(i,-.19,0),p(i+1,-.19,0),p(i+1,.19,0),p(i,.19,0),[0,0,1],0xfff5da);
+    for(const j of [-1,1])for(const [h,t,c] of [[-.19,0,0xfbf4df],[-.23,-.19,0xffc566]])
+     m.quad(p(i,j*.19,h),p(i+1,j*.19,h),p(i+1,j*.19,t),p(i,j*.19,t),[0,j,0],c,h<-.2?11:0);
+   }
+   if(y===15){
+    m.box(0,y,2.95,2.68,.42,.54,0x125667);
+    m.box(0,y,2.94,2.72,.45,.04,0xffcf85,11);
+    for(const j of [-1,1])lettering(m,'PHUKET',y+j*.218,3.21,.059,j);
+   }
+ }
 }
 // Match the procedural ground parcels so natural trees do not fill the crop rows.
 function ruralParcel(x,y){
@@ -803,6 +910,7 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
    return Math.abs(dx*c+dy*s)<t.plotWidth/2+.2&&Math.abs(-dx*s+dy*c)<t.plotHeight/2+.2;
  });
  if(!map.naturalOnly&&near(195,10,14))bridge(m);
+ if(!map.naturalOnly&&!map.roadLab&&near(195,-11,19))headland(m,detail);
  for(const edge of map.edges){
    const a=nodes.get(edge.startNodeId),b=nodes.get(edge.endNodeId);if(!a||!b)continue;
    const width=halfRoad(edge.roadType)*2+.32;
