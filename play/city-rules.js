@@ -1,7 +1,7 @@
-import {labCurveControls,labRoundaboutArcs,edgeCurve} from './roads.js?v=ground43';
+import {labCurveControls,labRoundaboutArcs,edgeCurve} from './roads.js?v=r44';
 import {buildArcTable,evalCurve} from '../core/math-curves.js?v=gw4ghost';
-import {CATALOG} from '../core/catalog.js';
-import {lotRect} from './lot-access.js?v=ground43';
+import {CATALOG} from '../core/catalog.js?v=r44';
+import {lotRect} from './lot-access.js?v=r44';
 import {coast} from './phuket-coast.js?v=island4';
 
 export const retiredKind=kind=>['hotel','office','shop','casino'].includes(kind);
@@ -22,10 +22,11 @@ export function performanceBreakdown(day){
   arrival:trips?100*arrived/trips:null,readiness:checks?100*x.ready/checks:null,satisfaction:day?score(day):null};
 }
 export const clock=t=>[Math.floor(t/60)%24,Math.floor(t)%60].map(x=>String(x).padStart(2,'0')).join(':');
-export const labels={home:'บ้าน',work:'ที่ทำงาน',office:'สำนักงาน',factory:'โรงงาน',shop:'ร้านค้า',hotel:'โรงแรม',restaurant:'ร้านอาหาร',mall:'ห้าง',park:'สวน',pub:'ผับ',casino:'คาสิโน'};
+export const labels={power:'ไฟฟ้า',water:'ประปา',waste:'ขยะ',home:'บ้าน',work:'ที่ทำงาน',office:'สำนักงาน',factory:'โรงงาน',shop:'ร้านค้า',hotel:'โรงแรม',restaurant:'ร้านอาหาร',mall:'ห้าง',park:'สวน',pub:'ผับ',casino:'คาสิโน'};
 export function quota(key,d){
  if(!CATALOG[key]||retiredKind(CATALOG[key].kind))return {cost:0,remaining:0,requires:''};
  const t=CATALOG[key],chain=CHAINS[t.kind],i=chain.indexOf(key);
+ if(t.utility&&!d.roadLab)return {cost:t.cost,remaining:Infinity,requires:""};
  if(d.roadLab===true)return {cost:0,remaining:Infinity,requires:''};
  return {cost:key==='home_mahanakhon'&&d.freeTower>0?0:t.cost,
    remaining:i?d.quota[key]||0:Infinity,requires:i?CATALOG[chain[i-1]].name:''};
@@ -158,7 +159,7 @@ export function purchase(d,a){
  const q=quote(a,d);if(q.error)return q;
  if(a?.lot){
   const key=a.lot.key,chain=CHAINS[CATALOG[key].kind],i=chain.indexOf(key);
-  if(i&&d.roadLab!==true)d.quota[key]--;
+  if(i&&!CATALOG[key].utility&&d.roadLab!==true)d.quota[key]--;
   if(key==='home_mahanakhon'&&d.freeTower)d.freeTower--;
   if(chain[i+1])d.quota[chain[i+1]]=(d.quota[chain[i+1]]||0)+1;
  }

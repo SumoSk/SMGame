@@ -1,7 +1,7 @@
-import {homeAccess} from './home-frontage.js?v=roadlab18';
-import {CATALOG} from '../core/catalog.js';
-import {gates} from '../core/plots.js?v=gw4ghost';
-import {roadFootprints,plotTouchesRoad} from './grid.js?v=ground43';
+import {homeAccess} from './home-frontage.js?v=r44';
+import {CATALOG} from '../core/catalog.js?v=r44';
+import {gates} from '../core/plots.js?v=r44';
+import {roadFootprints,plotTouchesRoad} from './grid.js?v=r44';
 
 export function lotCorners(l){
  const t=CATALOG[l.key],c=Math.cos(l.angle),s=Math.sin(l.angle),w=t.plotWidth/2,h=t.plotHeight/2;

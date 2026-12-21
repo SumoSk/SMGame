@@ -1,4 +1,4 @@
-import {frontageRow,roadFootprints,plotTouchesRoad,CURB} from './grid.js?v=r17';
+import {frontageRow,roadFootprints,plotTouchesRoad,CURB} from './grid.js?v=r44';
 // Sparse road-local zoning. Geometry is independent of DOM and the traffic worker.
 export function buildRoadZones(map, isLand, widthFor, depth=4) {
   const nodes=new Map(map.nodes.map(n=>[n.id,n])), arms=new Map(map.nodes.map(n=>[n.id,[]]));

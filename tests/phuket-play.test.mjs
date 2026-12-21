@@ -233,8 +233,8 @@ test('all 41 constructible original catalog models are present and finite',async
  const {CATALOG,lotSlots,parkingVisuals}=await import('../core/catalog.js');
  const {models}=await import('../render/models.js');
  const {importedGeometry}=await import('../render/imported-models.js');
- assert.equal(Object.keys(CATALOG).length,41);
- for(const t of Object.values(CATALOG)){
+ const original=Object.values(CATALOG).filter(t=>!t.utility);assert.equal(original.length,41);
+ for(const t of original){
   assert.ok(models[t.key]?.length,t.key);
   assert.ok(models[t.key].every(p=>p.slice(2).every(Number.isFinite)&& (p[0]<10||importedGeometry[p[0]-10]?.length)),t.key);
   assert.equal(lotSlots({key:t.key}).length,t.parkingCapacity);

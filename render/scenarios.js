@@ -1,6 +1,6 @@
 import {buildStraightCurve} from '../core/math-curves.js?v=gw4ghost';
-import {place,portalOp,validateFacilityFootprint} from '../core/plots.js?v=gw4ghost';
-import {CATALOG} from '../core/catalog.js';
+import {place,portalOp,validateFacilityFootprint} from '../core/plots.js?v=r44';
+import {CATALOG} from '../core/catalog.js?v=r44';
 export function createMap(kind='district') {
  if(kind==='large')return largeDistrict();
  if(['flow2','flow4','flow8','lanechange','parking-real'].includes(kind))return focusedDistrict(kind);

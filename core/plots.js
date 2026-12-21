@@ -1,4 +1,4 @@
-import {CATALOG,lotSlots} from './catalog.js';
+import {CATALOG,lotSlots} from './catalog.js?v=r44';
 import {evalCurve,projectPointOnCurve} from './math-curves.js?v=gw4ghost';
 export const halfRoad=type=>({small:.45,medium:.91,large:1.8,oneway:.42})[type]||.91;
 export function point(l,u,v){

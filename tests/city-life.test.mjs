@@ -1,3 +1,4 @@
+import {ensureCityGates} from '../play/city-gate.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CATALOG} from '../core/catalog.js';
@@ -21,7 +22,7 @@ function town(){
  }
  return m;
 }
-function sim(m=town(),saved=null,payout=null,mood=null){
+function sim(m=town(),saved=null,payout=null,mood=null,gates=false){
  let city;
  const intel=createLiveIntelligence(),p=createLiveParking(intel,(...args)=>city.finish(...args));
  const r=createCoreRuntime([intel,p.plugin]);
@@ -31,6 +32,7 @@ function sim(m=town(),saved=null,payout=null,mood=null){
   r.handleMessage({type:'editBatch',ops:[...mapOps({...m,lots:[]}),...m.lots.map(lotPortal)]},()=>{});
   for(const l of m.lots)p.add(l);
  }
+ if(gates)ensureCityGates(r,p);
  p.setCommute(false,true);let tick=Math.round((saved?.seconds||0)*30);
  city=createManagement(p,m,tick/30,saved?.management,payout,mood);
  function advance(n){
@@ -64,13 +66,13 @@ test('routines use original shifts, four stops and 180 minute spacing',()=>{
   if(c.profile.trait===3)assert.equal(plan.works,false);
  }
 });
-test('new residents, real arrival bonuses and tourism survive a mid-trip save',()=>{
+test('new residents, daily taxes and tourism survive a mid-trip save',()=>{
  const t=sim();assert.equal(t.city.snapshot().pop,6);assert.equal(t.city.snapshot().current.bonus,0);
  let s;for(let i=0;i<90;i++){t.advance(1);s=t.capture();if(s.parking.trips.size)break;}
  assert.ok(s.parking.trips.size,'expected a genuine in-flight trip within 30 seconds');assert.equal(decodePlaySave(s).version,2);
  const next=sim(s.map,s);next.advance(560);
  const v=next.city.snapshot(true);assert.ok(v.current.ontime>0);
- assert.equal(v.current.bonus,v.current.ontime*500);assert.equal(v.current.tourism,v.current.visits*1500);assert.ok(v.current.visits);
+ assert.equal(v.current.bonus,0);assert.equal(v.current.tourism,0);assert.ok(v.current.visits);
  assert.equal(v.money,500000+v.current.bonus+v.current.tourism);
  assert.equal(next.p.snapshot({}).accounting.invalidLots,0);
 });
@@ -180,7 +182,7 @@ test('adaptive lights choose a waiting arm and refund once even when a junction 
  syncSignals(net,d);syncSignals(net,d);assert.equal(d.ai,1);
 });
 
-test('arrival effects match the exact amount paid, including tourism, without replay on load',()=>{
+test('arrival and tourism never pay cash immediately or on load',()=>{
  const fx=[];
  const t=sim(town(),null,(id,x,y,amount,tourist)=>fx.push({id,x,y,amount,tourist}));
  t.advance(570);
@@ -190,7 +192,7 @@ test('arrival effects match the exact amount paid, including tourism, without re
   assert.equal(a.x,plot.x);assert.equal(a.y,plot.y);
  }
  const total=items=>items.reduce((a,b)=>a+b.amount,0);
- assert.ok(v.current.bonus>0&&v.current.tourism>0);
+ assert.equal(v.current.bonus+v.current.tourism,0);assert.equal(fx.length,0);
  assert.equal(total(fx.filter(a=>!a.tourist)),v.current.bonus);
  assert.equal(total(fx.filter(a=>a.tourist)),v.current.tourism);
  const snap=t.capture(),n=fx.length;
@@ -272,9 +274,9 @@ test('admission ignores low performance but honors explicit mayor policy and pre
  t.advance(4);assert.equal(t.city.snapshot().pop,1);
  d.mayor.effects=d.mayor.effects.filter(e=>e.kind!=='populationBlock');
  assert.equal(t.city.inspect(home.id).entryStatus,'เปิดรับประชากร');
- t.advance(4);
+ t.advance(45);
  assert.equal(t.city.snapshot().pop,6);
- for(const c of d.people.values()){c.day.total=10;c.day.ontime=0;c.day.tax=250;c.retiring=true;}
+ for(const c of d.people.values()){c.day.total=10;c.day.ontime=0;c.day.tax=250;c.retiring=false;}
  d.factor=.5;
  const saved=t.capture(),loaded=sim(saved.map,saved),next=loaded.city;
  assert.equal(next.data.factor,.5);assert.equal(next.data.lockedHomes.size,0);
@@ -284,7 +286,7 @@ test('admission ignores low performance but honors explicit mayor policy and pre
  assert.equal(next.data.factor,1);assert.equal(next.data.history[0].factor,.5);
  assert.equal(next.snapshot().pop,6);
  assert.ok([...next.data.people.values()].every(c=>!c.retiring));
- assert.equal(next.snapshot().performancePenalties,false);
+ assert.equal(next.snapshot().performancePenalties,true);
 });
 
 test('retired destination in an old save clears only affected traffic and keeps the model',()=>{
@@ -337,9 +339,9 @@ test('missing service is not a failed dispatched trip',()=>{
  assert.ok(p.missing>0);assert.equal(p.trips,0);assert.equal(p.traffic,null);assert.equal(p.readiness,0);
 });
 
-test('HUD demand uses only the six active categories and refreshes after city sync',()=>{
+test('HUD demand uses only the nine active categories and refreshes after city sync',()=>{
  const t=sim(),d=t.city.data,first=t.city.snapshot(true).demand;
- assert.deepEqual(Object.keys(first),['home','work','mall','park','restaurant','pub']);
+ assert.deepEqual(Object.keys(first),['home','work','mall','park','restaurant','pub','power','water','waste']);
  assert.equal(first.home.capacity,6);assert.equal(first.home.free,0);
  d.issues.set('1:pub',{kind:'pub',home:1,reports:3,reason:'ไม่มีอาคาร',due:d.now+1440});
  d.issues.set('1:hotel',{kind:'hotel',home:1,reports:99,reason:'ไม่มีอาคาร',due:d.now+1440});
@@ -367,12 +369,12 @@ test('R33.2 resident emoji appears strictly after the scheduled arrival, without
  const t=sim();const before=structuredClone(t.city.data);const visual=t.city.visualStatus();assert.ok(Array.isArray(visual.deadlines));assert.ok(Array.isArray(visual.shortages));assert.deepEqual(t.city.data,before);
 });
 
-test('SM1 tourism itinerary charges once at admission and records actual trips',()=>{
+test('R44 tourism itinerary has no admission fee and records actual trips',()=>{
  const t=sim();t.advance(100);const d=t.city.data;
  const tourists=[...d.people.values()].filter(c=>c.tourist);assert.ok(tourists.length);
- for(const c of tourists){assert.ok(c.tourDuration>=300&&c.tourDuration<=600);assert.equal(c.feePeriods.length,1);assert.equal(c.feePeriods[0].paid,1500);const dest=c.plan.steps.filter(s=>s.buildingId!=null).map(s=>s.buildingId);assert.equal(new Set(dest).size,dest.length);assert.ok(!dest.includes(c.homeId));}
- assert.equal(d.current.tourism,d.current.visits*1500);assert.ok(d.current.tripsStarted>0);assert.equal(t.p.snapshot({}).accounting.invalidLots,0);
- const restored=sim(town(),t.capture());restored.advance(300);assert.equal(restored.city.data.current.tourism,restored.city.data.current.visits*1500);assert.equal(restored.p.snapshot({}).accounting.invalidLots,0);
+ for(const c of tourists){assert.ok(c.tourDuration>=300&&c.tourDuration<=600);assert.equal(c.feePeriods.length,0);const dest=c.plan.steps.filter(s=>s.buildingId!=null).map(s=>s.buildingId);assert.equal(new Set(dest).size,dest.length);assert.ok(!dest.includes(c.homeId));}
+ assert.equal(d.current.tourism,0);assert.ok(d.current.tripsStarted>0);assert.equal(t.p.snapshot({}).accounting.invalidLots,0);
+ const restored=sim(town(),t.capture());restored.advance(300);assert.equal(restored.city.data.current.tourism,0);assert.equal(restored.p.snapshot({}).accounting.invalidLots,0);
 });
 test('SM1 citizen details and report use real identity, results and accounting',()=>{
  const t=sim();t.advance(560);const d=t.city.data,people=t.city.lifeSnapshot();
@@ -394,14 +396,14 @@ test('R5 removes hotel stays even when an old save requests one',()=>{
  assert.equal(t.p.snapshot({}).accounting.invalidLots,0);
 });
 
-test('R33 daily tax uses measured time even when legacy work penalties exist',()=>{
+test('R44 resident tax is fixed even when legacy work penalties exist',()=>{
  const t=sim();t.advance(5);const d=t.city.data,people=[...d.people.values()].filter(c=>!c.tourist);assert.equal(people.length,6);
  // Seed recorded work outcomes to isolate the accounting boundary from traffic timing.
  people[0].workDays={0:{success:0,late:1,missed:0}};people[1].workDays={0:{success:0,late:0,missed:1}};
  d.current.overdue=true;
  const preview=t.city.snapshot(),oldMoney=d.money;
  t.city.advance(1440);
- assert.equal(d.history[0].tax,preview.tax);assert.equal(d.history[0].tax,6*500*(2-preview.travel.average/360));
+ assert.equal(d.history[0].tax,preview.tax);assert.equal(d.history[0].tax,6*500);
  assert.equal(people[0].lastTax,people[1].lastTax);assert.equal(d.factor,1);
  assert.ok(Math.abs(d.money-oldMoney-preview.net)<1e-6);
  const paid=d.money;t.city.advance(1440);assert.equal(d.money,paid);assert.equal(d.history.length,1);
@@ -413,15 +415,15 @@ test('SM1 service reservations stay within capacity and survive save/load',()=>{
  verify(t.city);const loaded=sim(town(),t.capture());verify(loaded.city);loaded.advance(100);verify(loaded.city);assert.equal(loaded.p.snapshot({}).accounting.invalidLots,0);
 });
 
-test('SM1 missed tourist activity refunds only once after measured congestion',()=>{
+test('R44 missed tourist activity records failure without refund after measured congestion',()=>{
  const t=sim();let c,trip;for(let i=0;i<800&&!trip;i++){t.advance(1);c=[...t.city.data.people.values()].find(c=>c.tourist&&c.flight?.service);trip=c&&[...t.p.trips.values()].find(x=>x.resident?.cityId===c.id);}
- assert.ok(trip,'expected actual tourist service dispatch');const d=t.city.data,period=c.feePeriods[0];assert.equal(period.paid,1500);
+ assert.ok(trip,'expected actual tourist service dispatch');const d=t.city.data,cash=d.money;assert.equal(c.feePeriods.length,0);
  // Inject 60 minutes of already measured road queue evidence and an expired deadline;
  // let the real parking callback settle the missed activity.
  trip.congestionMinutes=60;c.flight.deadline=d.now-1;const prev=d.current.touristRefunds||0;
- let i=0;while(!period.discounted&&i++<3000)t.advance(1);
- assert.equal(period.discounted,true);assert.equal(period.paid,1000);assert.equal(d.current.touristRefunds,prev+500);assert.equal(c.trafficFailures,1);
- const before=period.paid;t.advance(100);assert.equal(period.paid,before);
+ let i=0;while(!c.trafficFailures&&i++<3000)t.advance(1);
+ assert.equal(d.current.touristRefunds||0,prev);assert.equal(c.trafficFailures,1);
+ t.advance(100);assert.equal(d.money,cash);
 });
 
 test('SM1 resident service result is deferred until activity completion',()=>{
@@ -680,4 +682,39 @@ test('R33.3 aircraft, warp and tracker effects use finite mobile coordinates and
  assert.equal(calls[0],'save');assert.equal(calls.at(-1),'restore');
  assert.equal(calls.filter(x=>x==='arc').length,4);
  assert.ok(calls.includes('ellipse')&&calls.includes('closePath'));
+});
+
+test('R44 real gate admissions, employment at a water plant, save and departure',async()=>{
+ let m=planRoad(starterCity(),xy(195,55),xy(224,55),'medium').map;
+ for(const [k,x] of [['home',202],['water',220]]){
+  const q=planBuilding(m,k+'_starter',xy(x,51));assert.ok(q.lot,q.error);m=q.map;
+ }
+ m.lots[0].parked=0;
+ const t=sim(m,null,null,null,true);
+ t.advance(3);
+ assert.ok(t.city.data.gatePending.size);assert.equal(t.city.snapshot().pop,0);
+ assert.equal(decodePlaySave(t.capture()).version,2);
+ t.advance(1300);
+ const d=t.city.data;
+ assert.equal(t.city.snapshot().pop,6);
+ assert.equal(t.city.inspect(2).workers,3);
+ assert.ok([...d.people.values()].some(c=>c.history.some(v=>v.includes('ประปา'))));
+ assert.equal(t.city.snapshot().demand.water.capacity,100);
+ const c=[...d.people.values()].find(c=>!c.flight&&c.at===1);
+ assert.ok(c);d.civic.score=30;c.retiring=true;
+ const snap=t.capture();
+ const loaded=sim(m,decodePlaySave(snap),null,null,true);
+ assert.ok(loaded.city.data.people.get(c.id).retiring);
+ loaded.advance(3100);
+ assert.ok(loaded.city.data.current.populationOut||loaded.city.data.history[0]?.populationOut);
+ assert.equal(loaded.p.snapshot({}).accounting.invalidLots,0);
+});
+test('R43 saves keep funds, jobs and population with one seven-day grace period',()=>{
+ const t=sim(),saved=t.capture();delete saved.management.civic;
+ const old=sim(town(),decodePlaySave(saved));
+ assert.equal(old.city.snapshot().grace,7);assert.equal(old.city.snapshot().money,t.city.snapshot().money);
+ assert.equal(old.city.snapshot().employed,t.city.snapshot().employed);
+ assert.equal(old.city.snapshot().pop,6);
+ old.advance(4321);
+ assert.equal(sim(town(),decodePlaySave(old.capture())).city.snapshot().grace,6);
 });

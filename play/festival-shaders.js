@@ -1,4 +1,4 @@
-import {DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r40';
+import {DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r44';
 // R39. Each show uses cached, instanced geometry, independent of the world atlas.
 // aux carries a pivot or motion parameters. The shadow/terrain pass stays static.
 export const showVertex=`#version 300 es

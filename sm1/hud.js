@@ -3,6 +3,8 @@ import {audioEnabled,toggleAudio,getVolume,setVolume,sound as playSound} from '.
 // Keep original controls wired (including shortcuts used by the tutorial).
 const byId=id=>document.getElementById(id);
 const paths={
+ heart:'M12 21 3 12C-2 5 7 0 12 7 17 0 26 5 21 12Z',
+ power:'M14 2 4 14h7l-1 8 10-13h-7Z',water:'M12 2Q-3 21 12 22Q27 21 12 2Z',waste:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
  people:'M15 20v-2a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v2 M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7 M16 4a3.4 3.4 0 0 1 0 6.5M17 14q4 1 4 6',
  timer:'M12 6a8 8 0 1 0 0 16 8 8 0 0 0 0-16M10 2h4m-2 0v4m6 2 2-2m-8 4v4l2 1',
  save:'M5 3h11l5 5v11q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM8 3v6h8V3M7 21v-8h10v8',
@@ -22,9 +24,9 @@ const paths={
 };
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+(k==='pause'?3:1.9)+'"><path d="'+paths[k]+'"/></svg>';
 const labels={
- home:['บ้าน','Housing'],work:['งาน','Jobs'],mall:['ห้าง','Mall'],restaurant:['อาหาร','Dining'],park:['สวน','Parks'],pub:['ผับ','Clubs']
+ home:['บ้าน','Housing'],work:['งาน','Jobs'],mall:['ห้าง','Mall'],restaurant:['อาหาร','Dining'],park:['สวน','Parks'],pub:['ผับ','Clubs'],power:['ไฟฟ้า','Power'],water:['ประปา','Water'],waste:['ขยะ','Waste']
 };
-const group={home:'home',work:'work',mall:'food',restaurant:'food',park:'leisure',pub:'leisure'};
+const group={power:'utility',water:'utility',waste:'utility',home:'home',work:'work',mall:'food',restaurant:'food',park:'leisure',pub:'leisure'};
 const fmt=n=>Math.round(n||0).toLocaleString('en-US');
 // Use the simulation's shortfall, including any overflow. Otherwise count
 // only unclaimed places after waiting demand (including the housing reserve).
@@ -45,14 +47,14 @@ const tips={
  hudTraffic:['จราจร','Traffic'],saveGameQuick:['บันทึก / โหลด','Save / load'],accountQuick:['บัญชีผู้ใช้','Account'],
  hudMenu:['เมนู','Menu'],hudPopulation:['ประชาชน','Residents'],hudMoney:['งบประมาณ','Budget'],
  hudRestore:['กลับไปเล่น','Back to city'],hudErase:['รื้อถอน','Demolish'],hudClose:['ปิด','Close'],
- hudLevel:['เลเวลและรางวัล','Level and rewards'],hudTrip:['เวลาเดินทางเฉลี่ย','Average trip time']
+ hudLevel:['เลเวลและรางวัล','Level and rewards'],hudTrip:['ความพึงพอใจ','Happiness']
 };
 export function mountHud({choose,deselect,openCategory}){
  const top=byId('hudTop'),deck=byId('hudDeck'),sheet=byId('hudSheet');
  const root=document.documentElement;
  let data={},panel='',current='hand';
  top.innerHTML=button('hudLevel','<b>Lv.<span id="hudLv">1</span></b><i></i>')+
-  button('hudPopulation',icon('people')+'<b>0</b>')+button('hudTrip',icon('timer')+'<b>—</b>')+
+  button('hudPopulation',icon('people')+'<b>0</b>')+button('hudTrip',icon('heart')+'<b>—</b>')+
   button('hudMoney','฿500,000');
  const bar=document.createElement('nav');
  bar.dataset.noLocalize='';bar.id='hudBar';bar.className='hud-glass';
@@ -117,7 +119,7 @@ export function mountHud({choose,deselect,openCategory}){
   byId('hudLevel').classList.toggle('hud-notice',d.gifts>0);
   byId('hudMenu').classList.toggle('hud-notice',d.tasks>0);
   put(byId('hudPopulation').lastChild,fmt(d.pop));
-  put(byId('hudTrip').lastChild,Number.isFinite(d.travel?.average)?fmt(d.travel.average)+tr(' นาที',' min'):'—');
+  put(byId('hudTrip').lastChild,fmt(d.happiness??60)+'%');
   put(byId('hudMoney'),'฿'+compact(d.money??500000));
   put(byId('hudBuildCost'),'฿'+compact(d.money??500000));
   syncStrip();

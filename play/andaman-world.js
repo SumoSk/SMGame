@@ -5,9 +5,9 @@ import {isResidence} from './residences.js?v=r40';
 import {isFestival} from './festival.js?v=r39';
 import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js';
 // SM CITY II · world-space scenery. All coordinates remain in simulation units.
-import {CATALOG} from '../core/catalog.js';
-import {halfRoad,gates} from '../core/plots.js?v=gw4ghost';
-import {laneMarkOffsets,junctionArt} from '../render/road-art.js?v=ground43';
+import {CATALOG} from '../core/catalog.js?v=r44';
+import {halfRoad,gates} from '../core/plots.js?v=r44';
+import {laneMarkOffsets,junctionArt} from '../render/road-art.js?v=r44';
 import {buildArcTable,evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=gw4ghost';
 import {coast} from './phuket-coast.js?v=island4';
 
@@ -588,6 +588,7 @@ function frontageGarden(m,t,detail){
 }
 // These building families reuse one local-space buffer per model and LOD.
 // Lights stay in world space so the street and parking atlas can be reused.
+import {utilityMesh} from './utility-mesh.js?v=r44';
 export function campusMesh(key,lod){
  const m=new Mesh();
  if(key==='home_grand'&&lod>0){m.motion=new Mesh();if(lod>=2)m.rays=new Mesh()}
@@ -598,7 +599,7 @@ export function campusMesh(key,lod){
    if(lod>=2&&(t.kind==='restaurant'||animatedTrim))m.rays=new Mesh();
  }
  if(isFestival(CATALOG[key])){m.motion=new Mesh();m.rays=new Mesh()}
- drawVenue(m,CATALOG[key],lod>=2,lod===3,shrub,tree,palm,random(1927),lod===0);
+ if(t.utility)utilityMesh(m,t,lod);else drawVenue(m,CATALOG[key],lod>=2,lod===3,shrub,tree,palm,random(1927),lod===0);
  return {...m.end(),motion:m.motion?.end(),rays:m.rays?.end()};
 }
 function building(m,l,detail,close,radius,instances,lod){
@@ -617,6 +618,11 @@ function building(m,l,detail,close,radius,instances,lod){
   const n=Math.max(2,Math.floor(w/3));
   for(const aisle of (t.stackedParking&&t.parkingRearAisle!==t.parkingAisle?[t.parkingRearAisle,t.parkingAisle]:[t.parkingAisle]))
    for(let i=0;i<n;i++)m.light(w*((i+.5)/n-.5),aisle-d/2,2.63,3,.78);
+ }
+ if(t.utility){
+   if(instances){if(!instances.has(t.key))instances.set(t.key,[]);instances.get(t.key).push(l.x,l.y,m.c,m.s);}
+   else utilityMesh(m,t,lod);
+   return;
  }
  if(venues.has(k)||isResidence(t)){
   if(lod>=2&&!t.compactCottage)frontageGarden(m,t,lod===3);
@@ -930,6 +936,24 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
  return {...m.end(),lights:m.lights};
 }
 export function vehicle(kind=0){
+ if(kind===4){
+  const m=new Mesh();
+  for(let i=0;i<5;i++){
+   const x=(i%3-1)*.24,y=i<3?-.11:.1,z=i%2?.22:.16;
+   m.box(x,y,.015,.22,.21,z,i%2?0x514640:0x323e3c);
+   m.box(x,y,z,.09,.08,.055,0x7d7363);
+  }
+  return m.end();
+ }
+ if(kind===3){
+  const m=new Mesh();
+  m.box(-.11,0,.058,.55,.306,.31,0x399968);
+  m.box(.275,0,.058,.21,.306,.255,0xf1f4e0);
+  m.box(.29,0,.195,.19,.31,.092,0x233744);
+  m.box(.26,0,.319,.044,.16,.023,0xffb322,11);
+  for(const x of [-.26,.26])m.box(x,0,.005,.124,.338,.125,0x182127);
+  return m.end();
+ }
  if(kind===1)return legacyTaxi();
  if(kind===2)return legacyF1();
  const m=new Mesh(),paint=0xffffff;

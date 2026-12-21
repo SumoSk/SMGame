@@ -63,8 +63,9 @@ export const shadow=start+`void main(){cutout();}`;
 export const fragment=start+`
 uniform vec4 camera,screen,area;
 uniform vec2 angle;
-uniform sampler2D groundMap,shoreMap,noiseMap,venueSigns,venueFinishes,districtLights;
+uniform sampler2D groundMap,shoreMap,noiseMap,venueSigns,venueFinishes,districtLights,outageMap;
 uniform vec4 dayCycle;
+float localLight;
 uniform sampler2DShadow lightMap;
 uniform float grid;
 uniform highp int pass;
@@ -94,7 +95,7 @@ vec3 room(vec3 base,vec2 f,float pane,float seed,float business){
  float glow=(.49+.55*sill)*(.92+.08*cos(f.x*11.))*(1.-.58*blinds);
  vec3 night=weather(base);
  vec3 inside=lamp*glow*reveal*mullion+vec3(.064,.036,.012);
- return mix(night,inside,pane*on*dayCycle.z);
+ return mix(night,inside,pane*on*localLight);
 }
 float shade(vec3 l){
  float b=max(.00018,area.z*.0000045);
@@ -212,6 +213,7 @@ vec3 ground(vec2 p,float vis){
  return color;
 }
 void main(){
+ localLight=dayCycle.z;
  if(pass==4){
    // Lightweight translucent fill and thin ivory edge; terrain shows through.
    vec2 edge=min(uv,1.-uv);
@@ -225,7 +227,7 @@ void main(){
    float edge=1.-smoothstep(.55,1.,side);
    float pair=1.-smoothstep(.05,.43,abs(side-.55));
    float beam=(.20+.36*pair*(1.-uv.x))*edge*(1.-smoothstep(0.,1.,uv.x));
-   frag=vec4(1.,.893,.65,beam*dayCycle.z);return;
+   frag=vec4(1.,.893,.65,beam*localLight);return;
  }
  if(mat==13){
    frag=vec4(.07,.10,.12,.44*(1.-smoothstep(.4,1.,dot(uv,uv))));
@@ -237,15 +239,18 @@ void main(){
    vec2 q=v*screen.xy*vec2(.5,-.5/camera.z)/(screen.z*d);
    vec2 pos=camera.xy+mat2(angle.x,-angle.y,angle.y,angle.x)*q;
    vec3 c=ground(pos,mix(shade(vec3((pos-area.xy)/area.z+.5,.75)),.67,dayCycle.x));
+   localLight*=1.-texture(outageMap,(pos-area.xy)/area.z+.5).a;
    vec3 floorLight=weather(c);
-   if(dayCycle.z>.0)floorLight+=dayCycle.z*bounce(pos)*(.192+c*.86);
+   if(localLight>.0)floorLight+=localLight*bounce(pos)*(.192+c*.86);
    if(grid!=0.)floorLight=mix(floorLight,c,.36*dayCycle.x);
    c=floorLight;
    frag=vec4(c,1.);return;
  }
  cutout();
+ float outage=pass==3?0.:texture(outageMap,(P.xy-area.xy)/area.z+.5).a;
+ localLight*=1.-outage;
  vec3 c=C;
- if(mat==11){frag=vec4(c*(1.+.13*dayCycle.z),1.);return;}
+ if(mat==11){frag=vec4(c*(1.+.13*localLight)*(1.-.85*outage*dayCycle.z),1.);return;}
  float paneLight=0.,seedLight=0.,business=0.;
  vec2 paneUV=vec2(0.);
  float vis=shade(L),nd=max(0.,dot(N,sun)),ao=1.;
@@ -268,9 +273,9 @@ void main(){
    vec3 sky=mix(vec3(.061,.128,.161),vec3(.362,.605,.687),.25+.62*v.y);
    sky+=.152*(1.-smoothstep(.01,.165,abs(u.x-.529*v.y+.19)));
    vec3 glow=mix(vec3(.89,.428,.155),vec3(1.,.906,.583),.47+.38*seed+.13*cos(9.*v.x));
-   vec3 pane=mix(sky,glow*(.76+.24*v.y),dayCycle.z);
+   vec3 pane=mix(sky,glow*(.76+.24*v.y),localLight);
    pane=mix(pane,vec3(.294,.175,.081),bars*.843);
-   vec3 wall=weather(lit(trim,nd,vis))+trim*vec3(.45,.295,.221)*dayCycle.z;
+   vec3 wall=weather(lit(trim,nd,vis))+trim*vec3(.45,.295,.221)*localLight;
    frag=vec4(mix(wall,pane,opening),1.);return;
  }else if(mat==52){
    c+=.116*pow(max(0.,dot(N,normalize(view+sun))),11.);
@@ -387,7 +392,7 @@ void main(){
      vec3 interior=finish*vec3(1.47,1.28,1.06)+vec3(.093,.043,.016);
      if(id==2)interior=finish*vec3(1.46,1.08,1.41)+vec3(.085,.025,.096);
      if(id==3)interior*=.64-.25*dayCycle.w;
-     pane=mix(pane*(.88+.12*vis),interior,dayCycle.z);
+     pane=mix(pane*(.88+.12*vis),interior,localLight);
      frag=vec4(mix(pane,weather(vec3(.08,.145,.17)),frame),1.);return;
    }
    c=finish;
@@ -426,18 +431,18 @@ void main(){
  if(mat!=1&&mat!=2&&mat!=7)ao*=.81+.19*smoothstep(.01,.37,P.z);
  vec3 base=lit(c,nd,mix(vis,.59,dayCycle.x))*ao;
  vec3 result=weather(base);
- if(dayCycle.z>0.){
+ if(localLight>0.){
   if(mat==3||mat==4||mat==15)result=room(base,paneUV,paneLight,seedLight,business);
-  if(P.z<1.12)result+=dayCycle.z*bounce(P.xy)*(.14+base*.61)*(1.-smoothstep(.06,1.12,P.z));
-  if(mat==9)result+=vec3(.02,.29,.39)*dayCycle.z*(.77+.23*noise2d(P.xy*14.));
+  if(P.z<1.12)result+=localLight*bounce(P.xy)*(.14+base*.61)*(1.-smoothstep(.06,1.12,P.z));
+  if(mat==9)result+=vec3(.02,.29,.39)*localLight*(.77+.23*noise2d(P.xy*14.));
   // Festival stone catches warm uplight. Saturated glass has a lit inner rim.
-  if(mat==52||mat==53)result+=C*vec3(.195,.386,.445)*dayCycle.z;
-  if(mat==50)result+=dayCycle.z*C*vec3(.45,.295,.221)*(.83+.17*cos(P.z*7.));
-  if(mat==49)result+=dayCycle.z*(.34*C+.13*vec3(.23,.34,1.))*(.69+.31*abs(N.z));
-  if(mat==38)result+=vec3(.27,.23,.134)*dayCycle.z;
+  if(mat==52||mat==53)result+=C*vec3(.195,.386,.445)*localLight;
+  if(mat==50)result+=localLight*C*vec3(.45,.295,.221)*(.83+.17*cos(P.z*7.));
+  if(mat==49)result+=localLight*(.34*C+.13*vec3(.23,.34,1.))*(.69+.31*abs(N.z));
+  if(mat==38)result+=vec3(.27,.23,.134)*localLight;
   if(pass==3){
-   result+=base*.32*dayCycle.z;
-   if(mat==0&&P.z<.175&&(C.r>.9||(C.r>.64&&C.g<.25)))result+=C*.61*dayCycle.z;
+   result+=base*.32*localLight;
+   if(mat==0&&P.z<.175&&(C.r>.9||(C.r>.64&&C.g<.25)))result+=C*.61*localLight;
   }
  }
  frag=vec4(result,1.);

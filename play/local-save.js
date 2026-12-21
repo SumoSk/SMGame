@@ -1,9 +1,9 @@
-import {frontageRuns,homeAccess} from './home-frontage.js';
-import {validGateSave} from './city-gate.js?v=r14';
+import {frontageRuns,homeAccess} from './home-frontage.js?v=r44';
+import {validGateSave} from './city-gate.js?v=r44';
 import {validDecorationState} from '../sm1/decoration.js';
 import {createVehiclesSoA,createOccupancyPool,MAX_VEHICLES} from '../core/traffic-kernel.js?v=gw4ghost';
-import {createParkingManager} from '../core/parking-sim.js?v=flow2';
-import {CATALOG} from '../core/catalog.js';
+import {createParkingManager} from '../core/parking-sim.js?v=r44';
+import {CATALOG} from '../core/catalog.js?v=r44';
 import {MIN_CITY_TILT,MAX_CITY_TILT,MAX_CITY_SCALE} from '../render/camera.js?v=r37';
 import {coast} from './phuket-coast.js?v=island4';
 

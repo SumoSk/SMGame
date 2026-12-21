@@ -1,4 +1,4 @@
-import {money,landAvailable,landPrice,landPlots,sheet,labels} from '../play/city-rules.js?v=r19';
+import {money,landAvailable,landPrice,landPlots,sheet,labels} from '../play/city-rules.js?v=r44';
 import {coast} from '../play/phuket-coast.js';
 import {perspectiveProject,perspectiveUnproject,projectGround} from '../render/camera.js';
 const $=id=>document.getElementById(id);

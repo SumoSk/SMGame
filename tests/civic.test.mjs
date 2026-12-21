@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {CATALOG,lotSlots} from '../core/catalog.js';
+import {quota} from '../play/city-rules.js';
+import {zoningError} from '../play/buildings.js';
+import {civicSystem,trafficScore,wellbeing} from '../play/civic.js';
+globalThis.Path2D=class {moveTo(){} lineTo(){} closePath(){} bezierCurveTo(){}};
+globalThis.document={createElement:()=>({getContext:()=>({})})};
+const {campusMesh}=await import('../play/andaman-world.js');
+delete globalThis.document;delete globalThis.Path2D;
+
+const site=(id,key,x,occupants=0)=>({id,key,x,y:0,angle:0,occupants});
+test('Six public buildings have finite meshes, two independent tiers and staff-only bays',()=>{
+ const utilities=Object.values(CATALOG).filter(t=>t.utility);
+ assert.equal(utilities.length,6);
+ for(const t of utilities){
+  assert.equal(quota(t.key,{quota:{}}).remaining,Infinity);
+  assert.equal(lotSlots(t).length,t.jobs);
+  assert.deepEqual([t.plotWidth,t.plotHeight,t.supply],t.starterTier?[3,3,50]:[11,13,400]);
+  for(let i=0;i<4;i++){
+   const m=campusMesh(t.key,i);
+   assert.ok(m.vertices.length&&m.indices.length&&m.vertices.every(Number.isFinite));
+  }
+ }
+});
+test('Housing clearances are symmetric at exact boundaries and follow rotated corners',()=>{
+ const home=site(1,'home_starter',0);
+ for(const k of ['power','waste','water']){
+  const l=site(2,k+'_starter',CATALOG[k+'_starter'].clearance+3);
+  assert.ok(!zoningError(home,[l]));
+  l.angle=Math.PI/4;
+  assert.ok(zoningError(home,[l]));assert.ok(zoningError(l,[home]));
+  assert.ok(!zoningError(l,[l]));
+ }
+});
+test('Happiness is smoothed and wealthy residents have no job penalty',()=>{
+ assert.deepEqual([null,50,180,360,361].map(trafficScore),[0,10,0,-15,-25]);
+ const c={day:{failedRoute:true},profile:{trait:3}};
+ const points=wellbeing(c,{waterHours:24,powerHours:24,peak:3});
+ assert.equal(points.work,0);assert.equal(points.traffic,-25);assert.equal(c.happiness,42);
+});
+test('Water needs coverage, blackouts rotate and trucks need routes in both directions',()=>{
+ const a=site(1,'home_starter',0,50),b=site(2,'home_starter',100,50);
+ const sites=new Map([[1,a],[2,b]]),d={now:0},p={roadPath:()=>null};
+ const app=civicSystem(d,sites,p,false);
+ assert.equal(app.update(100).demand.power.deficit,50);
+ d.now=1440;
+ let v=app.update(100);
+ assert.ok(v.flags.some(f=>f.waste));assert.ok(v.flags.some(f=>f.power));
+ sites.set(3,site(3,'water_starter',300));sites.set(4,site(4,'power_starter',240));sites.set(5,site(5,'waste_starter',200));app.reset();
+ v=app.update(100);assert.equal(v.demand.water.deficit,50);assert.ok(v.flags.every(f=>!f.power));assert.ok(v.flags.some(f=>f.waste));
+ sites.get(3).x=120;p.roadPath=()=>({from:0,length:2,lanes:[]});app.reset();
+ assert.equal(app.update(100).demand.water.deficit,0);
+ d.now+=3;v=app.update(100);
+ assert.ok(!v.flags.length);
+});

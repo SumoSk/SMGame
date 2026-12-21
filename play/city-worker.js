@@ -1,16 +1,17 @@
-import {ensureCityGates} from './city-gate.js?v=r30-vehicles';
+import {ensureCityGates} from './city-gate.js?v=r44';
 import {sampleTrafficHeat} from './traffic-heat.js';
 import {smartSignal,signalList,syncSignals,changeSignal,controlSM1Signal,signalTimingTick} from './upgrades.js?v=r33.3';
 import {packCity} from './cloud-codec.js?v=r15';
 // Play uses the same simulation as LAB. Only this entry point runs city management.
 import {createCoreRuntime} from '../core/worker-runtime.js?v=roadlab22';
 import {createLiveIntelligence} from '../core/live-intelligence.js?v=r30-vehicles';
-import {createLiveParking} from '../core/live-parking.js?v=junction-home-1';
+import {createLiveParking} from '../core/live-parking.js?v=r44';
 import {PHASE,PATH_STATE} from '../core/traffic-kernel.js?v=roadlab22';
 import {removeBuildingPortal} from '../core/road-network.js?v=roadlab22';
-import {writePlaySave} from './local-save.js?v=ground43';
-import {createManagement} from './management.js?v=roadlab12';
-import {quote,purchase} from './city-rules.js?v=ground43';
+import {writePlaySave} from './local-save.js?v=r44';
+import {createManagement} from './management.js?v=r44';
+import {zoningError} from './buildings.js?v=r44';
+import {quote,purchase} from './city-rules.js?v=r44';
 
 let city,seconds=0,lastView=-Infinity,lastLevel=0;
 let heatEnabled=false,lastHeat=-Infinity;
@@ -95,7 +96,8 @@ function ready(msg,m){
 }
 function edit(m){
  if(!m.initial){
-  const {error}=quote(m.action,city.data);
+  const candidate=m.action?.lot||m.action?.move;
+  const error=quote(m.action,city.data).error||(candidate&&!city.data.roadLab&&zoningError(candidate,[...parking.lots.values()].map(f=>f.plot)));
   if(error){post({type:'refused',error});return;}
  }
  if(m.action?.move){

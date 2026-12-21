@@ -1,4 +1,4 @@
-import {labels} from '../play/city-rules.js?v=r20';
+import {labels} from '../play/city-rules.js?v=r44';
 export function failureReason(outcome,reason){return reason||(outcome==='late'?'ถึงหลังเวลาที่กำหนด':outcome==='unavailable'?'ไม่สามารถใช้บริการได้':outcome==='cancelled'?'ยกเลิกกิจกรรม':'เลยเวลาทำกิจกรรม');}
 export function recordMissionFailure(day,kind,outcome,reason){
  if(outcome==='ontime')return;

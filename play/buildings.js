@@ -1,13 +1,28 @@
 import {buildArcTable,projectPointOnCurve,evalCurve} from '../core/math-curves.js?v=gw4ghost';
-import {homeAccess,frontageRuns} from './home-frontage.js?v=roadlab18';
-import {CATALOG} from '../core/catalog.js';
-import {halfRoad} from '../core/plots.js?v=gw4ghost';
-import {roadFootprints,plotTouchesRoad,frontageRow} from './grid.js?v=ground43';
-import {onIsland} from './roads.js?v=ground43';
+import {homeAccess,frontageRuns} from './home-frontage.js?v=r44';
+import {CATALOG} from '../core/catalog.js?v=r44';
+import {halfRoad} from '../core/plots.js?v=r44';
+import {roadFootprints,plotTouchesRoad,frontageRow} from './grid.js?v=r44';
+import {onIsland} from './roads.js?v=r44';
 
-import {lotRect,lotPortal,lotCorners,lotRoadOverlap,lotsOverlap} from './lot-access.js?v=ground43';
-export {lotRect,lotPortal,roadEditLotError} from './lot-access.js?v=ground43';
+import {lotRect,lotPortal,lotCorners,lotRoadOverlap,lotsOverlap} from './lot-access.js?v=r44';
+export {lotRect,lotPortal,roadEditLotError} from './lot-access.js?v=r44';
 const overlap=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
+function cornerDistance([x,y],l){
+ const t=CATALOG[l.key],c=Math.cos(l.angle),s=Math.sin(l.angle),dx=x-l.x,dy=y-l.y;
+ return Math.hypot(Math.max(0,Math.abs(dx*c+dy*s)-t.plotWidth/2),Math.max(0,Math.abs(dy*c-dx*s)-t.plotHeight/2));
+}
+export function zoningError(l,others){
+ const t=CATALOG[l.key];
+ if(!t?.utility&&t?.kind!=='home')return;
+ for(const b of others){
+  if(!b||b.id===l.id)continue;
+  const u=CATALOG[b.key],rule=t.utility&&u.kind==='home'?t:t.kind==='home'&&u.utility?u:null;
+  if(!rule||Math.hypot(l.x-b.x,l.y-b.y)>rule.clearance+Math.hypot(t.plotWidth,t.plotHeight)/2+Math.hypot(u.plotWidth,u.plotHeight)/2)continue;
+  if(lotsOverlap(l,b)||[...lotCorners(l).map(p=>cornerDistance(p,b)),...lotCorners(b).map(p=>cornerDistance(p,l))].some(d=>d<rule.clearance-1e-6))
+   return rule.name+' ต้องห่างจากบ้านอย่างน้อย '+rule.clearance+' ช่อง';
+ }
+}
 export function planBuilding(map,key,p,footprints=roadFootprints(map),moving=null){
  const t=CATALOG[key];if(!t)return {error:'เลือกอาคารก่อน'};
  if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))return {error:'ตำแหน่งอาคารไม่ถูกต้อง'};
@@ -117,7 +132,8 @@ export function planBuilding(map,key,p,footprints=roadFootprints(map),moving=nul
     if(!onIsland({x:rect.x+x,y:rect.y+y})){error='พื้นที่อาคารต้องอยู่บนเกาะ';break outer;}
    }
   }
-  if(error){firstError??={error,rect};continue;}
+  if(!error&&!map.roadLab)error=zoningError(lot,map.lots);
+  if(error){firstError??={error,rect,candidate:lot};continue;}
   if(moving){
    if(lot.x===moving.x&&lot.y===moving.y&&lot.angle===moving.angle&&lot.edge===moving.edge)
     return {error:'อาคารอยู่ตำแหน่งนี้แล้ว',rect};

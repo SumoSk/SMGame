@@ -1,10 +1,10 @@
 import {paintParkingLot,parkingLayout} from './parking-lot.js?v=r37';
-import {CATALOG,lotSlots} from '../core/catalog.js';
-import {point,halfRoad,inside} from '../core/plots.js?v=gw4ghost';
+import {CATALOG,lotSlots} from '../core/catalog.js?v=r44';
+import {point,halfRoad,inside} from '../core/plots.js?v=r44';
 import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=gw4ghost';
-import {architecture} from './architecture.js?v=lab-render1';
+import {architecture} from './architecture.js?v=r44';
 import {FIXED_LIGHT} from './light-clock.js?v=light1';
-import {curvedAprons,junctionArt,bendGuide,laneMarkOffsets,terminalArc,junctionBorders,bendLaneMarks} from './road-art.js?v=ground43';
+import {curvedAprons,junctionArt,bendGuide,laneMarkOffsets,terminalArc,junctionBorders,bendLaneMarks} from './road-art.js?v=r44';
 
 // The perspective texture is filtered twice (atlas and screen). Use brighter
 // paint here while keeping the flat map's existing, softer colours.

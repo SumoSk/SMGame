@@ -1289,6 +1289,21 @@ export const CATALOG={
   "frontageV": 12.43
  }
 };
+// Public services operate continuously. Only the employees use the car park.
+for(const [kind,name,clearance,staff,price,maintenance] of [
+ ['power','โรงไฟฟ้า',30,[3,20],[32000,230000],[2800,20000]],
+ ['water','ประปา',10,[3,20],[24000,180000],[2000,14500]],
+ ['waste','ศูนย์จัดการขยะ',40,[4,24],[30000,210000],[2500,18000]]
+]){
+ for(const i of [0,1]){
+  const key=kind+(i?'_large':'_starter'),jobs=staff[i],cols=i?jobs/2:jobs;
+  const base=CATALOG[i?'factory_large':'factory_starter'];
+  CATALOG[key]={...base,key,kind,name:name+(i?'ใหญ่':'เล็ก'),utility:true,
+   supply:i?400:50,clearance,radius:kind==='water'?(i?140:65):0,trucks:kind==='waste'?(i?16:2):0,
+   jobs,cost:price[i],maint:maintenance[i],parkingCapacity:jobs,parkingColumns:cols,
+   parkingRows:1,parkingPhysicalRows:i?2:1,parkingLayout:null,parkingStartU:(base.plotWidth-cols*base.parkingPitch)/2};
+ }
+}
 export function lotSlots(b){
  const t=CATALOG[b.key];if(t.parkingLayout)return t.parkingLayout;
  const slots=[];

@@ -1,15 +1,15 @@
 import {cityDay,lightPainter} from '../render/city-day.js?v=r37';
 import {finishAtlas} from './venue-finishes.js?v=r36';
-import {showVertex,showFragment} from './festival-shaders.js?v=r41';
+import {showVertex,showFragment} from './festival-shaders.js?v=r44';
 import {signAtlas} from './city-venues.js?v=r41.1';
 import {vehicleVisualKind,vehicleDisplayColor} from '../core/vehicle-visuals.js';
 import {fleetBatch} from '../render/fleet-selection.js?v=r31';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
-import {renderDistrict,base,markDirty} from '../render/district.js?v=ground43';
+import {renderDistrict,base,markDirty} from '../render/district.js?v=r44';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r27-graphics';
-import {random,landscape,campusMesh,venueLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=ground43';
+import {random,landscape,campusMesh,venueLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r44';
 import {signalVisualGroups} from './signal-visuals.js?v=r18';
-import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r40';
+import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r44';
 
 export function andaman(target){
  const canvas=document.createElement('canvas');
@@ -29,7 +29,7 @@ export function andaman(target){
    G.linkProgram(p);if(!G.getProgramParameter(p,G.LINK_STATUS))throw Error(G.getProgramInfoLog(p));
    const loc={};G.useProgram(p);
    for(const name of ['camera','screen','area','angle','pass','grid','dayCycle','show'])loc[name]=G.getUniformLocation(p,name);
-   ['foliage','noiseMap','lightMap','shoreMap','groundMap','still','zMap','moodImage','venueSigns','venueFinishes','districtLights'].forEach((n,i)=>G.uniform1i(G.getUniformLocation(p,n),i));
+   ['foliage','noiseMap','lightMap','shoreMap','groundMap','still','zMap','moodImage','venueSigns','venueFinishes','districtLights','outageMap'].forEach((n,i)=>G.uniform1i(G.getUniformLocation(p,n),i));
    return {p,...loc};
  }
  const scene=program(vertex,fragment),sun=program(vertex,shadow),showProgram=program(showVertex,showFragment);
@@ -96,7 +96,7 @@ export function andaman(target){
  // Road paint has its own resolution budget; do not enlarge shadow/depth buffers.
  const paintSize=Math.min(limit,coarse?2048:3072);
  const anisotropy=G.getExtension('EXT_texture_filter_anisotropic');
- const textures=Array.from({length:11},()=>G.createTexture());
+ const textures=Array.from({length:12},()=>G.createTexture());
  function use(i){
    G.activeTexture(G.TEXTURE0+i);G.bindTexture(tex,textures[i]);
  }
@@ -238,7 +238,7 @@ export function andaman(target){
     [.252+u*1.013,v*(.153+u*.272),.006,0,0,1,1,1,1,48,u,v])),
    indices:new Uint32Array([0,1,2,0,2,3])
  });
- const carBatches=[0,1,2].map(kind=>carBatch(vehicle(kind)));
+ const carBatches=[0,1,2].map(kind=>carBatch(vehicle(kind)));carBatches[32]=carBatch(vehicle(3));carBatches[33]=carBatch(vehicle(4));
  // Load in parallel with the scene. A missing asset must not stop gameplay.
  let originalVehicle=null;
  import('../render/original-fleet.js?v=r31').then(fleet=>{
@@ -269,6 +269,20 @@ export function andaman(target){
  }
  const paint=document.createElement('canvas'),p=paint.getContext('2d');
  const paintLights=lightPainter(coarse?512:768);
+ const mask=document.createElement('canvas');mask.width=mask.height=512;
+ const ink=mask.getContext('2d');let lastMask='',maskArea;
+ function paintOutages(flags){
+  const dark=flags.filter(f=>f.power),key=dark.map(f=>f.id).join(',');
+  if(maskArea===atlas&&key===lastMask)return;
+  lastMask=key;maskArea=atlas;cached='';
+  ink.clearRect(0,0,512,512);ink.fillStyle='#fff';
+  const k=512/atlas.d;
+  for(const f of dark){
+   ink.save();ink.translate(256+(f.x-atlas.x)*k,256+(f.y-atlas.y)*k);ink.rotate(f.angle);
+   ink.fillRect(-k*(f.w/2+.6),-k*(f.h/2+.6),k*(f.w+1.2),k*(f.h+3.6));ink.restore();
+  }
+  upload(11,mask);
+ }
  let quality='medium';
  let first=true,atlas=null,cached='',moving=false;
  function update(map,curves,v,edit){
@@ -321,7 +335,7 @@ export function andaman(target){
    G.drawElements(G.TRIANGLES,world.count,G.UNSIGNED_INT,0);
    drawCampuses(sun,6);
  }
- function frame(map,curves,v,center,pixelRatio,cars,edit,showGrid,signals,sites,details,showAI=true,minute=720,now=performance.now(),paused=false,reduceLights=false){
+ function frame(map,curves,v,center,pixelRatio,cars,edit,showGrid,signals,sites,details,showAI=true,minute=720,now=performance.now(),paused=false,reduceLights=false,flags=[]){
    if(G.isContextLost())throw Error('WebGL context lost');
    const {w,h,scale,tilt,yaw}=v;
    const ratio=Math.min(pixelRatio,Math.sqrt(3550000/(w*h)),limit/w,limit/h);
@@ -336,7 +350,7 @@ export function andaman(target){
      G.bindRenderbuffer(G.RENDERBUFFER,null);cached='';
    }
    update(map,curves,v,edit);
-   const cycle=cityDay(minute);
+   paintOutages(flags);const cycle=cityDay(minute);
    const key=[center.x,center.y,yaw,tilt,scale,w,h,showGrid,v.perspective,...cycle].join('/');
    const signalsChanged=updateSignals(signals,sites,details);
    const shows=campuses.some(b=>b.steam||b.motion||(b.rays&&cycle[2]>.01));
@@ -386,12 +400,12 @@ export function andaman(target){
        const n=(vehicleDisplayColor(c.color)>>>0)||0xf5f0dbff;
        const depth=radius-(c.x-center.x)*alongX-(c.y-center.y)*alongY;
        const pixels=.56*focal*ratio/Math.max(.01,depth);
-       const slot=originalVehicle?fleetBatch(n,pixels,quality,cars.length):vehicleVisualKind(n);
+       const slot=c.waste?33:c.truck?32:originalVehicle?fleetBatch(n,pixels,quality,cars.length):vehicleVisualKind(n);
        const b=carBatches[slot]??=carBatch(originalVehicle(slot-3));
        let i=reserveCar(b);
        const data=b.data,dx=Math.cos(c.angle),dy=Math.sin(c.angle);
        data[i++]=c.x;data[i++]=c.y;data[i++]=dx;data[i++]=dy;
-       if(slot>=3&&quality!=='low'&&!c.air?.altitude&&!c.roadHeight&&pixels>=8){
+       if(!c.waste&&slot>=3&&quality!=='low'&&!c.air?.altitude&&!c.roadHeight&&pixels>=8){
          const j=reserveCar(contact),d=contact.data;
          d[j]=c.x;d[j+1]=c.y;d[j+2]=dx;d[j+3]=dy;
        }

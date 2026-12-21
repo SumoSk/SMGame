@@ -1,9 +1,9 @@
 import {createTravelLedger} from './travel-ledger.js?v=r33';
 import {TOURIST_TAXI_COLOR,F1_COLORS,vehicleVisualKind} from './vehicle-visuals.js?v=r33.3';
-import {buildBays} from './plots.js?v=gw4ghost';
-import {CATALOG} from './catalog.js';
+import {buildBays} from './plots.js?v=r44';
+import {CATALOG} from './catalog.js?v=r44';
 import {dailyPlan,activityTargets,DAY_START} from './daily-routine.js?v=drive1';
-import {FACILITY_KIND,BAY_STATE,LOT_CAR_PHASE,createParkingManager,registerParkingFacility,unregisterParkingFacility,seedOccupiedBay,claimOccupiedBay,canStartParkingExit,canStartParkingArrival,reserveBay,requestParkingExit,requestParkingAdmission,cancelParkingVehicle,stepParkingMicroSim,sampleLotVehiclePose} from './parking-sim.js?v=flow2';
+import {FACILITY_KIND,BAY_STATE,LOT_CAR_PHASE,createParkingManager,registerParkingFacility,unregisterParkingFacility,seedOccupiedBay,claimOccupiedBay,canStartParkingExit,canStartParkingArrival,reserveBay,requestParkingExit,requestParkingAdmission,cancelParkingVehicle,stepParkingMicroSim,sampleLotVehiclePose} from './parking-sim.js?v=r44';
 import {evalCurve} from './math-curves.js?v=gw4ghost';
 import {queryNeighborsAtSBucketed} from './perf-index.js?v=wave1';
 import {CAR_LENGTH,CAR_MIN_GAP,BASE_BRAKING,getBrakingDistance,getMaxBrakingSpeed,tryExitPortal,freeVehicleSlot,PHASE} from './traffic-kernel.js?v=r20';
@@ -458,5 +458,26 @@ export function createLiveParking(intel,journeyResult=null){
   if(F1_COLORS[tech])f.bayColors[bay]=F1_COLORS[tech];
   else if(!f.bayColors[bay]||vehicleVisualKind(f.bayColors[bay])===2)f.bayColors[bay]=initialColor(id,bay);
  }
- return {capture,restore,paintBay,travelReport:travel.report,setTravelOffset:travel.setOffset,setElapsed:v=>{elapsed=Math.max(0,Number(v)||0);nextStart=elapsed;},setCommute:(v,mode=false)=>{running=!!v;daily=!!mode;for(const f of lots.values())f.parallelExit=daily&&!!f.plot;},rests,mgr,lots,trips,plugin,add,remove,removeMany,dispatch,snapshot,moving};
+ function roadPath(a,b){
+  const from=bound(a),to=bound(b);
+  if(!from||!to)return null;
+  const path=intel.route(from,to,1);
+  if(!path)return null;
+  const net=rt.getNet(),lanes=[];
+  let lane=net.lanes[from.exitLaneId];
+  for(let i=1;i<path.length;i++){
+   const next=path[i];
+   if(!lane.outgoingByTargetGroup.has(next)){
+    const id=net.edgeGroups[path[i-1]].lanes.find(id=>net.lanes[id].outgoingByTargetGroup.has(next));
+    if(id==null)return null;
+    lane=net.lanes[id];
+   }
+   const turn=net.lanes[lane.outgoingByTargetGroup.get(next)];
+   lanes.push(lane,turn);
+   lane=net.lanes[turn.nextLaneId];
+  }
+  lanes.push(lane);
+  return {lanes,from:from.exitS,to:to.entryS,length:Math.max(.1,lanes.slice(0,-1).reduce((s,l)=>s+l.length,0)+to.entryS-from.exitS)};
+ }
+ return {roadPath,capture,restore,paintBay,travelReport:travel.report,setTravelOffset:travel.setOffset,setElapsed:v=>{elapsed=Math.max(0,Number(v)||0);nextStart=elapsed;},setCommute:(v,mode=false)=>{running=!!v;daily=!!mode;for(const f of lots.values())f.parallelExit=daily&&!!f.plot;},rests,mgr,lots,trips,plugin,add,remove,removeMany,dispatch,snapshot,moving};
 }

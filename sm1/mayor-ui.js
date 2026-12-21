@@ -1,5 +1,5 @@
-import {CATALOG} from '../core/catalog.js';
-import {quota} from '../play/city-rules.js?v=r19';
+import {CATALOG} from '../core/catalog.js?v=r44';
+import {quota} from '../play/city-rules.js?v=r44';
 // Event definitions and options come from the single worker-owned mayor engine.
 let MAYOR_EVENTS=[],MAYOR_CATEGORIES={};
 const $=id=>document.getElementById(id),mayorModule={get MAYOR_EVENTS(){return MAYOR_EVENTS},get MAYOR_CATEGORIES(){return MAYOR_CATEGORIES}};
