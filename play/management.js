@@ -1,3 +1,4 @@
+import {residentFlow} from './resident-flow.js?v=r44.21';
 import {civicSystem,rates} from './civic.js?v=r44.19';
 import {TOURIST_TAXI_COLOR} from '../core/vehicle-visuals.js?v=r44.19';
 import {recordMissionFailure,failureReason} from '../sm1/mission-failures.js?v=r44.19';
@@ -81,6 +82,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
  if(d.version!==1||!(d.people instanceof Map)||!(d.opened instanceof Set)||!Number.isFinite(d.money))throw Error('ข้อมูลเมืองรุ่นนี้ไม่สมบูรณ์');
  d.now=d.start+seconds;
   if(Math.abs(d.now-Math.round(d.now))<1e-7)d.now=Math.round(d.now);
+ const flow=residentFlow(d);
  const meter=d.current.meter;
  if(meter){
   if(![meter.at,meter.next,meter.rate,meter.costMinutes,meter.taxUnits,d.current.net,d.current.business,d.current.tax,d.current.maintenance,d.now].every(Number.isFinite)
@@ -163,7 +165,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   const id=existingId??d.nextId++,c={id,profile:profile(id),homeId:b.id,at:b.id,tourist,day:empty(),arrivedAt:d.now,ready:d.now};
   people.set(id,c);vehicles.offer(c);b.occupants++;c.history=[];
   if(tourist){visitors++;countDay("touristsIn");}
-  else{countDay("populationIn");pop++;if(c.profile.trait!==3)unemployed++;assign(c);}
+  else{flow.record('entered');countDay("populationIn");pop++;if(c.profile.trait!==3)unemployed++;assign(c);}
   schedule(c,d.now+(id%13)/10);
   return c;
  }
@@ -254,7 +256,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   for(const [key,issue] of d.issues)if(issue.home!=null&&!buildings.has(issue.home))d.issues.delete(key);
   for(const c of people.values()){
    const home=buildings.get(c.homeId);
-   if(!home){vehicles.release(c);people.delete(c.id);continue;}
+   if(!home){if(!c.tourist)flow.record('left');vehicles.release(c);people.delete(c.id);continue;}
    if(c.serviceId&&buildings.has(c.serviceId)&&!retiredKind(CATALOG[buildings.get(c.serviceId).key].kind)&&(c.flight?.to===c.serviceId||!c.flight&&c.at===c.serviceId))claim(serviceClaims,c.serviceId,c);else c.serviceId=null;
    c.hotelId=null;c.sleepUntil=null;c.wantsHotel=false;c.maxNights=0;
    home.occupants++;
@@ -411,7 +413,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   const b=buildings.get(c.homeId);if(b)b.occupants--;
   releaseService(c);releaseHotel(c);vehicles.release(c);agenda.delete(c.id);people.delete(c.id);
   if(c.tourist){visitors--;countDay('touristsOut');}
-  else{countDay('populationOut');pop--;
+  else{flow.record('left');countDay('populationOut');pop--;
    if(c.workId){const work=buildings.get(c.workId);if(work)work.workers--;employed--;}
    else if(c.profile.trait!==3)unemployed--;
   }
@@ -878,7 +880,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   const {flags,demand}=civic.update(pop);
   const tax=pop*perResident/24;
   const nextNet=(Math.round(((b.taxUnits+pop*perResident)/24+(current.businessTax||0)-nextCost)*100)-Math.round(current.net*100))/100;
-  const view={residentTax:RESIDENT_TAX/24,utilityWaiver:utilityHoliday()?utilityUpkeep/24:0,nextNet,nextHour:b.next,lastHour:d.lastHour,happiness,homes,previous,reasons,grace,flags,travel,taxMultiplier,demand:{...demandCache,...demand},now:d.now,start:d.start,money:d.money,pop,housing,jobs,employed,unemployed,beds,visitors,tax,maintenance,business,
+  const view={residentHour:flow.read(),residentTax:RESIDENT_TAX/24,utilityWaiver:utilityHoliday()?utilityUpkeep/24:0,nextNet,nextHour:b.next,lastHour:d.lastHour,happiness,homes,previous,reasons,grace,flags,travel,taxMultiplier,demand:{...demandCache,...demand},now:d.now,start:d.start,money:d.money,pop,housing,jobs,employed,unemployed,beds,visitors,tax,maintenance,business,
    net:tax+business-maintenance,current,waiting,roadVehicles:parking.trips.size,factor:d.factor,performancePenalties:true,gateEmigrationEnabled:gateMode,gatePending:pendingGate.size,performance:{...performanceBreakdown(current),satisfaction:happiness},immigrationBlock:immigrationBlock(),level:d.level,peak:d.peak,
    issueCount:d.issues.size,gifts:d.gifts.length,earned:Math.min(d.gifts.length,d.level-d.celebratedThrough),tasks:d.mayor.issues.filter(i=>i.status==='pending').length,
    roadLab:d.roadLab===true,quota:d.quota,freeTower:d.freeTower,purchased:d.purchased,ai:d.ai,cars:d.cars,tutorialRewards:{...d.tutorialRewards},tutorialSpeedCredit:d.tutorialSpeedCredit===1?1:0,tutorialFleetCredits:{smart:d.tutorialFleetCredits?.smart===1?1:0,fly:d.tutorialFleetCredits?.fly===1?1:0,warp:d.tutorialFleetCredits?.warp===1?1:0}};

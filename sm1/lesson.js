@@ -1,5 +1,5 @@
 // Optional, read-only guidance. The existing worker owns rewards and purchases.
-import {lessonTarget} from './lesson-targets.js?v=r44.20';
+import {lessonTarget} from './lesson-targets.js?v=r44.21';
 import {edgeCurve} from '../play/roads.js?v=r44.19';
 import {CATALOG} from '../core/catalog.js?v=r44.19';
 
@@ -8,14 +8,16 @@ const tr=(th,english)=>en()?english:th;
 const step=(kind,title,titleEn,message,messageEn,extra={})=>({kind,title,titleEn,message,messageEn,...extra});
 const lot=(building,title,titleEn,message,messageEn)=>{
  const kind=building==='home_large'?'smallHome':building==='factory_starter'?'work':CATALOG[building].kind;
- return step(kind,title,titleEn,message,messageEn,{building,category:'buildings'});
+ return step(kind,title,titleEn,message,messageEn,{building,category:CATALOG[building].utility?'utility':'buildings'});
 };
 export const LESSON_STEPS=[
  step('pan','เลื่อนและซูมแผนที่','Move and zoom','ลากพื้นเกาะเพื่อเลื่อนกล้อง ลองซูมเข้าหาถนนตรงทางเข้าเมืองด้วยสองนิ้วหรือล้อเมาส์','Drag the island to pan. Pinch or scroll to zoom in on the entrance road.'),
  step('orbit','หมุนและก้มเงยในมุมมอง 3D','Look around in 3D','ลากสองนิ้วพร้อมกัน หรือกดเมาส์ซ้ายและขวาค้างแล้วลาก ซ้ายขวาเพื่อหมุน ขึ้นลงเพื่อก้มเงย','Drag with two fingers or hold both mouse buttons. Move sideways to rotate and up or down to tilt.'),
- step('road','เชื่อมถนนเข้าเมือง','Connect your first street','เปิด “สร้าง” แล้วเลือกถนนกลางแบบอิสระ สองทาง ลากจาก 1 ไป 2 หรือแตะสองจุดตามลำดับ','Open Build and select a medium road in Free, Two-way mode. Drag from 1 to 2 or tap both points in order.'),
- step('road','เพิ่มพื้นที่ริมถนน','Make room for buildings','สร้างถนนกลางอีกสายตามแนวสีเหลือง ตรวจราคาแล้วกดยืนยัน ลองใช้โค้งหรือวงเวียนได้ภายหลัง','Draw another medium road along the yellow line. Check the cost and confirm. You can try curves and circles later.'),
- lot('home_starter','บ้านหลังแรก','Your first home','เปิดหมวดอาคาร เลือกบ้าน แล้วเลือกบ้านเริ่มต้น วางริมถนนกลางเพื่อรับผู้อยู่อาศัยได้ 6 คน','Open Buildings, choose Housing and select the starter home. Place it beside a medium road for up to 6 residents.'),
+ step('road','ลากถนนยาวออกจากเมือง','Draw one long road','เลือกถนนกลางแบบอิสระ สองทาง กดดูตำแหน่ง แล้วลากจาก 1 ไป 2 ครั้งเดียว เว้นปลายถนนไว้สร้างสาธารณูปโภค','Choose Medium, Free and Two-way. Tap Locate and drag once from 1 to 2. Keep the far end for utilities.'),
+ lot('power_starter','โรงไฟฟ้าที่ปลายถนน','Power at the far end','เปิดสาธารณูปโภค เลือกโรงไฟฟ้าเล็ก วางที่ปลายถนน ห้ามสร้างโรงไฟฟ้า ศูนย์ขยะ และประปาใกล้ย่านบ้าน ต้องห่างจากบ้านอย่างน้อย 13 ช่อง','Open Utilities and place a small power plant at the far end. Keep power, waste and water facilities at least 13 tiles away from homes.'),
+ lot('waste_starter','ตั้งศูนย์ขยะใกล้โรงไฟฟ้า','Place a waste centre','เลือกศูนย์จัดการขยะเล็ก วางใกล้โรงไฟฟ้าในกรอบสีเหลือง เว้นระยะจากบ้านอย่างน้อย 13 ช่อง','Place the small waste centre near the power plant. Leave at least 13 tiles between it and any home.'),
+ lot('water_starter','จ่ายน้ำให้ย่านที่พัก','Supply the neighbourhood','เลือกประปาเล็ก วางฝั่งเดียวกับโรงไฟฟ้า ห่างบ้านอย่างน้อย 13 ช่อง และให้บ้านอยู่ในรัศมีจ่ายน้ำ 65 ช่อง','Place the small water plant near the other facilities. Keep homes at least 13 tiles away and within its 65-tile reach.'),
+ lot('home_starter','บ้านหลังแรก','Your first home','กลับมาฝั่งทางเข้า เลือกอาคาร → บ้าน → บ้านเริ่มต้น วางห่างสาธารณูปโภคอย่างน้อย 13 ช่อง บ้านนี้รับได้ 6 คน','Return to the entrance. Choose Buildings → Housing → Starter. Keep this 6-person home at least 13 tiles from utilities.'),
  lot('factory_starter','สร้างงานใกล้บ้าน','Create nearby jobs','วางโรงงานเริ่มต้นใกล้บ้านเพื่อเปิดงาน 6 ตำแหน่ง ยิ่งอยู่ใกล้กัน คนยิ่งเดินทางสั้นลง','Place a starter factory near the homes. It provides 6 jobs and can shorten commutes.'),
  lot('restaurant_starter','ที่กินข้าว','A place to eat','วางร้านอาหารเริ่มต้นริมถนน ให้คนในย่านนี้มีที่กินข้าว','Place a starter restaurant along the street so residents have somewhere to eat.'),
  lot('mall_starter','ที่ซื้อของ','A place to shop','วางห้างเริ่มต้นในกรอบสีเหลือง หรือเลือกที่ว่างริมถนนเองก็ได้','Place a starter mall inside the yellow outline or choose another open roadside plot.'),
@@ -26,7 +28,7 @@ export const LESSON_STEPS=[
  step('level','เลเวลและกล่องรางวัล','Levels and rewards','เมืองขึ้นเลเวลเมื่อประชากรแตะ 20, 40, 60 คนต่อไปเรื่อย ๆ แตะ Lv. เพื่อดูความคืบหน้าและเปิดกล่อง','Your city levels up at 20, 40, 60 residents and so on. Tap Lv. to see progress and claim rewards.',{selector:'#hudLevel'}),
  step('needs','เมืองขาดอะไร','Read the capacity strip','ดูแถบเหนือปุ่มสร้าง ตัวเลขแรกคือความจุ สีเขียวคือที่ว่าง สีแดงคือจำนวนที่ขาด แตะไอคอนเพื่อเปิดหมวดนั้น','Above Build, the first number is capacity. Green shows spare places and red shows a shortage. Tap an icon to open its building tools.',{selector:'#hudNeed'}),
  step('status','อ่านสัญลักษณ์บนแผนที่','Read map icons','เลือก “แสดงสถานะรถ” ในเมนูบริหารเมือง แล้วซูมเข้า ดูป้ายเหนืออาคาร เช่น กระเป๋าคืองาน ส้อมกับมีดคือร้านอาหาร','In City controls, enable Show statuses and zoom in. Look for a briefcase for jobs or cutlery for dining above buildings.',{selectors:['[data-hud="toggleCarDiamonds"]','#hudCity']}),
- step('people','ติดตามชีวิตคนในเมือง','Follow a resident','แตะจำนวนประชากร เลือกคนหนึ่งเพื่อดูจุดหมายและเวลาเดินทาง ลองดูว่ารถติดอยู่ช่วงไหน','Tap the population count and select a resident to check their destination and travel time.',{selector:'#hudPopulation'}),
+ step('people','ติดตามชีวิตคนในเมือง','Follow a resident','ใต้ยอดประชากร + คือคนย้ายเข้า − คือคนย้ายออกใน 60 นาทีล่าสุด แตะยอดรวมเพื่อดูการเดินทางรายคน','Below the population, + and − show arrivals and departures over the last 60 game minutes. Tap the total to follow a resident.',{selector:'#hudPopulation'}),
  step('mood','ดูความสุขของชาวเมือง','Check happiness','แตะไอคอนใบหน้าเพื่อดูความสุข เทียบกับแถบความจุ แล้วเลือกแก้สิ่งที่ขาดก่อน','Tap the face to inspect happiness. Compare it with the capacity strip and address shortages first.',{selector:'#hudTrip'}),
  step('utilities','เช็กไฟ น้ำ และขยะ','Check utilities','แตะมาตรวัดเพื่อดูปริมาณที่ใช้เทียบกับที่รองรับได้ ถ้าขึ้นสีแดง ให้เพิ่มบริการด้านนั้น','Tap the meters to compare usage with capacity. Expand any service showing a shortage in red.',{selector:'#hudUtilities'}),
  step('junction','ลองใช้ไฟแดง AI','Try an AI signal','เปิดเทคโนโลยี เลือกไฟแดง AI แล้วเลือกแยกที่ยังไม่ได้ติดตั้ง ใช้สิทธิ์ฟรีจากบทสอนได้ครั้งเดียวต่อเมือง','Open Technology and choose AI signals. Select an unupgraded junction and use the one-time tutorial credit for this city.',{reward:'ai',selectors:['[data-hud="signalStore"]','#hudTraffic']}),
@@ -72,15 +74,15 @@ export function lessonStage(step,state){
    if(tool!=='medium')return {selectors:['#tools [data-tool="medium"]','#subcategories [data-category="roads"]'],hint:tr('ถนน → ถนนกลาง 4 เลน','Roads → Medium (4 lanes)')};
    if(state.bend)return point('#lab-road-free','เลือกอิสระเพื่อวาดทางตรง','Choose Free for a straight street');
    if(state.oneWay)return point('#lab-road-two','เปลี่ยนเป็นสองทาง','Switch to Two-way');
-   return {world:'road',hint:tr('ลาก 1 → 2 แล้วกดยืนยัน','Draw 1 → 2 and confirm')};
+   return {world:'road',hint:tr('ลากยาวตามแนวสีเหลืองแล้วกดยืนยัน','Follow the yellow line, then confirm')};
   }
   const key=step.building,kind=CATALOG[key].kind;
   if(key==='home_large'&&data?.quota&&!data.quota[key])return {hint:tr('ต้องสร้างบ้านเริ่มต้นอีก 1 หลังเพื่อปลดล็อก หรือข้ามขั้นนี้','Build a starter home to unlock this size or skip this step.')};
   if(key==='factory_starter'&&state.map&&!state.map.lots.some(l=>CATALOG[l.key]?.kind==='home'))return {hint:tr('สร้างบ้านก่อนเพื่อแนะนำที่ตั้งโรงงานใกล้บ้าน','Build a home first for a factory suggestion nearby.')};
   if(data?.money<CATALOG[key].cost)return {hint:tr('งบยังไม่พอ รอรายได้หรือข้ามขั้นนี้','Wait for more funds or skip this step.')};
   if(tool===key)return {world:key,hint:tr('แตะกลางกรอบ แล้วกดยืนยัน','Tap the outline’s centre and confirm')};
-  return {selectors:['#buildVariantPopup [data-tool="'+key+'"]','#tools [data-tool="'+key+'"]','#tools [data-build-kind="'+kind+'"]','#subcategories [data-category="buildings"]'],
-   hint:tr('อาคาร → '+CATALOG[key].name,'Buildings → '+({home:'Home',factory:'Factory',restaurant:'Restaurant',mall:'Mall',park:'Park',pub:'Pub'})[kind]+(key==='home_large'?' → Small':' → Starter'))};
+  return {selectors:['#buildVariantPopup [data-tool="'+key+'"]','#tools [data-tool="'+key+'"]','#tools [data-build-kind="'+kind+'"]','#subcategories [data-category="'+step.category+'"]'],
+   hint:CATALOG[key].utility?tr('สาธารณูปโภค → '+CATALOG[key].name,'Utilities → '+({power:'Power',water:'Water',waste:'Waste'})[kind]+' → Small'):tr('อาคาร → '+CATALOG[key].name,'Buildings → '+({home:'Home',factory:'Factory',restaurant:'Restaurant',mall:'Mall',park:'Park',pub:'Pub'})[kind]+(key==='home_large'?' → Small':' → Starter'))};
  }
  if(build)return point('#hudExit','กดปิดเพื่อวางเครื่องมือ','Tap Exit to put the tool away');
  if(step.kind==='orbit'&&camera?.topDown)return {selectors:['[data-hud="view-2d"]','#hudCity'],hint:tr('บริหารเมือง → มุมมอง 3D','City controls → 3D view')};
@@ -131,7 +133,7 @@ export function startLesson(read,options={}){
  }
  function visible(el){if(!el||el.closest('[hidden]'))return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth&&getComputedStyle(el).visibility!=='hidden';}
  function modalOpen(){return !!document.querySelector('dialog[open]')||document.getElementById('cityLevelCelebration')?.hidden===false;}
- function stop(){if(closed)return;closed=true;clearInterval(timer);clearMarks();box.remove();overlay.remove();stop.draw=null;options.onStop?.();if(active===stop)active=null;}
+ function stop(){if(closed)return;closed=true;clearInterval(timer);clearMarks();box.remove();overlay.remove();stop.draw=null;stop.roadPoints=null;options.onStop?.();if(active===stop)active=null;}
  function move(to){
   if(to>=LESSON_STEPS.length){stop();return;}
   index=Math.max(0,to);
@@ -232,7 +234,7 @@ export function startLesson(read,options={}){
   const action=step.kind==='road'||step.building;
   const missing=stage.world&&!world&&!dialog;
   const tip=done?tr('✓ สำเร็จแล้ว','✓ Completed'):missing?
-   tr('ไม่พบจุดแนะนำ ลองเลือกพื้นที่ว่างเองหรือข้ามขั้นนี้','No suggested spot. Pick open land or skip this step.'):stage.hint;
+   (step.building?tr('พื้นที่ไม่พอ ลองต่อถนนให้ยาวขึ้น หรือเลือกที่ว่างริมถนน','Extend the street or choose another roadside plot.'):tr('ลองเลือกจุดอื่นบนถนน หรือข้ามขั้นนี้','Choose another point on the road or skip this step.')):stage.hint;
   box.setAttribute('aria-label',tr('สอนเล่น','Tutorial'));
   set('.lesson-kicker',index<2?tr('กล้อง','Camera'):action?tr('สร้างเมือง','Build'):tr('บริหารเมือง','Manage'));
   set('.lesson-step',(index+1)+' / '+LESSON_STEPS.length);
@@ -260,5 +262,6 @@ export function startLesson(read,options={}){
   options.focus?.(world.points);
   if(innerHeight<520||innerWidth<520){compactForMap=true;collapse(true);update();}
  };
+ stop.roadPoints=()=>world?.points.length===2&&(!compact()||compactForMap)?world.points:null;
  stop.draw=draw;active=stop;move(0);timer=setInterval(update,180);return stop;
 }

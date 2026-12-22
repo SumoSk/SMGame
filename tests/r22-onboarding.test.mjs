@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {starterCity,planSnappedRoad,planLabRoad,snapLabRoad} from '../play/roads.js';
+import {starterCity,planSnappedRoad,planLabRoad} from '../play/roads.js';
 import {newLedger,quote,purchase} from '../play/city-rules.js';
+import {snapStreet,planStreet} from '../play/road-drag.js';
 import {planBuilding} from '../play/buildings.js';
 import {lessonTarget} from '../sm1/lesson-targets.js';
 import {LESSON_STEPS,lessonStage,lessonBaseline,practiceCompleted} from '../sm1/lesson.js';
@@ -47,7 +48,7 @@ test('R23 language first screen, automatic starter fleet and empty hand are wire
  assert.equal(LESSON_STEPS.find(s=>s.kind==='junction').reward,'ai');assert.ok(LESSON_STEPS.some(s=>s.message.includes('ติดตาม')&&s.selectors?.some(x=>x.includes('vehicleUpgrade'))));assert.ok(!LESSON_STEPS.some(s=>s.reward==='fleet'));
 });
 
-test('R44.20 both free roads and all seven buildings can be confirmed in sequence',()=>{
+test('R44.21 one long road and all ten buildings can be confirmed in sequence',()=>{
  for(const locate of [false,true]){
   let map={...starterCity(),freeRoads:true},center={x:195,y:48},count=0;
   const data=newLedger(map);
@@ -62,8 +63,9 @@ test('R44.20 both free roads and all seven buildings can be confirmed in sequenc
    const [p,q]=target.points;
    let plan,action;
    if(kind==='road'){
-    const a=snapLabRoad(map,p),b=snapLabRoad(map,q);
-    plan=planLabRoad(map,a,b,'medium');
+    const a=snapStreet(map,p),b=snapStreet(map,q);
+    plan=planStreet(map,a,b,'medium');
+    assert.ok(plan.addedLength>=45);
     action={road:{a,b,type:'medium',bend:0,length:plan.addedLength}};
    }else{
     plan=planBuilding(map,kind,p);
@@ -78,8 +80,8 @@ test('R44.20 both free roads and all seven buildings can be confirmed in sequenc
    if(locate)center=q?{x:(p.x+q.x)/2,y:(p.y+q.y)/2}:p;
    count++;
   }
-  assert.equal(count,9);
-  assert.equal(map.lots.length,7);
+  assert.equal(count,11);
+  assert.equal(map.lots.length,10);
  }
 });
 test('R44.20 corrects road modes and ignores a split caused by a small road',()=>{

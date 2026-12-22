@@ -76,7 +76,7 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
  const root=document.documentElement;
  let data={},panel='',current='hand';
  top.innerHTML=button('hudLevel','<b>Lv.<span id="hudLv">1</span></b><i></i>')+
-  button('hudPopulation',icon('people')+'<b>0</b>')+button('hudTrip',icon('heart')+'<b>—</b>')+
+  button('hudPopulation','<span class="hud-residents">'+icon('people')+'<b id="hudPopCount">0</b></span><small class="hud-flow"><span id="hudIn"></span><span id="hudOut"></span><span id="hudPerHour"></span></small>')+button('hudTrip',icon('heart')+'<b>—</b>')+
   button('hudUtilities',services.map(k=>'<span data-meter="'+k+'">'+icon(k)+'<i><b></b></i></span>').join(''))+
   button('hudMoney','<b>฿500,000</b><small class="hud-net">—</small>');
  const bar=document.createElement('nav');
@@ -148,7 +148,20 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
   if(line.style.getPropertyValue('--progress')!==value)line.style.setProperty('--progress',value);
   byId('hudLevel').classList.toggle('hud-notice',d.gifts>0);
   byId('hudMayor').classList.toggle('hud-notice',d.tasks>0);
-  put(byId('hudPopulation').lastChild,fmt(d.pop));
+  const residents=byId('hudPopulation'),{entered=0,left=0}=d.residentHour||{};
+  const stamp=[d.pop,entered,left,lang()].join('/');
+  if(residents.dataset.stamp!==stamp){
+   residents.dataset.stamp=stamp;
+   put(byId('hudPopCount'),fmt(d.pop??0));
+   const short=n=>n<1000?String(n):Number((n/1000).toFixed(1))+'k';
+   put(byId('hudIn'),entered?'+'+short(entered):left?'':'0');
+   put(byId('hudOut'),left?'−'+short(left):'');
+   put(byId('hudPerHour'),tr('/ชม.','/h'));
+   residents.dataset.busy=String(entered>0&&left>0&&(entered>=100||left>=100));
+   const description=tr('ประชาชน '+fmt(d.pop??0)+' คน · 60 นาทีล่าสุด ย้ายเข้า '+fmt(entered)+' คน ย้ายออก '+fmt(left)+' คน',
+    fmt(d.pop??0)+' residents · Last 60 game minutes · '+fmt(entered)+' moved in, '+fmt(left)+' moved out');
+   residents.title=description;residents.setAttribute('aria-label',description);
+  }
   const mood=byId('hudTrip'),{n,tier,label}=moodLevel(d.happiness);
   if(mood.dataset.mood!==tier){
    mood.dataset.mood=tier;
@@ -355,7 +368,7 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
   for(const [id,v] of Object.entries(tips)){
    const b=byId(id);b.title=v[lang()];b.setAttribute('aria-label',b.title);
   }
-  summary(data);close();delete byId('hudTime').dataset.state;playback();
+  delete byId('hudPopulation').dataset.stamp;summary(data);close();delete byId('hudTime').dataset.state;playback();
  }
  new MutationObserver(localize).observe(root,{attributes:true,attributeFilter:['lang']});
  const watcher=new MutationObserver(playback);

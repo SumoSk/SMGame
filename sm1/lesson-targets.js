@@ -1,5 +1,6 @@
 // Suggestions only. Use the same snapping, terrain, lot and budget checks as play.
-import {planSnappedRoad,planLabRoad,snapLabRoad,onIsland,edgeCurve} from '../play/roads.js?v=r44.19';
+import {planSnappedRoad,onIsland,edgeCurve} from '../play/roads.js?v=r44.19';
+import {snapStreet,planStreet} from '../play/road-drag.js?v=r44.21';
 import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=r44.19';
 import {planBuilding} from '../play/buildings.js?v=r44.19';
 import {lotCorners} from '../play/lot-access.js?v=r44.19';
@@ -30,13 +31,13 @@ function street(map,data,edges,type){
  for(const {curve,t} of edges){
   for(const d of offsets(t,curve.length)){
    const p=evalCurve(curve,d,{});
-   const a=map.freeRoads?snapLabRoad(map,p):{x:Math.round(p.x),y:Math.round(p.y)};
+   const a=map.freeRoads?snapStreet(map,p):{x:Math.round(p.x),y:Math.round(p.y)};
    if(!onIsland(a))continue;
-   for(const length of [30,24,18,12,8])for(const side of [1,-1]){
+   for(const length of [50,46,42,38])for(const side of [-1,1]){
     if(++tries>60)return null;
     const raw={x:a.x-p.dy*side*length,y:a.y+p.dx*side*length};
-    const b=map.freeRoads?snapLabRoad(map,raw):raw;
-    const plan=map.freeRoads?planLabRoad(map,a,b,type):planSnappedRoad(map,a,b,type);
+    const b=map.freeRoads?snapStreet(map,raw):raw;
+    const plan=map.freeRoads?planStreet(map,a,b,type):planSnappedRoad(map,a,b,type);
     if(plan.error||!plan.addedLength)continue;
     const road={a:plan.start||a,b:plan.end||b,type,length:plan.addedLength,
      ...(map.freeRoads?{bend:0}:{}),...(plan.extraRoad?{extra:plan.extraRoad}:{})};
@@ -71,7 +72,8 @@ export function lessonTarget(map,data,kind,center={x:195,y:48},roadType='medium'
   const n=map.nodes.filter(n=>count.get(n.id)>=3).sort((a,b)=>dist(a,center)-dist(b,center))[0];
   return n?{points:[{x:n.x,y:n.y}]}:null;
  }
- const edges=nearbyEdges(map,center,kind==='road');
+ // Start near the landfall even if the camera exercise ended over the sea.
+ const edges=nearbyEdges(map,kind==='road'&&map.edges.length===1?{x:195,y:48}:center,kind==='road');
  if(kind==='road')return street(map,data,edges,roadType);
  const spec=CATALOG[kind];
  if(!spec||data.money<spec.cost)return null;
@@ -80,6 +82,25 @@ export function lessonTarget(map,data,kind,center={x:195,y:48},roadType='medium'
   if(!map.lots.some(l=>CATALOG[l.key]?.kind==='home'))return null;
   const nextDoor=besideHome(map,data,center,footprints);
   if(nextDoor)return nextDoor;
+ }
+ // For a first district, measure from the highway even when drawn in reverse.
+ // Prefer a single row of small lots, leaving the opposite frontage for the 8x8 home.
+ if(map.freeRoads&&edges.length===1){
+  const {curve,e}=edges[0],len=curve.length;
+  const reverse=map.edges.some(r=>r.roadType==='large'&&(r.startNodeId===e.endNodeId||r.endNodeId===e.endNodeId));
+  const slots={power_starter:len-4,waste_starter:len-8,water_starter:len-12,
+   home_starter:6,factory_starter:9,restaurant_starter:12,mall_starter:16,park_starter:20,pub_starter:24,home_large:11};
+  const at=slots[kind];
+  if(at!=null&&at>0&&at<len){
+   const depth=frontageRow(e.roadType)+spec.plotHeight/2;
+   const q=evalCurve(curve,reverse?len-at:at,{});
+   for(const sign of [1,-1]){
+    const side=sign*(reverse?-1:1)*(kind==='home_large'?-1:1);
+    const plan=planBuilding(map,kind,{x:q.x-q.dy*depth*side,y:q.y+q.dx*depth*side},footprints);
+    if(plan.lot&&!plan.error&&plan.lot.edge===e.id&&!quote({lot:plan.lot},data).error)return plot(plan);
+   }
+  }
+  edges[0].t=reverse?(spec.utility?5:len-7):(spec.utility?len-5:7);
  }
  let tries=0;
  for(const {e,curve,t} of edges){

@@ -1,3 +1,4 @@
+import {snapStreet,planStreet,joinAngle} from './road-drag.js?v=r44.21';
 import {sound,soundscape} from '../sm1/city-sound.js?v=r44.19';
 import {TOURIST_TAXI_COLOR,vehicleMotionKind,vehicleDisplayColor} from '../core/vehicle-visuals.js?v=r44.19';
 import {pickSignal,signalOutline,junctionBounds} from './signal-hit.js?v=r44.19';
@@ -11,7 +12,7 @@ import {createEffects} from '../sm1/effects.js?v=r44.19';
 import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.19';
 import {verifyRoadLab} from '../sm1/account.js?v=r44.19';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r44.19';
-import {cityPanel} from '../sm1/ui.js?v=r44.20';
+import {cityPanel} from '../sm1/ui.js?v=r44.21';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r44.19';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r44.19';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveUnprojectHeight,perspectiveSource} from '../render/camera.js?v=r44.19';
@@ -602,7 +603,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=r44.19', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r44.21', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -953,7 +954,7 @@ function drawGuide(v,dpr,cars) {
     ctx.beginPath();ctx.arc(q.x,q.y,4,0,Math.PI*2);ctx.fill();ctx.stroke();
   }
   if (anchor) {
-    const {x,y,depth}=project(anchor,v);
+    const {x,y,depth}=project(preview?.plan?.start||anchor,v);
     if(depth<=0){ctx.restore();return;}
     if (hover) {
       const type=laneType(),key=roadPreviewKey(anchor,hover,type);
@@ -976,7 +977,25 @@ function drawGuide(v,dpr,cars) {
         }
       }
     }
+    if(hover&&preview?.plan&&!labBend&&!roadLab&&!confirmation)drawJoinAngles(preview,anchor,hover,v);
     ctx.strokeStyle='#165746';ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawJoinAngles(preview,a,b,v){
+  const from=preview.plan.start||a,to=preview.plan.end||b;
+  preview.angles??=[joinAngle(map,from,to),joinAngle(map,to,from)];
+  const points=[project(from,v),project(to,v)];
+  ctx.save();ctx.font='bold 14px system-ui';ctx.textBaseline='middle';ctx.textAlign='center';
+  for(let i=0;i<2;i++){
+    const angle=preview.angles[i],p=points[i],q=points[1-i];
+    if(angle==null||p.depth<=0||p.x<0||p.y<0||p.x>v.w||p.y>v.h)continue;
+    const x=Math.max(30,Math.min(v.w-30,p.x+(p.x<q.x?-46:46)));
+    const y=Math.max(18,Math.min(v.h-18,p.y+(p.y<44?31:-26)));
+    ctx.beginPath();ctx.roundRect(x-25,y-13,50,26,8);
+    ctx.fillStyle='#102530ed';ctx.fill();ctx.lineWidth=1.5;
+    ctx.strokeStyle=angle===90||angle===0?'#65efb0':'#ffda77';ctx.stroke();
+    ctx.fillStyle='#fff';ctx.fillText(angle+'°',x,y);
   }
   ctx.restore();
 }
@@ -984,7 +1003,8 @@ function roadPreviewKey(a,b,type){return [a.x,a.y,b.x,b.y,type,labBend,a.elevati
 function roadAction(plan,a,b,type){return {a:plan.start||a,b:plan.end||b,type,length:plan.addedLength,bend:labBend,...(plan.extraRoad?{extra:plan.extraRoad}:{})};}
 function makePreview(key,a,b,type){
   const elevated=roadLab&&((a.elevation||0)!==0||(b.elevation||0)!==0);
-  const plan=map.freeRoads?(labBend===2?(elevated?{error:'วงเวียนรองรับเฉพาะพื้นดิน'}:planLabRoundabout(map,a,b)):elevated?planLabElevatedRoad(map,a,b,type,(a.elevation||0)/5,(b.elevation||0)/5,8,labBend):labBend?planLabCurve(map,a,b,type,labBend):planLabRoad(map,a,b,type)):planSnappedRoad(map,a,b,type);
+  const plan=map.freeRoads&&!roadLab&&labBend!==2?planStreet(map,a,b,type,labBend)
+    :map.freeRoads?(labBend===2?(elevated?{error:'วงเวียนรองรับเฉพาะพื้นดิน'}:planLabRoundabout(map,a,b)):elevated?planLabElevatedRoad(map,a,b,type,(a.elevation||0)/5,(b.elevation||0)/5,8,labBend):labBend?planLabCurve(map,a,b,type,labBend):planLabRoad(map,a,b,type)):planSnappedRoad(map,a,b,type);
   if(plan.error)return {key,plan};
   const nodes=new Map(plan.map.nodes.map(n=>[n.id,n])),cs=new Map();
   for(const e of plan.map.edges){
@@ -1032,7 +1052,7 @@ function requestConstruction(end){
 }
 confirmYes.onclick=()=>{
   if(!confirmation||staged||skipping||!ready)return;
-  const {plan,end,road}=confirmation;cancelConfirmation();staged={map:plan.map,end,road,removed:plan.removed};
+  const {plan,end,road}=confirmation;cancelConfirmation();staged={map:plan.map,end:plan.end||end,road,removed:plan.removed};
   commitEdit(plan.ops);
 };
 query('#road-confirm-no').onclick=()=>{
@@ -1118,8 +1138,23 @@ canvas.addEventListener('wheel',e=>{
   clearSignalHover();e.preventDefault();zoomAt(Math.exp(-Math.sign(e.deltaY)*.16),e.clientX,e.clientY);
 },{passive:false});
 
+function pickStreet(raw,x,y){
+  // Match the yellow tutorial circles in screen space at any zoom level.
+  const points=office.lessonRoadPoints;
+  if(points&&labBend===0&&!labOneWay&&laneType()==='medium'){
+    const v=view();
+    let best=null,limit=18;
+    for(const p of points){
+      const q=project(p,v),d=Math.hypot(x-q.x,y-q.y);
+      if(q.depth>0&&d<=limit){best=p;limit=d;}
+    }
+    if(best)return best;
+  }
+  return snapStreet(map,raw,Math.min(.85,Math.max(.35,10/scale)));
+}
 function target(x,y) {
   const p=world(x,y,roadLab?(anchor?labEndLevel:labStartLevel)*5:0),radius=Math.min(4,12/scale);
+  if(map.freeRoads&&!roadLab&&labBend!==2)return pickStreet(p,x,y);
   return map.freeRoads?(labBend===2?{x:Math.round(p.x*64)/64,y:Math.round(p.y*64)/64,elevation:(anchor?labEndLevel:labStartLevel)*5}:snapLabRoad(map,p,(anchor?labEndLevel:labStartLevel)*5)):anchor?snapRoadTarget(map,anchor,p,radius):snap(map,p,radius);
 }
 function clearSignalHover(){
@@ -1267,7 +1302,7 @@ canvas.onpointerdown=e=>{
   if(e.button===0&&!e.shiftKey&&lotMode&&lotKey&&!staged){sound('equip');lotDrag=e.pointerId;lotLocked=false;lotConfirm.hidden=true;previewLot(e.clientX,e.clientY);}
   if(e.button===0&&!e.shiftKey&&building&&ready&&!staged&&!confirmation){
     const raw=world(e.clientX,e.clientY,labStartLevel*5);
-    const start=labBend===2?{x:Math.round(raw.x*64)/64,y:Math.round(raw.y*64)/64,elevation:labStartLevel*5}:snapLabRoad(map,raw,labStartLevel*5),origin=anchor||start;
+    const start=labBend===2?{x:Math.round(raw.x*64)/64,y:Math.round(raw.y*64)/64,elevation:labStartLevel*5}:roadLab?snapLabRoad(map,raw,labStartLevel*5):pickStreet(raw,e.clientX,e.clientY),origin=anchor||start;
     if(!onIsland(origin)){notifySave('เลือกจุดเริ่มถนนบนเกาะ');return;}
     sound('penDown');roadDrag={id:e.pointerId,start,previous:anchor};anchor=origin;hover=roadDrag.previous?target(e.clientX,e.clientY):null;preview=null;
   }

@@ -8,8 +8,8 @@ const tripTime=c=>(c.partialTrip?'≥ ':'')+minutes(c.tripMinutes??c.lastTripMin
 const tripLabel=c=>Number.isFinite(c.tripMinutes)?'เที่ยวนี้':'เที่ยวล่าสุด';
 import {demandRows} from './demand-rows.js?v=r44.19';
 import {createMayorUI} from './mayor-ui.js?v=r44.19';
-import {startLesson} from './lesson.js?v=r44.20';
-import {mountHud} from './hud.js?v=r44.19';
+import {startLesson} from './lesson.js?v=r44.21';
+import {mountHud} from './hud.js?v=r44.21';
 import {CATALOG} from '../core/catalog.js?v=r44.19';
 import {retiredKind,quota,clock,landPrice} from '../play/city-rules.js?v=r44.19';
 const $=id=>document.getElementById(id),fmt=n=>Math.round(n).toLocaleString('th-TH'),money=n=>Number.isFinite(n)?'฿'+fmt(n):'—',escapeSaveText=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -720,5 +720,5 @@ function missionReportMarkup(which='current'){
  function drawTutorial(project){if(stopLesson?.draw)stopLesson.draw(project);}
  function deselect(){hud?.exit();mayorUI.close();const cancel=cancelModal;cancelModal=null;pendingPerson=null;activeModal='';if($('dialog').open)closeModal();cancel?.();hideCitizenDashboard();hideTouristDashboard();$('inspector').classList.add('hidden');tab='';focusId=null;tool='hand';closeBuildingVariants();api?.select('hand');renderTools();}
  return {resetTool(){if(!hud?.isBuild())return deselect();tool='hand';closeBuildingVariants();api.select('hand');renderTools();},
- decorationName(key){return LANDSCAPE_KINDS.find(t=>t.key===key)?.name||'ของตกแต่ง';},get buildMode(){return !!hud?.isBuild()},mapMode(mode){hud?.mapMode(mode)},get tutorialActive(){return !!stopLesson?.draw},startTutorial,drawTutorial,deselect,upgradeAI:openAISignalUpgrade,detachAI(id){const j=data?.signals?.find(x=>x.id===id);if(!j?.smart)return;confirmAction('ถอด AI จากทางแยกนี้?','คืนโควต้า AI 1 จุด · ไม่คืนเงินสด',()=>{send({type:'cityAction',op:'signal',id,payment:'refund'});});},get data(){return data},get selectedSignal(){return tab==='signals'&&!$('inspector').classList.contains('hidden')?focusId:null},get open(){return $('dialog').open},show,update,inspect,lifeUpdate,connect,refreshTools,confirm:confirmAction};
+ decorationName(key){return LANDSCAPE_KINDS.find(t=>t.key===key)?.name||'ของตกแต่ง';},get buildMode(){return !!hud?.isBuild()},mapMode(mode){hud?.mapMode(mode)},get lessonRoadPoints(){return stopLesson?.roadPoints?.()},get tutorialActive(){return !!stopLesson?.draw},startTutorial,drawTutorial,deselect,upgradeAI:openAISignalUpgrade,detachAI(id){const j=data?.signals?.find(x=>x.id===id);if(!j?.smart)return;confirmAction('ถอด AI จากทางแยกนี้?','คืนโควต้า AI 1 จุด · ไม่คืนเงินสด',()=>{send({type:'cityAction',op:'signal',id,payment:'refund'});});},get data(){return data},get selectedSignal(){return tab==='signals'&&!$('inspector').classList.contains('hidden')?focusId:null},get open(){return $('dialog').open},show,update,inspect,lifeUpdate,connect,refreshTools,confirm:confirmAction};
 }

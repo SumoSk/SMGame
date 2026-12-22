@@ -343,3 +343,16 @@
  #hudDeck .hud-speeds button svg{color:inherit;stroke-width:3}
  #hudDeck #hudBar #hudTime small span{font:inherit}
 }
+
+@layer cityHud {
+ #hudTop #hudPopulation{flex-direction:column!important;gap:1px!important;line-height:1.1!important;container-type:inline-size}
+ #hudPopulation .hud-residents,#hudPopulation .hud-flow{display:flex!important;align-items:center;justify-content:center;gap:2px}
+ #hudPopulation .hud-flow{font:700 clamp(9px,2.6vw,12px)/1.15 system-ui,sans-serif!important;color:var(--hud-sub)!important;letter-spacing:-.025em}
+ #hudPopulation .hud-flow span:empty{display:none!important}
+ #hudPopulation #hudIn{color:var(--hud-accent)!important}
+ #hudPopulation #hudOut{color:#b42338!important}
+ .smcity-gray-ui #hudPopulation #hudOut{color:#ff9691!important}
+ .smcity-gray-ui #hudPopulation #hudIn{color:#76efb4!important}
+ #hudTop #hudPopulation[data-busy=true] .hud-flow{font-size:clamp(8px,11cqw,10px)!important;gap:1px}
+ @container (max-width:63px){#hudPopulation .hud-flow{font-size:9px!important;gap:1px}}
+}
