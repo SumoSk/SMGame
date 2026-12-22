@@ -1,7 +1,7 @@
-import {snapStreet,planStreet,joinAngle} from './road-drag.js?v=r44.21';
+import {snapStreet,planStreet,previewAngles} from './road-drag.js?v=r44.22';
 import {sound,soundscape} from '../sm1/city-sound.js?v=r44.19';
 import {TOURIST_TAXI_COLOR,vehicleMotionKind,vehicleDisplayColor} from '../core/vehicle-visuals.js?v=r44.19';
-import {pickSignal,signalOutline,junctionBounds} from './signal-hit.js?v=r44.19';
+import {pickSignal,signalOutline,junctionBounds} from './signal-hit.js?v=r44.22';
 import {nextDrawTime,overlayDpr,panAnchor} from './frame-pacing.js?v=r44.19';
 import {hasDecoration,decorationPoint,strokePoints,cellKey,MAX_DECORATIONS,MAX_HIDDEN_CELLS} from '../sm1/decoration.js?v=r44.19';
 import {icon,labeled} from './legacy-icons.js?v=r44.19';
@@ -12,21 +12,21 @@ import {createEffects} from '../sm1/effects.js?v=r44.19';
 import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.19';
 import {verifyRoadLab} from '../sm1/account.js?v=r44.19';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r44.19';
-import {cityPanel} from '../sm1/ui.js?v=r44.21';
+import {cityPanel} from '../sm1/ui.js?v=r44.22';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r44.19';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r44.19';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveUnprojectHeight,perspectiveSource} from '../render/camera.js?v=r44.19';
 import {coast} from './phuket-coast.js?v=r44.19';
 import { createCoreBridge } from '../core/core-bridge.js?v=r44.19';
 import { mapOps } from '../render/scenarios.js?v=r44.19';
-import { markDirty } from '../render/district.js?v=r44.19';
+import { markDirty } from '../render/district.js?v=r44.22';
 
 import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=r44.19';
 import {demolitionTarget,planDemolition} from './demolition.js?v=r44.19';
 import {lotRect,lotCorners} from './lot-access.js?v=r44.19';
 import {halfRoad} from '../core/plots.js?v=r44.19';
 import {buildStraightCurve,evalCurve} from '../core/math-curves.js?v=r44.19';
-import {signalSites,junctionArt} from '../render/road-art.js?v=r44.19';
+import {signalSites,junctionArt} from '../render/intersection.js?v=r44.22';
 
 import {CATALOG,lotSlots} from '../core/catalog.js?v=r44.19';
 import {point} from '../core/plots.js?v=r44.19';
@@ -379,7 +379,7 @@ function graphicsFailed(error){
   graphicsMessage.textContent=graphicsEnglish()?'Cannot start WebGL 2.':'Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2';
   graphicsRetry.hidden=false;graphicsStatus.hidden=false;
 }
-import('./andaman.js?v=r44.19').then(({andaman})=>{
+import('./andaman.js?v=r44.22').then(({andaman})=>{
   const surface=document.createElement('canvas');
   function rebuild(){
     // Restoring the context invalidates every GPU handle, including cached buffers.
@@ -603,7 +603,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=r44.21', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r44.22', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -732,6 +732,7 @@ function render(now) {
   const clockLabel=['จันทร์','อังคาร','พุธ','พฤหัส','ศุกร์','เสาร์','อาทิตย์'][Math.floor(minute/1440)%7]+' · วันที่ '+(Math.floor(minute/1440)+1)+' · '+formatClock(minute);
   if(cityClock.textContent!==formatClock(minute))cityClock.textContent=formatClock(minute);const dayLabel=clockLabel.split(' · ').slice(0,2).join(' · '),dayEl=get('day');if(window.SMCityLanguage?.setSourceText)window.SMCityLanguage.setSourceText(dayEl,dayLabel);else if(dayEl.textContent!==dayLabel)dayEl.textContent=dayLabel;
   if (!scale) scale=cityStartScale(w,h);
+  moveByKeys(now,w,h);
   moveFollow();
   const v=view(),{tilt,yaw}=v;
   effects.paint(v,dpr,now);
@@ -977,14 +978,14 @@ function drawGuide(v,dpr,cars) {
         }
       }
     }
-    if(hover&&preview?.plan&&!labBend&&!roadLab&&!confirmation)drawJoinAngles(preview,anchor,hover,v);
+    if(hover&&preview?.plan&&!confirmation)drawJoinAngles(preview,anchor,hover,v);
     ctx.strokeStyle='#165746';ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.stroke();
   }
   ctx.restore();
 }
 function drawJoinAngles(preview,a,b,v){
   const from=preview.plan.start||a,to=preview.plan.end||b;
-  preview.angles??=[joinAngle(map,from,to),joinAngle(map,to,from)];
+  preview.angles??=previewAngles(map,from,to,labBend);
   const points=[project(from,v),project(to,v)];
   ctx.save();ctx.font='bold 14px system-ui';ctx.textBaseline='middle';ctx.textAlign='center';
   for(let i=0;i<2;i++){
@@ -1102,7 +1103,7 @@ else window.addEventListener('resize',measureDeck);
 measureDeck();
 lotButton.onclick=()=>setMode(lotMode?'':'lot');
 let refreshCatalog=initCatalog();
-document.addEventListener('keydown',e=>{if(e.defaultPrevented||office.open||effects.open||cloud.open)return;if(decorTool&&(e.key==='r'||e.key==='R')){decorRotate();return;}if(decorTool&&e.key==='Escape'){office.deselect();return;}if(e.key==='Escape'&&landMode){setMode('');return;}if(e.key==='Escape'&&lotMode){if(lotLocked)clearLot();else setMode('');return;}if(e.key==='Escape'&&(building||deleting)){if(confirmation||anchor){cancelConfirmation();roadDrag=null;hint.textContent=deleting?eraseHint:'ลากถนน หรือแตะจุดเริ่มและปลายถนน';}else setMode('');}});
+document.addEventListener('keydown',e=>{if(e.defaultPrevented||office.open||effects.open||cloud.open)return;if(decorTool&&(e.code==='KeyR'||e.key==='r'||e.key==='R')){decorRotate();return;}if(decorTool&&e.key==='Escape'){office.deselect();return;}if(e.key==='Escape'&&landMode){setMode('');return;}if(e.key==='Escape'&&lotMode){if(lotLocked)clearLot();else setMode('');return;}if(e.key==='Escape'&&(building||deleting)){if(confirmation||anchor){cancelConfirmation();roadDrag=null;hint.textContent=deleting?eraseHint:'ลากถนน หรือแตะจุดเริ่มและปลายถนน';}else setMode('');}});
 function world(x,y,elevation=0) {
   const v=view();if(topDown){const c=Math.cos(v.yaw),s=Math.sin(v.yaw),u=(x-v.ox)/v.scale,z=(y-v.oy)/(v.scale*v.tilt);return {x:c*u+s*z,y:-s*u+c*z};}return perspectiveUnprojectHeight(x,y,elevation/8,v.w,v.h,v.ox,v.oy,v.scale,v.tilt,v.yaw);
 }
@@ -1127,6 +1128,19 @@ function fitIsland(){
       return p.depth>0 && p.x>=14 && p.x<=v.w-14 && p.y>=12 && p.y<=v.h-Math.min(v.h*.4,bottomDeck.getBoundingClientRect().height+16);
     }))break;
   }
+}
+import {bindCamera} from './key-camera.js?v=r44.22';
+const readCamera=bindCamera(code=>!ready||staged||skipping||confirmation||pointers.size||office.open||effects.open||cloud.open||
+ (decorTool&&code==='KeyR')||document.querySelector('dialog[open]'));
+function moveByKeys(now,w,h){
+ const delta=readCamera(now,topDown?0:yaw,scale,h);if(!delta)return;
+ clearSignalHover();followF1();
+ if(!topDown){
+  yaw=(yaw+delta.turn)%(2*Math.PI);
+  tilt=clampElevation(Math.asin(tilt)+delta.tilt);
+ }
+ if(delta.zoom){islandOverview=false;scale=cityZoom(scale*Math.exp(delta.zoom),w,h);}
+ center.x+=delta.x;center.y+=delta.y;
 }
 // Keep reset/fit available on desktop without restoring the removed screen controls.
 document.addEventListener('keydown',e=>{

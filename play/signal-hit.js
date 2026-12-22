@@ -4,6 +4,7 @@ export function junctionBounds(art){
  const bounds=new Map();
  for(const [id,layout] of art.layouts){
   if(layout.ports.length<3)continue;
+  if(layout.center){bounds.set(id,layout.curb.map(([x,y])=>({x,y})));continue;}
   const xs=layout.curb.map(p=>p[0]),ys=layout.curb.map(p=>p[1]);
   const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
   bounds.set(id,[{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}]);
@@ -16,9 +17,13 @@ function projectedBounds(signal,project,view,bounds){
  return p.every(q=>q.depth>0&&Number.isFinite(q.x)&&Number.isFinite(q.y))?p:null;
 }
 function contains(p,x,y){
- let pos=false,neg=false;
- for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],d=(b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x);if(d>1e-7)pos=true;if(d< -1e-7)neg=true;}
- return !(pos&&neg);
+ let inside=false;
+ for(let i=0;i<p.length;i++){
+  const a=p[i],b=p[(i+1)%p.length],u=b.x-a.x,v=b.y-a.y;
+  if(Math.abs(u*(y-a.y)-v*(x-a.x))<1e-6&&(x-a.x)*(x-b.x)+(y-a.y)*(y-b.y)<=1e-6)return true;
+  if((a.y>y)!==(b.y>y)&&x<a.x+u*(y-a.y)/v)inside=!inside;
+ }
+ return inside;
 }
 export function pickSignal(signals,project,view,x,y,radius=24,bounds=null){
  let selected=null,best=Infinity,priority=-1;
@@ -35,7 +40,7 @@ export function pickSignal(signals,project,view,x,y,radius=24,bounds=null){
  return selected;
 }
 
-// Screen-space square, anchored to the same projected center as pickSignal.
+// Projected curb outline with a square fallback, anchored to the same projected center as pickSignal.
 // No new rendering loop or world mesh; draw only the hovered/selected junction.
 export function signalOutline(signal,project,view,size=36,bounds=null){
  const points=projectedBounds(signal,project,view,bounds);

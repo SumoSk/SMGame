@@ -16,7 +16,9 @@ export function signalVisualGroups(signals,sites,details,atlas){
    // Never hide all physical lights during a missing/stale frame. If no
    // matching edge is available, use conservative all-red presentation.
    const phase=matching&&s.edge===active?signals.lightCode[i]:0;
-   groups[(smart?3:0)+([0,1,2].includes(phase)?phase:0)].push(s.x,s.y,s.dy,-s.dx,1,1,1,0);
+   const origin=smart?(s.center||j):s;
+   const dx=smart?s.axisX??s.dx:s.dx,dy=smart?s.axisY??s.dy:s.dy;
+   groups[(smart?3:0)+([0,1,2].includes(phase)?phase:0)].push(origin.x,origin.y,dy,-dx,1,1,1,0);
   }
  }
  return groups;

@@ -8,7 +8,7 @@ const tripTime=c=>(c.partialTrip?'≥ ':'')+minutes(c.tripMinutes??c.lastTripMin
 const tripLabel=c=>Number.isFinite(c.tripMinutes)?'เที่ยวนี้':'เที่ยวล่าสุด';
 import {demandRows} from './demand-rows.js?v=r44.19';
 import {createMayorUI} from './mayor-ui.js?v=r44.19';
-import {startLesson} from './lesson.js?v=r44.21';
+import {startLesson} from './lesson.js?v=r44.22';
 import {mountHud} from './hud.js?v=r44.21';
 import {CATALOG} from '../core/catalog.js?v=r44.19';
 import {retiredKind,quota,clock,landPrice} from '../play/city-rules.js?v=r44.19';

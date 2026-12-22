@@ -1,10 +1,11 @@
+import {junctionArt} from './intersection.js?v=r44.22';
 import {paintParkingLot,parkingLayout} from './parking-lot.js?v=r44.19';
 import {CATALOG,lotSlots} from '../core/catalog.js?v=r44.19';
 import {point,halfRoad,inside} from '../core/plots.js?v=r44.19';
 import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=r44.19';
 import {architecture} from './architecture.js?v=r44.19';
 import {FIXED_LIGHT} from './light-clock.js?v=r44.19';
-import {curvedAprons,junctionArt,bendGuide,laneMarkOffsets,terminalArc,junctionBorders,bendLaneMarks} from './road-art.js?v=r44.19';
+import {curvedAprons,bendGuide,laneMarkOffsets,terminalArc,junctionBorders,bendLaneMarks} from './road-art.js?v=r44.19';
 
 // The perspective texture is filtered twice (atlas and screen). Use brighter
 // paint here while keeping the flat map's existing, softer colours.
@@ -132,17 +133,11 @@ export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,y
   }
  }
  for(const [line,r] of rows)road(line,0,r*2,pavement);
- // Reserve paint space only after drawing the full pavement. Short links keep
- // their compact crossing, so opposite stop bars cannot reach each other.
- const crossings=new Set();
- if(sm&&roadClarity)for(const layout of roadArt.layouts.values()){
-  if(!layout.orthogonal&&!layout.oblique)continue;
-  for(const port of layout.ports){
-   const range=trims.get(port.curve);
-   if(range[1]-range[0]<.68)continue;
-   crossings.add(port);
-   if(port.start)range[0]+=.30;else range[1]-=.30;
-  }
+ // Keep centre lines and lane dashes out of both crossings.
+ if(sm)for(const layout of roadArt.layouts.values())for(const p of layout.ports){
+  if(!p.paint)continue;
+  const range=trims.get(p.curve);
+  if(p.start)range[0]+=p.paint;else range[1]-=p.paint;
  }
  c.lineCap='butt';
  for(const [line,r,type] of rows){
@@ -183,16 +178,9 @@ export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,y
     for(const guide of bendLaneMarks(a,b))paintGuide(guide,laneDash,true);
    }
   }
-  if(layout.ports.length>2)for(const p of layout.ports){
-   c.save();c.translate(p.x,p.y);c.rotate(Math.atan2(p.dy,p.dx));c.fillStyle=ink('#b0aca0');
-   // Zebra and inbound stop bar at the approach, not floating in the junction.
-   const wide=crossings.has(p),zebraStart=layout.orthogonal||layout.oblique?-.15:-.40;
-   const zebraLength=wide?.30:layout.orthogonal||layout.oblique?.13:.30;
-   const stopX=wide?.225:layout.orthogonal||layout.oblique?.04:.10;
-   for(let j=-p.r+.09;j<p.r-.04;j+=.23)c.fillRect(zebraStart,j,zebraLength,Math.min(.115,p.r-.04-j));
-   if(p.incoming)c.fillRect(stopX,p.edge.roadType==='oneway'?-p.r+.06:.06,.065,p.edge.roadType==='oneway'?2*p.r-.12:p.r-.12);
-   c.restore();
-  }
+  if(layout.ports.length>2)for(const p of layout.ports)
+   for(const band of p.bands)polygon(band,ink('#b0aca0'));
+
  }
  if(sm)for(const n of map.nodes){
   const arms=roadArt.arms.get(n.id)||[];

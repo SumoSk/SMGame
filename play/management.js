@@ -41,7 +41,7 @@ const activeEvents=MAYOR_EVENTS.flatMap(e=>{
  return [next];
 });
 const events=new Map(activeEvents.map(e=>[e.id,e]));
-import {traits,fleet} from './upgrades.js?v=r44.19';
+import {traits,fleet} from './upgrades.js?v=r44.22';
 const distance=(p,q)=>Math.abs(p.x-q.x)+Math.abs(p.y-q.y);
 const RESIDENT_TAX=4700;
 // The score shown during the outgoing day sets its tax. civic.close

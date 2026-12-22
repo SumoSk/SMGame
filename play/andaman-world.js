@@ -897,6 +897,12 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
  if((map.roadLab||map.freeRoads)&&radius<225){
   const curves=new Map(groundObstacles.map(o=>[o.edge.id,o.curve]));
   const art=junctionArt(map,curves);
+  for(const layout of art.layouts.values()){
+   if(layout.ports.length<3)continue;
+   const xs=layout.curb.map(v=>v[0]),ys=layout.curb.map(v=>v[1]);
+   const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;
+   reserve(x+w/2,y+h/2,w,h);
+  }
   for(const layout of art.layouts.values())for(const port of layout.ports){
    const bounds=cuts.get(port.edge.id)||[0,port.curve.length];
    if(port.start)bounds[0]=port.extent+.55;
@@ -978,7 +984,9 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
      }
      continue;
    }
-   reserve((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(a.x-b.x)+width,Math.abs(a.y-b.y)+width);
+   // A diagonal reserves its corridor, leaving the rest of the block free.
+   const dx=b.x-a.x,dy=b.y-a.y,n=dx&&dy?Math.ceil(Math.hypot(dx,dy)/1.5):1;
+   for(let k=0;k<n;k++)reserve(a.x+dx*(k+.5)/n,a.y+dy*(k+.5)/n,Math.abs(dx)/n+width,Math.abs(dy)/n+width);
    if(radius<225){
      m.at(a.x,a.y,Math.atan2(b.y-a.y,b.x-a.x));
      const L=Math.hypot(a.x-b.x,a.y-b.y);
@@ -1022,11 +1030,12 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
  // Keep auto-generated vegetation clear of the new props. Player trees
  // still render independently, and deleting or moving a prop frees its site.
  const decor=visibleDecorations(map.decorations||[],cx,cy,radius,detail);
- for(const {item} of decor)if(item.kind.startsWith('coast_')){
+ for(const {item} of decor)if(!item.kind.startsWith('coast_'))reserve(item.x,item.y,1,1);else{
   const size=item.kind==='coast_beacon'?.75:item.kind==='coast_sorting'?1.6:2.45;
   reserve(item.x,item.y,size,size);
  }
  if(naturalTrees&&!edit&&radius<235){
+   const occupied=new Set(),tile=(x,y)=>id(Math.floor(x/1.6),Math.floor(y/1.6));
    const stride=detail?5:8;
    for(let i=Math.floor((cx-radius)/stride);i<=(cx+radius)/stride;i++)for(let j=Math.floor((cy-radius)/stride);j<=(cy+radius)/stride;j++){
      const r=random(seedAt(i,j)^1347);r();r();
@@ -1037,6 +1046,7 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
      for(let k=0;k<count;k++){
        const a=r()*TAU,L=r()*stride*.78,x=X+cos(a)*L,y=Y+sin(a)*L,s=(.48+r()*1.2)*(detail?1:1.5);
        if(hidden.has(cellKey(x,y))||!land(x,y)||ruralParcel(x,y)||map.roadBlocked?.(x,y,s*.83+.22)||blocked(x,y,s*.83+.22)||(!map.naturalOnly&&Math.abs(x-195)<3.6&&y<21))continue;
+       occupied.add(tile(x,y));
        if(r()<.13&&detail)palm(m,x,y,0,s*.87,r);else tree(m,x,y,0,s,r,detail);
        // Never consume the parent random stream or change tree positions.
        if(detail&&radius<33&&s>.97){
@@ -1047,6 +1057,20 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
              b===1?0x8caa3f:0x50752e,b===0&&under()<.38?0xf78c7b:0);
          }
        }
+     }
+   }
+   // Seed smaller trees in unused urban cells, including previously built cities.
+   if(!map.naturalOnly&&!map.roadLab){
+    const stride=2.35;
+    for(let i=Math.floor((cx-radius)/stride);i<=(cx+radius)/stride;i++)
+     for(let j=Math.floor((cy-radius)/stride);j<=(cy+radius)/stride;j++){
+      const r=random(seedAt(i,j)^0x659ad);r();r();
+      const x=(i+.16+.68*r())*stride,y=(j+.16+.68*r())*stride;
+      if(y<21||!avoid.has(id(Math.floor(x/6),Math.floor(y/6)))||hidden.has(cellKey(x,y))||occupied.has(tile(x,y)))continue;
+      const s=.5+r()*.55,pad=.83*s+.18;
+      if(r()>(detail?.87:.48)||blocked(x,y,pad)||inOpening(x,y)||map.roadBlocked?.(x,y,pad)||!land(x,y))continue;
+      if(Math.abs(Math.abs(x-195)-3.26)<1&&y<55)continue;
+      tree(m,x,y,0,s,r,detail&&radius<65?1:0);
      }
    }
    if(!map.naturalOnly)for(let i=0;i<=11;i++)for(let j=-1;j<=1;j+=2){
@@ -1156,16 +1180,17 @@ export function trafficSignal(phase,smart=false){
    for(let i=0;i<8;i+=2)m.quad([x,y,z+h],pt(i,r1,z+h),pt(i+1,r1,z+h),pt(i+2,r1,z+h),[0,0,1],color,mat);
   };
   const graphite=0x292d3b,armor=0x414759,active=[0xff1745,0xffb51f,0x36f655][phase]||0xff1745;
-  oct(0,0,.055,.063,.063,.085,graphite);
-  oct(0,0,.14,.063,.048,.10,armor);oct(0,0,.21,.052,.052,.03,0xeab538);
-  oct(0,0,.24,.038,.038,1.20,graphite);oct(0,0,1.44,.053,.053,.13,armor);oct(0,0,1.49,.055,.055,.035,0x45e7fb,11);
-  // Local +X points back toward the road; +Y faces the approaching driver.
-  m.box(.114,0,1.51,.228,.09,.10,graphite);m.box(.228,0,1.56,.09,.09,.17,graphite);
-  oct(.228,0,1.665,.23,.285,.085,graphite);
-  oct(.228,0,1.75,.261,.261,.14,active,11);
-  oct(.228,0,1.89,.285,.23,.09,armor);
-  // Thin phase-coloured top inset remains readable from a top-down camera.
-  oct(.228,0,1.98,.115,.115,.008,active,11);
+  // Suspended controller with one face per approach and no post in traffic.
+  oct(0,0,1.32,.11,.17,.06,graphite);
+  oct(0,0,1.38,.17,.17,.045,0x45e7fb,11);
+  oct(0,0,1.425,.17,.15,.14,armor);
+  oct(0,0,1.565,.15,.095,.045,graphite);
+  oct(0,0,1.61,.072,.072,.012,0x65eaff,11);
+  m.box(0,.235,1.424,.065,.22,.072,graphite);
+  oct(0,.35,1.354,.081,.113,.05,graphite);
+  oct(0,.35,1.404,.106,.106,.14,active,11);
+  oct(0,.35,1.544,.113,.087,.033,armor);
+  oct(0,.35,1.577,.08,.08,.012,active,11);
   return m.end();
  }
  m.box(0,0,.055,.12,.12,.12,0xc9c8b5);

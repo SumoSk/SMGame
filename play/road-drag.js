@@ -1,5 +1,5 @@
 // Main game only. Reuse the same geometry for picking, preview and confirmation.
-import {edgeCurve,planLabRoad,planLabCurve} from './roads.js?v=r44.19';
+import {edgeCurve,planLabRoad,planLabCurve,labCurveControls} from './roads.js?v=r44.19';
 import {halfRoad} from '../core/plots.js?v=r44.19';
 import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=r44.19';
 
@@ -9,7 +9,7 @@ function geometry(map){
  const byId=new Map(map.nodes.map(n=>[n.id,n])),arms=new Map(),spans=[];
  for(const edge of map.edges){
   const a=byId.get(edge.startNodeId),b=byId.get(edge.endNodeId);
-  if(!a||!b||a.elevation||b.elevation)continue;
+  if(!a||!b||(!map.roadLab&&(a.elevation||b.elevation)))continue;
   const curve=edgeCurve(edge,a,b),r=halfRoad(edge.roadType);
   const cp=edge.controlPoints,x=[a.x,b.x],y=[a.y,b.y];
   if(cp){x.push(cp.c1x,cp.c2x);y.push(cp.c1y,cp.c2y);}
@@ -90,11 +90,24 @@ export function joinAngle(map,p,other){
    cosine=Math.max(cosine,(start?-1:1)*dot);
   }
  }else{
-  for(const {left,right,top,bottom,curve} of spans){
+  for(const {left,right,top,bottom,curve,a,b} of spans){
+   if((a.elevation||0)!==(p.elevation||0)||(b.elevation||0)!==(p.elevation||0))continue;
    if(p.x<left-.01||p.x>right+.01||p.y<top-.01||p.y>bottom+.01)continue;
    const q=projectPointOnCurve(curve,p.x,p.y,64);
    if(q.dist<.01)cosine=Math.max(cosine,Math.abs((q.dx*x+q.dy*y)/len));
   }
  }
  return Number.isFinite(cosine)?Math.round(Math.acos(Math.min(1,Math.max(-1,cosine)))*180/Math.PI):null;
+}
+
+// Connected ends measure from the existing road. In open space give the
+// heading clockwise from map east. A roundabout uses the radius and full sweep.
+export function previewAngles(map,a,b,bend){
+ if(distance(a,b)<.01)return [null,null];
+ const heading=(p,q)=>(Math.round(Math.atan2(q.y-p.y,q.x-p.x)*180/Math.PI)+360)%360;
+ if(bend===2)return [360,heading(a,b)];
+ const cp=bend?labCurveControls(a,b,bend):null;
+ const start=cp?{x:cp.c1x,y:cp.c1y}:b,end=cp?{x:cp.c2x,y:cp.c2y}:a;
+ const from=joinAngle(map,a,start),to=joinAngle(map,b,end);
+ return [from??heading(a,start),to??(cp?heading(end,b):null)];
 }

@@ -5,10 +5,10 @@ import {signAtlas} from './city-venues.js?v=r44.19';
 import {vehicleVisualKind,vehicleDisplayColor} from '../core/vehicle-visuals.js?v=r44.19';
 import {fleetBatch} from '../render/fleet-selection.js?v=r44.19';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
-import {renderDistrict,markDirty} from '../render/district.js?v=r44.19';
+import {renderDistrict,markDirty} from '../render/district.js?v=r44.22';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r44.19';
-import {random,landscape,campusMesh,buildingLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r44.19';
-import {signalVisualGroups} from './signal-visuals.js?v=r44.19';
+import {random,landscape,campusMesh,buildingLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r44.22';
+import {signalVisualGroups} from './signal-visuals.js?v=r44.22';
 import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r44.19';
 
 export function andaman(target,canvas=document.createElement('canvas')){
@@ -199,9 +199,12 @@ export function andaman(target,canvas=document.createElement('canvas')){
  aiMesh.load({vertices:new Float32Array([[-1.15,-1.15],[1.15,-1.15],[1.15,1.15],[-1.15,1.15]].flatMap(([x,y])=>[x,y,.035,0,0,1,0,0,0,0,x,y])),indices:new Uint32Array([0,1,2,0,2,3])});
  G.bindBuffer(G.ARRAY_BUFFER,aiInstances);
  for(const i of [4,5]){G.enableVertexAttribArray(i);G.vertexAttribPointer(i,4,G.FLOAT,false,32,(i-4)*16);G.vertexAttribDivisor(i,1)}
- let aiDetails=null,aiCount=0;
- function drawAI(details,v,center,W,H,ratio){
-   if(aiDetails!==details){aiDetails=details;const data=(details||[]).filter(j=>(j.smart||j.mode==='smart')&&Number.isFinite(j.x)&&Number.isFinite(j.y)).flatMap(j=>[j.x,j.y,1,0,0,0,0,0]);aiCount=data.length/8;G.bindBuffer(G.ARRAY_BUFFER,aiInstances);G.bufferData(G.ARRAY_BUFFER,new Float32Array(data),G.DYNAMIC_DRAW);}
+ let aiDetails=null,aiSites=null,aiCount=0;
+ function drawAI(details,sites,v,center,W,H,ratio){
+   if(aiDetails!==details||aiSites!==sites){aiDetails=details;aiSites=sites;const data=(details||[]).filter(j=>(j.smart||j.mode==='smart')&&Number.isFinite(j.x)&&Number.isFinite(j.y)).flatMap(j=>{
+     const p=sites?.get(j.id)?.[0]?.center;
+     return p?[p.x,p.y,p.scale,0,0,0,0,0]:[];
+   });aiCount=data.length/8;G.bindBuffer(G.ARRAY_BUFFER,aiInstances);G.bufferData(G.ARRAY_BUFFER,new Float32Array(data),G.DYNAMIC_DRAW);}
    if(!aiCount)return;
    G.useProgram(aiGlow.p);G.uniform1i(aiGlow.pass,3);G.uniform4f(aiGlow.camera,center.x,center.y,v.tilt,Math.sqrt(1-v.tilt*v.tilt));G.uniform4f(aiGlow.screen,W,H,v.scale*ratio,v.perspective===false?-1:focalLength(v.h)*ratio);G.uniform2f(aiGlow.angle,Math.cos(v.yaw),Math.sin(v.yaw));G.uniform1f(aiPulse,.78+.18*Math.sin(performance.now()*.0024));
    G.enable(G.DEPTH_TEST);G.depthFunc(G.LEQUAL);G.depthMask(false);G.enable(G.BLEND);G.blendFunc(G.SRC_ALPHA,G.ONE_MINUS_SRC_ALPHA);
@@ -444,7 +447,7 @@ export function andaman(target,canvas=document.createElement('canvas')){
      }
    }
    if(shows)drawShows(v,center,W,H,ratio,cycle[2],reduceLights);
-   if(showAI)drawAI(details,v,center,W,H,ratio);
+   if(showAI)drawAI(details,sites,v,center,W,H,ratio);
    if(first&&G.getError()!==G.NO_ERROR)throw Error('Scene render failed');
    first=false;
  }

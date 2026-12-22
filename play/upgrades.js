@@ -1,3 +1,5 @@
+import {roundaboutEdges} from '../core/roundabout.js?v=r44.22';
+import {evalCurve} from '../core/math-curves.js?v=r44.19';
 import {resolveLaneSignal,LANE_SIGNAL,TL_STATE} from '../core/traffic-kernel.js?v=r44.19';
 export const techs=[
  {key:'speed',name:'รถเร็ว',cost:50000,description:'ความเร็วสูงสุด 3 เท่า ไม่แซงเพื่อทำความเร็ว'},
@@ -105,8 +107,15 @@ export function smartSignal(j,net,now,total){
  return {nextGroup:best};
 }
 const key=n=>n.x+','+n.y;
+// Count physical arms separately from controlled entries. A one-way exit
+// completes a T, while a bend, a split with one inlet or a rotary needs no light.
+function eligible(net,j){
+ if(!j||j.approachGroupIds.length<2)return false;
+ const n=net.nodes.get(j.nodeId);
+ return n.edgeIds.size>=3&&n.outgoingGroups.length>0&&!j.rotary;
+}
 export function signalList(net){
- return net.junctions.filter(j=>j.approachGroupIds.length>=3).map(j=>{
+ return net.junctions.filter(j=>eligible(net,j)).map(j=>{
   const n=net.nodes.get(j.nodeId);
   return {id:n.id,x:n.x,y:n.y,smart:j.mode==='smart',mode:j.mode,green:j.greenSeconds,setting:j.sm1Setting||{eastWest:j.greenSeconds,northSouth:j.greenSeconds},currentGroup:j.currentGroup,phaseTimer:j.phaseTimer,approaches:j.approachGroupIds.map((id,i)=>{
    const light=resolveLaneSignal(j,i);
@@ -116,18 +125,20 @@ export function signalList(net){
 }
 export function syncSignals(net,d){
  d.smartSignals??=new Set();
- const active=new Set();
+ const active=new Set(),ring=roundaboutEdges(net.edges.values(),net.nodes);
  for(const j of net.junctions){
-  const k=key(net.nodes.get(j.nodeId));
-  if(j.approachGroupIds.length>=3&&d.smartSignals.has(k)){active.add(k);j.mode='smart';}
-  else if(j.mode==='smart')j.mode=j.approachGroupIds.length>=3?'auto':'none';
-  if(j.approachGroupIds.length>=3)applySetting(net,j,d);
+  const n=net.nodes.get(j.nodeId),k=key(n);
+  j.rotary=ring.size>0&&[...n.edgeIds].some(id=>ring.has(id));
+  if(!eligible(net,j)){j.mode='none';delete j.sm1Setting;continue;}
+  if(d.smartSignals.has(k)){active.add(k);j.mode='smart';}
+  else if(j.mode!=='manual')j.mode='auto';
+  applySetting(net,j,d);
  }
  d.ai+=d.smartSignals.size-active.size;d.smartSignals=active;
 }
 export function changeSignal(net,d,id,payment){
  const j=net.junctions[net.nodeToJunction.get(id)];
- if(!j||j.approachGroupIds.length<3)return 'ไม่พบไฟจราจรที่แยกนี้';
+ if(!eligible(net,j))return 'ไม่พบไฟจราจรที่แยกนี้';
  const k=key(net.nodes.get(id));
  if(payment==='refund'){
   if(!d.smartSignals.delete(k))return 'ยังไม่ได้ติดตั้ง AI';
@@ -142,7 +153,12 @@ export function changeSignal(net,d,id,payment){
 
 // SM1 signal settings at the worker boundary; kernel retains its yellow/clearance FSM.
 const validMinutes=n=>Number.isInteger(n)&&n>=5&&n<=240;
-function signalAxis(net,j,i){const g=net.edgeGroups[j.approachGroupIds[i]],a=g&&net.nodes.get(g.fromNodeId),b=net.nodes.get(j.nodeId);return a&&b&&Math.abs(a.y-b.y)>Math.abs(a.x-b.x)?'northSouth':'eastWest';}
+function signalAxis(net,j,i){
+ const g=net.edgeGroups[j.approachGroupIds[i]],e=g&&net.edges.get(g.edgeId);
+ if(!e)return 'eastWest';
+ const p=evalCurve(e.centerCurve,e.startNodeId===j.nodeId?0:e.centerCurve.length,{});
+ return Math.abs(p.dy)>Math.abs(p.dx)?'northSouth':'eastWest';
+}
 function applySetting(net,j,d){
  const k=key(net.nodes.get(j.nodeId));const s=d.signalSettings?.get(k)||d.signalDefaults;
  if(!s){delete j.sm1Setting;return;}
@@ -153,7 +169,7 @@ function applySetting(net,j,d){
 function updateSignalDuration(net,j){if(j.sm1Setting)j.greenSeconds=j.sm1Setting[signalAxis(net,j,j.currentGroup)]||8;}
 export function signalTimingTick(net){for(const j of net.junctions)if(j.sm1Setting&&j.mode!=='smart')updateSignalDuration(net,j);}
 export function controlSM1Signal(net,d,m){
- const list=net.junctions.filter(j=>j.approachGroupIds.length>=3);
+ const list=net.junctions.filter(j=>eligible(net,j));
  d.signalSettings??=new Map();
  const defaults=d.signalDefaults||{eastWest:8,northSouth:8,mode:'auto'};
  const id=j=>key(net.nodes.get(j.nodeId));
