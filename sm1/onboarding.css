@@ -80,3 +80,20 @@ html body #smcityLanguageDialog .language-options button:is(:hover,:focus-visibl
 .lesson-world-shape polygon{stroke-width:3;fill:#ffd46044}.lesson-world-shape polyline{stroke-width:5}
 html body #cityLesson [role=status]{font-size:14px!important;line-height:1.6!important;overflow-y:auto}
 html body #cityLesson .lesson-practice{font-size:12px!important}
+
+/* Keep the guide usable on short screens and clear of the construction tray. */
+html body #cityLesson{max-height:calc(100dvh - 140px);overflow:auto;overscroll-behavior:contain}
+html body #cityLesson .lesson-practice:empty{display:none}
+html body #cityLesson .lesson-actions{justify-content:space-between;gap:4px}
+html body #cityLesson button{touch-action:manipulation}
+html body #dialogContent .lesson-inline-hint{background:#fff3c9;color:#543d10;border-radius:8px;padding:7px 10px;margin:0 0 8px;font:600 13px/1.45 system-ui,sans-serif}
+@media(max-width:480px){
+ html body #cityLesson{width:min(330px,calc(100vw - 32px))!important}
+ html body #cityLesson .lesson-minimize{margin-left:auto}
+ html body #cityLesson button{min-height:36px!important}
+}
+@media(max-height:520px) and (orientation:landscape){
+ html body #cityLesson{left:calc(8px + env(safe-area-inset-left,0px))!important;top:8px!important;transform:none!important;width:min(306px,45vw)!important;max-height:calc(100dvh - 110px)}
+ html body #cityLesson .lesson-content{gap:3px!important}
+}
+html body #cityLesson.lesson-collapsed{width:auto!important;max-width:calc(100vw - 20px)}

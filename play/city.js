@@ -11,7 +11,7 @@ import {createEffects} from '../sm1/effects.js?v=r44.19';
 import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.19';
 import {verifyRoadLab} from '../sm1/account.js?v=r44.19';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r44.19';
-import {cityPanel} from '../sm1/ui.js?v=r44.19';
+import {cityPanel} from '../sm1/ui.js?v=r44.20';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r44.19';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r44.19';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveUnprojectHeight,perspectiveSource} from '../render/camera.js?v=r44.19';
@@ -1450,7 +1450,21 @@ office.connect({
  setReducedLights(value){reduceLights=!!value;try{localStorage.setItem('smcity.reduceLights',reduceLights?'1':'0')}catch{}},
  graphicsQuality:()=>graphicQuality,setGraphicsQuality(q){if(!['veryHigh','medium','low'].includes(q))return false;graphicQuality=q;try{localStorage.setItem('smcity2.graphics',q)}catch{}minDpr=Math.min(nativeDpr,q==='low'?.75:1.25);targetDpr=maxDpr();islandView?.setQuality(q);markDirty();return true;},
  fit:fitIsland,top:()=>get('view-2d').click(),grid:()=>get('grid-toggle').click(),
- lessonCenter:()=>({...center}),lessonFocus(points){if(!points?.length)return;center={x:points.reduce((n,p)=>n+p.x,0)/points.length,y:points.reduce((n,p)=>n+p.y,0)/points.length};},
+ lessonCenter:()=>({...center}),
+ lessonState:()=>({
+  camera:{...center,scale,yaw,tilt,topDown,dragging:pointers.size>0},
+  bend:labBend,oneWay:labOneWay,
+  pending:confirmation?.road?.type??(lotLocked&&!movingLot?lotPreview?.lot?.key:null)
+ }),
+ lessonFocus(points){
+  if(!points?.length)return;
+  center={x:points.reduce((n,p)=>n+p.x,0)/points.length,y:points.reduce((n,p)=>n+p.y,0)/points.length};
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  const span=points.length>1?Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y):12;
+  islandOverview=false;
+  scale=cityZoom(Math.min(w*.72,h*.52)/Math.max(span,12),w,h);
+  markDirty();
+ },
  get map(){return map;},get ready(){return ready;},get parking(){return parkingViews;}
 });
 
