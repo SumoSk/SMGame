@@ -40,30 +40,41 @@ export function setVolume(channel,value){
  startTheme();
 }
 
-// A single loop belongs to the city session, independent of simulation time,
-// camera and tool changes. The shared context also handles background pause.
+// Main theme first, then shuffle the remaining tracks without repeats within a round.
+const mainTrack='smcity main Capital Sunrise.mp3';
+const otherTracks=['smcity Metropolis 2050.mp3','smcity thesim build Cozy Metropolis.mp3','smcity edm Neon Skylines.mp3'];
+let queue=[mainTrack],lastTrack=null;
+function refillTracks(){
+ queue=otherTracks.slice();
+ for(let i=queue.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[queue[i],queue[j]]=[queue[j],queue[i]]}
+ if(queue[0]===lastTrack&&queue.length>1)[queue[0],queue[1]]=[queue[1],queue[0]];
+}
 async function startTheme(){
  if(theme||loadingTheme||!ctx||!playing||!enabled||document.hidden||
     !volume.master||!volume.music||performance.now()<retryAt)return;
  loadingTheme=true;
+ if(!queue.length)refillTracks();
+ const track=queue[0];
  try{
-  const response=await fetch(new URL('./audio/smcity_build_mode_bgm.mp3',import.meta.url));
+  const response=await fetch(new URL('../'+encodeURIComponent(track),import.meta.url));
   if(!response.ok)throw Error('HTTP '+response.status);
   let reader=ctx;
   try{reader=new OfflineAudioContext(2,1,32000)}catch{}
   const buffer=await reader.decodeAudioData(await response.arrayBuffer());
-  // Short fades on both ends avoid a click without changing the loop length.
-  const n=Math.min(Math.floor(buffer.sampleRate*.005),Math.floor(buffer.length/2));
-  for(let ch=0;ch<buffer.numberOfChannels;ch++){
-   const data=buffer.getChannelData(ch);
-   for(let i=0;i<n;i++){data[i]*=i/n;data[data.length-1-i]*=i/n}
-  }
-  const src=ctx.createBufferSource();
-  src.buffer=buffer;src.loop=true;src.loopEnd=buffer.duration;
-  src.connect(musicBus);src.start();theme=src;
+  if(!enabled||document.hidden||!volume.master||!volume.music)return;
+  const src=ctx.createBufferSource(),fade=ctx.createGain();
+  src.buffer=buffer;src.loop=false;
+  src.connect(fade);fade.connect(musicBus);
+  const now=ctx.currentTime,d=buffer.duration,f=Math.min(2,d/2);
+  fade.gain.setValueAtTime(0,now);
+  fade.gain.linearRampToValueAtTime(1,now+f);
+  fade.gain.setValueAtTime(1,now+d-f);
+  fade.gain.linearRampToValueAtTime(0,now+d);
+  src.onended=()=>{src.disconnect();fade.disconnect();src.buffer=null;if(theme===src){theme=null;void startTheme()}};
+  src.start();theme=src;lastTrack=queue.shift();
  }catch(error){
   retryAt=performance.now()+60000;
-  console.warn('City theme unavailable',error);
+  console.warn('City theme unavailable',track,error);
  }finally{loadingTheme=false}
 }
 
