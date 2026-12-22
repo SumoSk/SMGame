@@ -1,3 +1,4 @@
+/*! SMCITY by sumoskb | Copyright (c) 2026 sumoskb. All rights reserved. Unauthorized copying prohibited. See LICENSE. Source provenance: SM-439c8701bc9c6ff0 */
 // core/dynamic-routing.js
 // ระบบ Dynamic Pathfinding v3.2.1: EMA Flow (CS2) + BPR Volume-Delay + Bounded-Rationality Hysteresis
 'use strict';

@@ -1,3 +1,4 @@
+/*! SMCITY by sumoskb | Copyright (c) 2026 sumoskb. All rights reserved. Unauthorized copying prohibited. See LICENSE. Source provenance: SM-22b348d99e9775c5 */
 import {samplePath} from './plots.js?v=r44.19';
 // core/parking-sim.js
 // ระบบจอดรถ v3.2.1: Atomic Token Reservation Ledger + On-Approach Check & Overflow Reroute

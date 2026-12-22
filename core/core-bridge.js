@@ -1,3 +1,4 @@
+/*! SMCITY by sumoskb | Copyright (c) 2026 sumoskb. All rights reserved. Unauthorized copying prohibited. See LICENSE. Source provenance: SM-f4a0ab16301ed0cd */
 // core/core-bridge.js
 // ตัวเชื่อมฝั่ง Main Thread (Three.js + UI) กับ Worker แบบ Triple Buffering + Dual-View
 'use strict';

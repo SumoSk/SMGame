@@ -1,3 +1,4 @@
+/*! SMCITY by sumoskb | Copyright (c) 2026 sumoskb. All rights reserved. Unauthorized copying prohibited. See LICENSE. Source provenance: SM-78195382ba42ed16 */
 // A connector reserves a swept footprint, not a moving point. This file
 // runs at network rebuild only. Coordinates use the same units as the kernel.
 export const BODY_LENGTH = .56;

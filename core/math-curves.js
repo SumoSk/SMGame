@@ -1,3 +1,4 @@
+/*! SMCITY by sumoskb | Copyright (c) 2026 sumoskb. All rights reserved. Unauthorized copying prohibited. See LICENSE. Source provenance: SM-ed9d8467cb610364 */
 // core/math-curves.js
 // คลังคณิตศาสตร์เส้นโค้งถนนของ SMCITY Core v3.1 (พอร์ตสูตรจาก CS2 NetUtils)
 'use strict';

@@ -1,3 +1,4 @@
+/*! SMCITY by sumoskb | Copyright (c) 2026 sumoskb. All rights reserved. Unauthorized copying prohibited. See LICENSE. Source provenance: SM-25bb855d736e9b2f */
 // SM CITY-inspired resident timetable. One simulation second is one game minute.
 // Day plans are deterministic, and a trip advances only on actual parking arrival.
 export const DAY_START=480;

@@ -1,3 +1,4 @@
+/*! SMCITY by sumoskb | Copyright (c) 2026 sumoskb. All rights reserved. Unauthorized copying prohibited. See LICENSE. Source provenance: SM-01af58d4c89efabb */
 // Adapted from v3.2.3 monotonic allocation for screen coordinates (y down).
 export function allocateApproachLanes(inLanes, arms) {
  const n=inLanes.length,m=arms.length,result=new Map(arms.map(a=>[a.id,[]]));

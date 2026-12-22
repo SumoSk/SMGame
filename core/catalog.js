@@ -1,3 +1,4 @@
+/*! SMCITY by sumoskb | Copyright (c) 2026 sumoskb. All rights reserved. Unauthorized copying prohibited. See LICENSE. Source provenance: SM-f430dd1243ca415d */
 // SM CITY catalog, source cf997b83ce128944414a208f8aabfa1c3e5743f4; existing studio models retained.
 export const CATALOG={
  "casino_starter": {

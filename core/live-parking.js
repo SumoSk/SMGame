@@ -1,3 +1,4 @@
+/*! SMCITY by sumoskb | Copyright (c) 2026 sumoskb. All rights reserved. Unauthorized copying prohibited. See LICENSE. Source provenance: SM-b91294992bbb0663 */
 import {createTravelLedger} from './travel-ledger.js?v=r44.19';
 import {TOURIST_TAXI_COLOR,F1_COLORS,vehicleVisualKind} from './vehicle-visuals.js?v=r44.19';
 import {buildBays} from './plots.js?v=r44.19';

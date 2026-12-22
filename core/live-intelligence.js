@@ -1,3 +1,4 @@
+/*! SMCITY by sumoskb | Copyright (c) 2026 sumoskb. All rights reserved. Unauthorized copying prohibited. See LICENSE. Source provenance: SM-1554c9b9ab581f2e */
 import {PHASE,PATH_STATE,LANE_SIGNAL,resolveLaneSignal,checkMultiLaneDownstreamSpace,getMaxBrakingSpeed,BASE_BRAKING,CAR_LENGTH,CAR_MIN_GAP,freeVehicleSlot,selectOptimalLaneBackward} from './traffic-kernel.js?v=r44.19';
 import {LANE_KIND} from './road-network.js?v=r44.19';
 import {createPathfinderWorkspace,findLeaderOccBucketed} from './perf-index.js?v=r44.19';

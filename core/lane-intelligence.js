@@ -1,3 +1,4 @@
+/*! SMCITY by sumoskb | Copyright (c) 2026 sumoskb. All rights reserved. Unauthorized copying prohibited. See LICENSE. Source provenance: SM-22bebcfba3e21ecd */
 // core/lane-intelligence.js (v3.2.3 Complete)
 'use strict';
 

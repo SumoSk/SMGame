@@ -1,3 +1,4 @@
+/*! SMCITY by sumoskb | Copyright (c) 2026 sumoskb. All rights reserved. Unauthorized copying prohibited. See LICENSE. Source provenance: SM-f2676d42889f2f9a */
 // core/deadlock-guard.js
 // ระบบป้องกัน Deadlock v3.2.1: Multi-Word Conflict (>64), Box-Clearance Spillback Guard,
 // Wait-For Graph Cycle Detector (3-Color DFS) และ Collision-Safe Graduated Breaker
