@@ -50,7 +50,9 @@ export function junctionArt(map,curves){
  for(const [id,l] of art.layouts){
   if(l.ports.length<3)continue;
   const ordered=l.ports.slice().sort((p,q)=>Math.atan2(p.dy,p.dx)-Math.atan2(q.dy,q.dx));
-  if(map.roadStyle==='smcity'){
+  // An opposite width change needs the full taper reserved for turning lanes.
+  const taper=ordered.some(a=>ordered.some(b=>a.dx*b.dx+a.dy*b.dy<-.999&&Math.abs(a.r-b.r)>.001));
+  if(map.roadStyle==='smcity'&&!taper){
    l.asphalt=outline(ordered,0,l.asphalt);
    l.curb=outline(ordered,.14,l.curb);
   }

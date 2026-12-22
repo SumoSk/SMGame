@@ -1,4 +1,4 @@
-import {junctionArt} from './intersection.js?v=r44.22';
+import {junctionArt} from './intersection.js?v=r44.23';
 import {paintParkingLot,parkingLayout} from './parking-lot.js?v=r44.19';
 import {CATALOG,lotSlots} from '../core/catalog.js?v=r44.19';
 import {point,halfRoad,inside} from '../core/plots.js?v=r44.19';
