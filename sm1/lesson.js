@@ -26,7 +26,8 @@ export const LESSON_STEPS=[
  lot('home_large','ขยายย่านด้วยบ้านเล็ก','Add a small home','บ้านเริ่มต้นปลดล็อกบ้านเล็ก 1 หลัง วางบ้านเล็กเพื่อเพิ่มที่พักอีก 20 คน','Each starter home unlocks one small home. Place a small home to add room for 20 more residents.'),
  step('time','กลับมาดูเมือง','Watch your city grow','กดปิดเพื่อวางเครื่องมือ แล้วลากแผนที่ได้ตามเดิม แตะนาฬิกาเพื่อเลือกความเร็ว หรือกดค้างเพื่อหยุดและเล่นต่อ','Exit Build to pan again. Tap the clock to set the speed or hold it to pause and resume.',{selector:'#hudTime'}),
  step('level','เลเวลและกล่องรางวัล','Levels and rewards','เมืองขึ้นเลเวลเมื่อประชากรแตะ 20, 40, 60 คนต่อไปเรื่อย ๆ แตะ Lv. เพื่อดูความคืบหน้าและเปิดกล่อง','Your city levels up at 20, 40, 60 residents and so on. Tap Lv. to see progress and claim rewards.',{selector:'#hudLevel'}),
- step('needs','เมืองขาดอะไร','Read the capacity strip','ดูแถบเหนือปุ่มสร้าง ตัวเลขแรกคือความจุ สีเขียวคือที่ว่าง สีแดงคือจำนวนที่ขาด แตะไอคอนเพื่อเปิดหมวดนั้น','Above Build, the first number is capacity. Green shows spare places and red shows a shortage. Tap an icon to open its building tools.',{selector:'#hudNeed'}),
+ step('needs','เมืองขาดอะไร','Read the capacity strip','ดูแถบเหนือปุ่มสร้าง ตัวเลขแรกคือความจุ สีเขียวคือที่ว่าง สีแดงคือจำนวนที่ขาด กดเข้าใจแล้วเพื่อไปต่อ','Above Build, the first number is capacity. Green shows spare places and red shows a shortage. Press Got it to continue.',{selector:'#hudNeed'}),
+ step('hand','เคลียร์มือ','Clear your hand','ไอคอนมือขวาสุดของแถบความจุใช้ยกเลิกเครื่องมือ ในโหมดสร้างใช้ปุ่มมือ ปิด กดเข้าใจแล้วเพื่อไปต่อ','The hand at the right of the capacity strip clears tools. In Build, use the hand Exit button. Press Got it to continue.',{selector:'#hudHand'}),
  step('status','อ่านสัญลักษณ์บนแผนที่','Read map icons','เลือก “แสดงสถานะรถ” ในเมนูบริหารเมือง แล้วซูมเข้า ดูป้ายเหนืออาคาร เช่น กระเป๋าคืองาน ส้อมกับมีดคือร้านอาหาร','In City controls, enable Show statuses and zoom in. Look for a briefcase for jobs or cutlery for dining above buildings.',{selectors:['[data-hud="toggleCarDiamonds"]','#hudCity']}),
  step('people','ติดตามชีวิตคนในเมือง','Follow a resident','ใต้ยอดประชากร + คือคนย้ายเข้า − คือคนย้ายออกใน 60 นาทีล่าสุด แตะยอดรวมเพื่อดูการเดินทางรายคน','Below the population, + and − show arrivals and departures over the last 60 game minutes. Tap the total to follow a resident.',{selector:'#hudPopulation'}),
  step('mood','ดูความสุขของชาวเมือง','Check happiness','แตะไอคอนใบหน้าเพื่อดูความสุข เทียบกับแถบความจุ แล้วเลือกแก้สิ่งที่ขาดก่อน','Tap the face to inspect happiness. Compare it with the capacity strip and address shortages first.',{selector:'#hudTrip'}),
@@ -133,7 +134,7 @@ export function startLesson(read,options={}){
  }
  function visible(el){if(!el||el.closest('[hidden]'))return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth&&getComputedStyle(el).visibility!=='hidden';}
  function modalOpen(){return !!document.querySelector('dialog[open]')||document.getElementById('cityLevelCelebration')?.hidden===false;}
- function stop(){if(closed)return;closed=true;clearInterval(timer);clearMarks();box.remove();overlay.remove();stop.draw=null;stop.roadPoints=null;options.onStop?.();if(active===stop)active=null;}
+ function stop(){if(closed)return;closed=true;clearInterval(timer);document.removeEventListener('click',onCapacityClick,true);clearMarks();box.remove();overlay.remove();stop.draw=null;stop.roadPoints=null;options.onStop?.();if(active===stop)active=null;}
  function move(to){
   if(to>=LESSON_STEPS.length){stop();return;}
   index=Math.max(0,to);
@@ -244,7 +245,7 @@ export function startLesson(read,options={}){
   set('.lesson-exit',tr('ออกจากบทสอน','Exit guide'));
   set('.lesson-prev',tr('ย้อนกลับ','Back'));
   set('.lesson-locate',tr('ดูตำแหน่ง','Locate'));
-  set('.lesson-next',index===LESSON_STEPS.length-1?tr('จบบทสอน','Finish'):practice&&!done?tr('ข้ามขั้นนี้','Skip step'):tr('ต่อไป','Next'));
+  set('.lesson-next',index===LESSON_STEPS.length-1?tr('จบบทสอน','Finish'):practice&&!done?tr('ข้ามขั้นนี้','Skip step'):['needs','hand'].includes(step.kind)?tr('เข้าใจแล้ว →','Got it →'):tr('ต่อไป','Next'));
   box.querySelector('.lesson-minimize').setAttribute('aria-label',compact()?tr('ขยายคำแนะนำ','Expand guide'):tr('ย่อคำแนะนำ','Minimize guide'));
   box.querySelector('.lesson-progress i').style.width=(index+1)/LESSON_STEPS.length*100+'%';
   prev.disabled=index===0;locate.hidden=!world||done||dialog;
@@ -257,6 +258,8 @@ export function startLesson(read,options={}){
  box.querySelector('.lesson-exit').onclick=stop;
  prev.onclick=()=>move(index-1);
  next.onclick=()=>move(index+1);
+ const onCapacityClick=e=>{if(LESSON_STEPS[index]?.kind==='needs'&&e.target.closest('#hudNeed [data-capacity]')){e.preventDefault();e.stopPropagation();move(index+1);}};
+ document.addEventListener('click',onCapacityClick,true);
  locate.onclick=()=>{
   if(!world)return;
   options.focus?.(world.points);

@@ -28,6 +28,7 @@ const paths={
  plus:'M5 12h14M12 5v14', menu:'M3 5h18M3 12h18M3 19h18',
  pause:'M8 5v14M16 5v14',play:'M6 4l13 8-13 8Z',
  light:'M9 2h6q2 0 2 2v15q0 2-2 2H9q-2 0-2-2V4q0-2 2-2ZM4 6l3 3m13-3-3 3M4 12l3 3m13-3-3 3M12 6.5h.01M12 11.5h.01M12 16.5h.01',
+ hand:'M8 13V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7c0 4-2.5 6-6 6h-2c-2 0-3.5-1-4.8-2.7L3.5 13a1.6 1.6 0 0 1 2.4-2L8 13Z',
  close:'M5 5l14 14M19 5 5 19',
  home:'M2 11l10-8 10 8m-18-1v11h5v-7h6v7h5V10',
  eye:'M1 12Q12-4 23 12 12 28 1 12ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
@@ -89,7 +90,7 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
  const builder=byId('buildDock');
  builder.className='hud-glass';
  const head=document.createElement('div');head.dataset.noLocalize='';head.id='hudBuildHead';
- head.innerHTML='<b id="hudBuildCost"><span></span><small class="hud-net">—</small></b><span id="hudActive"></span>'+button('hudMove',icon('move')+pair('ย้าย','Move'))+button('hudErase',icon('erase')+pair('รื้อ','Clear'))+button('hudExit',icon('close')+pair('ปิด','Exit'));
+ head.innerHTML='<b id="hudBuildCost"><span></span><small class="hud-net">—</small></b><span id="hudActive"></span>'+button('hudMove',icon('move')+pair('ย้าย','Move'))+button('hudErase',icon('erase')+pair('รื้อ','Clear'))+button('hudExit',icon('hand')+pair('ปิด','Exit'));
  builder.prepend(head);
  deck.append(bar,builder);
  const need=byId('hudNeed'),stop=byId('hudStopMap');
@@ -101,6 +102,7 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
   need.append(cell);
   return cell;
  });
+ const hand=document.createElement('button');hand.id='hudHand';hand.type='button';hand.innerHTML=icon('hand');hand.onclick=deselect;need.append(hand);
  function syncStrip(){
   const hide=!stop.hidden||bar.hidden||!!panel||!data.demand;
   if(need.hidden!==hide)need.hidden=hide;
@@ -364,6 +366,7 @@ export function mountHud({choose,deselect,openCategory,openHappiness}){
   e.preventDefault();
  },true);
  function localize(){
+  hand.title=tr('เคลียร์มือ · ยกเลิกเครื่องมือ','Clear hand · Cancel tool');hand.setAttribute('aria-label',hand.title);
   need.setAttribute('aria-label',tr('ความจุและที่เหลือหรือขาด แตะเพื่อสร้าง','Capacity and balance. Select a category to build.'));
   for(const [id,v] of Object.entries(tips)){
    const b=byId(id);b.title=v[lang()];b.setAttribute('aria-label',b.title);

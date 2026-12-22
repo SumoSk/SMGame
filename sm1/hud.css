@@ -75,6 +75,9 @@
   font:500 clamp(10px,2.7vw,12px)/1 Arial,sans-serif;white-space:nowrap;
  }
  #hudNeed::-webkit-scrollbar{display:none}
+ #hudDeck #hudNeed button[data-capacity]{min-width:0!important;gap:1px!important;padding:0 1px!important}
+ #hudDeck #hudNeed #hudHand{flex:0 0 32px!important;min-width:32px!important;padding:0!important;position:sticky!important;right:0!important;background:var(--hud-panel)!important;border-left:1px solid var(--hud-line)!important}
+ #hudDeck #hudNeed #hudHand svg{width:17px!important;height:17px!important}
  #hudDeck #hudNeed button{
   flex:1 0 auto!important;min-width:44px!important;gap:2px!important;
   height:36px!important;padding:0 3px!important;white-space:nowrap!important;
