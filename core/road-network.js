@@ -159,6 +159,13 @@ export function removeBuildingPortal(net, portalId) {
 }
 
 // คำนวณระยะถอยหัวถนนที่แต่ละโหนด (รองรับทั้งมุมตัดและทางตรงต่างขนาดไม่แหว่ง)
+// Measured along the approach, from the shared node to the connector.
+export function armSetback(radius,other,dot){
+  if(dot<-.5)return Math.abs(radius-other)*1.2+.3;
+  const sin=Math.max(.28,Math.sqrt(Math.max(0,1-dot*dot)));
+  return (other+radius*Math.max(0,dot))/sin+NET_CONST.CORNER_PAD;
+}
+export const STOP_BAR_END=.515;
 export function computeNodeSetbacks(net) {
   const startTrimMap = new Map();
   const endTrimMap = new Map();
@@ -201,14 +208,7 @@ export function computeNodeSetbacks(net) {
         const b = arms[j];
         const dot = a.outDx * b.outDx + a.outDy * b.outDy;
 
-        let needed;
-        if (dot < -0.5) {
-          // ทางตรงหรือมุมป้านเชื่อมถนนต่างขนาด: ใช้ระยะเปลี่ยนความกว้างหน้าตัดแทนการหาร sinVal
-          needed = Math.abs(a.halfWidth - b.halfWidth) * 1.2 + 0.3;
-        } else {
-          const sinVal = Math.max(0.28, Math.sqrt(Math.max(0, 1 - dot * dot)));
-          needed = (b.halfWidth + a.halfWidth * Math.max(0, dot)) / sinVal + NET_CONST.CORNER_PAD;
-        }
+        const needed=armSetback(a.halfWidth,b.halfWidth,dot);
         if (needed > trim) trim = needed;
       }
 
@@ -275,6 +275,48 @@ function matchGroupLanePairs(inLanes, outLanes, turn) {
   return pairs;
 }
 
+// A plot may straddle a T. Follow the same directed frontage across the
+// junction, never the opposite curb or a nearby parallel street.
+export function bindDriveways(net,p){
+  const gates=p.access?.physical,host=net.edgeGroups[p.entryGroupId];
+  if(!gates||!host)return false;
+  const candidates=new Set([host]);
+  for(const id of [host.fromNodeId,host.toNodeId]){
+    const node=net.nodes.get(id);
+    for(const k of (id===host.fromNodeId?node.incomingGroups:node.outgoingGroups)){
+      const g=net.edgeGroups[k];
+      if(g.roadType===host.roadType&&g.elevation===host.elevation&&!net.edges.get(g.edgeId).controlPoints)candidates.add(g);
+    }
+  }
+  function nearest(pt,out){
+    let best;
+    for(const g of candidates){
+      const lane=net.lanes[g.lanes.at(-1)],q=projectPointOnCurve(lane.curve,pt.x,pt.y,48);
+      if(q.dx*gates.dx+q.dy*gates.dy<.9999)continue;
+      // Exit yield needs 1.13 gap + .12 braking margin behind the merge.
+      const lo=out?1.27:.90,hi=lane.length-.90;
+      if(hi<lo)continue;
+      const s=Math.max(lo,Math.min(hi,q.s)),at=evalCurve(lane.curve,s,{});
+      const dist=Math.hypot(at.x-pt.x,at.y-pt.y);
+      // Prefer approaching from upstream and leaving downstream when a
+      // physical opening falls inside the trimmed part of a T.
+      const along=(at.x-pt.x)*gates.dx+(at.y-pt.y)*gates.dy;
+      const cost=dist+Math.max(0,out?-along:along)*2;
+      if(dist<6&&(!best||cost<best.cost))best={g,lane,s,cost};
+    }
+    return best;
+  }
+  const a=nearest(gates.entry,false),b=nearest(gates.exit,true);
+  if(!a||!b)return false;
+  if(a.g===b.g){
+    if(b.s-a.s<.9)a.s=b.s-.9;
+    if(a.s<.3)return false;
+  }else if(a.g.toNodeId!==b.g.fromNodeId)return false;
+  Object.assign(p,{entryLaneId:a.lane.id,entryGroupId:a.g.id,entryS:a.s,
+    exitLaneId:b.lane.id,exitGroupId:b.g.id,exitS:b.s});
+  return true;
+}
+
 export function bindPortalsToCurbLanes(net) {
   for (const portal of net.portals.values()) {
     let bestGroup = null;
@@ -309,6 +351,7 @@ export function bindPortalsToCurbLanes(net) {
       if(portal.access){
         const e=portal.access.exit,q=projectPointOnCurve(bestLane.curve,e.x,e.y,48);
         portal.exitS=q.s;
+        if(bindDriveways(net,portal))continue;
         if(q.dist>1.3||bestDist>1.3||Math.abs(bestS-q.s)<.9){
           portal.entryLaneId=portal.exitLaneId=portal.entryGroupId=portal.exitGroupId=-1;
         }

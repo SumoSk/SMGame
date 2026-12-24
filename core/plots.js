@@ -138,6 +138,12 @@ export function buildBays(l,net){
   const eDx=Number.isFinite(end.dx)?end.dx:ux,eDy=Number.isFinite(end.dy)?end.dy:uy;
   const startAng=Math.atan2(sDy,sDx),endAng=Math.atan2(eDy,eDx);
 
+  // When a junction displaces the merge, keep the vehicle inside the
+  // painted opening until it has cleared the front edge of the plot.
+  const displaced=(road,gate)=>Math.abs((road.x-gate.x)*ux+(road.y-gate.y)*uy)>.42;
+  const neck=(inside,gate,road,sign)=>roundPoints([inside,
+    {x:gate.x-vx*.18,y:gate.y-vy*.18},gate,
+    {x:road.x-sign*ux*.18,y:road.y-sign*uy*.18},road]);
   return lotSlots(l).map(({u,v,aisle})=>{
     const turnU=Math.max(minAisleU,u-.35);
     const pos=at(u,v),mid=at(turnU,aisle);
@@ -180,7 +186,7 @@ export function buildBays(l,net){
       // Stacked parking lots: smooth U-turn Bezier through gate necks between road (+u) and forecourt (-u).
       const hGate=.38;
       const entIn=at(a,z),extOut=at(b,z);
-      const inCurve=cubicArc(
+      const inCurve=displaced(start,g.entry)?neck(entIn,g.entry,start,-1).reverse():cubicArc(
         start,
         {x:start.x+sDx*hGate,y:start.y+sDy*hGate},
         {x:entIn.x+ux*hGate,y:entIn.y+uy*hGate},
@@ -190,7 +196,7 @@ export function buildBays(l,net){
       inbound=compilePath([...inCurve,...inRest.slice(1)],startAng,l.angle);
 
       const outPre=roundPoints([mid,at(W-.45,aisle),at(W-.45,z),extOut]);
-      const outCurve=cubicArc(
+      const outCurve=displaced(end,g.exit)?neck(extOut,g.exit,end,1):cubicArc(
         extOut,
         {x:extOut.x-ux*hGate,y:extOut.y-uy*hGate},
         {x:end.x-eDx*hGate,y:end.y-eDy*hGate},

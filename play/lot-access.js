@@ -40,8 +40,9 @@ export function lotPortal(l){
  if(l.labGates)return {op:'addPortal',id:l.id,buildingId:l.id,x:l.labGates.entry.x,y:l.labGates.entry.y,access:{exit:l.labGates.exit,edge:l.edge}};
  const g=curbGates(l),d=l.frontageGap-l.portalGap,dx=-Math.sin(l.angle)*d,dy=Math.cos(l.angle)*d;
  const shift=p=>({x:p.x+dx,y:p.y+dy});
- const entry=shift(g.entry);
- return {op:'addPortal',id:l.id,buildingId:l.id,x:entry.x,y:entry.y,access:{exit:shift(g.exit),edge:l.edge}};
+ const entry=shift(g.entry),model=gates(l);
+ const physical={entry:shift(model.entry),exit:shift(model.exit),dx:Math.cos(l.angle),dy:Math.sin(l.angle)};
+ return {op:'addPortal',id:l.id,buildingId:l.id,x:entry.x,y:entry.y,access:{exit:shift(g.exit),edge:l.edge,physical}};
 }
 export function roadEditLotError(before,after,geometry=null){
  if(!before.lots.length)return '';

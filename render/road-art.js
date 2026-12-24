@@ -1,6 +1,6 @@
 import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=r44.19';
 import {halfRoad} from '../core/plots.js?v=r44.19';
-import {DEFAULT_ROAD_SPECS} from '../core/road-network.js?v=r44.19';
+import {DEFAULT_ROAD_SPECS,armSetback,NET_CONST} from '../core/road-network.js?v=r44.19';
 import {projectGround,perspectiveProject} from './camera.js?v=r44.19';
 
 // Only the two entrances extend beyond the lot. Each lip follows the near
@@ -118,12 +118,12 @@ export function junctionArt(map,curves){
   if(list.length<3||list.every(v=>armNeeds.has(v)))continue;
   oblique.add(id);
   for(const p of list){
-   let span=p.r+.18;
+   let span=0;
    for(const q of list){
-    const sin=Math.abs(p.dx*q.dy-p.dy*q.dx),cos=p.dx*q.dx+p.dy*q.dy;
-    if(sin>.01)span=Math.max(span,((q.r+.14)+(p.r+.14)*cos)/sin+.20);
+    if(p===q)continue;
+    span=Math.max(span,armSetback(p.r,q.r,p.dx*q.dx+p.dy*q.dy));
    }
-   armNeeds.set(p,Math.min(span,4*Math.max(...list.map(v=>v.r))+.5));
+   armNeeds.set(p,span);
   }
  }
  for(const [id,a] of arms){
@@ -138,7 +138,8 @@ export function junctionArt(map,curves){
    const otherId=v.start?v.edge.endNodeId:v.edge.startNodeId;
    const otherArm=arms.get(otherId)?.find(w=>w.edge.id===v.edge.id);
    const own=armNeeds.get(v)??want,other=armNeeds.get(otherArm)??needs.get(otherId)??0;
-   const extent=sm?own*Math.min(1,Math.max(0,v.curve.length-.10)/(own+other)):Math.min(v.curve.length*.45,own);
+   const reserve=oblique.has(n.id)||oblique.has(otherId)?NET_CONST.MIN_USABLE_EDGE_LEN:.10;
+   const extent=sm?own*Math.min(1,Math.max(0,v.curve.length-reserve)/(own+other)):Math.min(v.curve.length*.45,own);
    const p=evalCurve(v.curve,v.start?extent:v.curve.length-extent,{dx:1,dy:0}),sign=v.start?1:-1,dx=p.dx*sign,dy=p.dy*sign;
    ports.push({...v,x:p.x,y:p.y,dx,dy,extent});
   }

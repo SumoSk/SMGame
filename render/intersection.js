@@ -1,3 +1,4 @@
+import {STOP_BAR_END} from '../core/road-network.js?v=r44.19';
 import {junctionArt as geometry} from './road-art.js?v=r44.19';
 import {evalCurve} from '../core/math-curves.js?v=r44.19';
 import {roundaboutEdges} from '../core/roundabout.js?v=r44.22';
@@ -69,7 +70,7 @@ export function junctionArt(map,curves){
     const c=step*(i+.5-count/2);
     p.bands.push(band(p,.035*k,.365*k,c-step*.26,c+step*.26));
    }
-   if(p.incoming&&l.controlled)p.bands.push(band(p,.444*k,.515*k,p.edge.roadType==='oneway'?-.5*w:.07,.5*w));
+   if(p.incoming&&l.controlled)p.bands.push(band(p,.444*k,STOP_BAR_END*k,p.edge.roadType==='oneway'?-.5*w:.07,.5*w));
    p.paint=.54*k;
   }
   // The shared road node is the intersection of the centre lines. Limit

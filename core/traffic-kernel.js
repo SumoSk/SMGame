@@ -3,7 +3,7 @@
 'use strict';
 
 import { evalCurve, projectPointOnCurve } from './math-curves.js?v=r44.19';
-import { LANE_KIND, laneElevationAt } from './road-network.js?v=r44.19';
+import { LANE_KIND, laneElevationAt, STOP_BAR_END } from './road-network.js?v=r44.19';
 import { enqueuePathRequest } from './pathfinder.js?v=r44.19';
 import {createGuardedOccupancyPool,createBucketedLaneTable,insertOccBucketed,removeOccBucketed,updateOccSBucketed,findLeaderOccBucketed,getLaneTailOccBucketed,queryNeighborsAtSBucketed,isJunctionEmptyMultiWord,bitsetsIntersect} from './perf-index.js?v=r44.19';
 
@@ -23,7 +23,10 @@ export const PULLOUT_CHANGE_DIST = 0.6;
 const MAX_CHANGE_INV_DIST = 1.0 / MIN_LANE_CHANGE_DIST;
 const MAX_PULLOUT_INV_DIST = 1.0 / PULLOUT_CHANGE_DIST;
 const LANE_CHANGE_END_MARGIN = 0.002;
-const STOP_LINE_OFFSET = CAR_LENGTH * 0.5 + 0.15;
+const STOP_LINE_OFFSET = CAR_LENGTH * 0.5 + STOP_BAR_END + .065;
+function stopOffset(lane){
+  return Math.min(STOP_LINE_OFFSET,Math.max(0,lane.length-.01));
+}
 const HALF_BODY_L = BODY_LENGTH * 0.5;
 const HALF_BODY_W = BODY_WIDTH * 0.5;
 const GHOST_CLEAR_MARGIN = 0.02;
@@ -580,7 +583,7 @@ export function blocksEntry(soa,pool,net,lane,blocked=null) {
     for(let k=0;k<lane.insideQueue.length;k++){
       const id=lane.insideQueue[k];
       if (!net.bucketTable.laneOccCounts[id]) continue;
-      const stop=net.lanes[id].length-STOP_LINE_OFFSET+.01;
+      const stop=net.lanes[id].length-stopOffset(net.lanes[id])+.01;
       queryNeighborsAtSBucketed(pool,net.bucketTable,id,Math.max(0,stop),_around);
       if(_around.frontOcc>=0) {
         if(blocked)blocked.blockerSlot=pool.occVehicle[_around.frontOcc];
@@ -664,7 +667,7 @@ export function checkMultiLaneDownstreamSpace(soa, pool, net, slot, startLaneId,
         const lStop = lSpeed > 0.08 ? (0.5 * lSpeed * lSpeed) / (BASE_BRAKING * lMul) : 0;
         tailMaxS = pool.occS[tailLeader] + lStop - slotSpace;
       } else {
-        tailMaxS = Math.max(tailS, lane.length - STOP_LINE_OFFSET);
+        tailMaxS = Math.max(tailS, lane.length - stopOffset(lane));
       }
       const projectedStopS = Math.min(tailMaxS, tailS + dStop);
       if(accumFree+projectedStopS>=neededBraking)return true;
@@ -790,7 +793,7 @@ export function evaluateVehicleSpeed(soa, pool, net, slot, simDt, simFrame, nowS
         recordSignalPetitioner(net, nextLane.junctionIdx, nextLane.approachIndex, 100, nowSeconds);
       }
 
-      const stopLineDist = Math.max(0, accumDist - STOP_LINE_OFFSET);
+      const stopLineDist = Math.max(0, accumDist - stopOffset(scanLane));
       if (sig === LANE_SIGNAL.STOP || sig === LANE_SIGNAL.SAFE_STOP) {
         vLimit = Math.min(vLimit, getMaxBrakingSpeed(braking, stopLineDist, 0, safeTime));
         break;
@@ -989,11 +992,11 @@ function bodiesTouch(a,b){
 function boundaryLimit(soa,pool,net,i,lane,proposed,space) {
   let base=lane.length, seg=lane, idx=soa.groupPathIdx[i];
   const path=soa.groupPaths[i],table=net.bucketTable;
-  for(let hop=0; hop<4 && proposed>base-space; hop++){
+  for(let hop=0; hop<4 && proposed>base-Math.max(space,STOP_LINE_OFFSET); hop++){
     const id=getNextLaneAlongPath(net,seg,path,idx);
     if(id<0){
       if (seg.kind===LANE_KIND.EDGE && path && idx+1<path.length)
-        return Math.min(proposed,base-STOP_LINE_OFFSET);
+        return Math.min(proposed,base-stopOffset(seg));
       break;
     }
     const next=net.lanes[id];
@@ -1001,10 +1004,10 @@ function boundaryLimit(soa,pool,net,i,lane,proposed,space) {
       const tail=getLaneTailOccBucketed(table,id);
       if(tail>=0)proposed=Math.min(proposed,base+pool.occS[tail]-space);
     }
-    if(next.junctionIdx>=0 && proposed>base-STOP_LINE_OFFSET){
+    if(next.junctionIdx>=0 && proposed>base-stopOffset(seg)){
       const j=net.junctions[next.junctionIdx];
       if(resolveLaneSignal(j,next.approachIndex)!==LANE_SIGNAL.GO ||
-          blocksEntry(soa,pool,net,next)) return Math.min(proposed,base-STOP_LINE_OFFSET);
+          blocksEntry(soa,pool,net,next)) return Math.min(proposed,base-stopOffset(seg));
     }
     if(seg.kind!==LANE_KIND.EDGE)idx++;
     base+=next.length;seg=next;
@@ -1191,7 +1194,7 @@ export function stepTrafficKernelTwoPhase(soa, pool, net, pathQueue, simDt, simF
       }
     }
 
-    if (nextS>beforeS && nextS>beforeObj.length-slotSpace) {
+    if (nextS>beforeS && nextS>beforeObj.length-Math.max(slotSpace,STOP_LINE_OFFSET)) {
       const capped=boundaryLimit(soa,pool,net,i,beforeObj,nextS,slotSpace);
       if(capped<nextS){
         nextS=Math.max(beforeS,capped);

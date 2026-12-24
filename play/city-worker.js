@@ -8,7 +8,8 @@ import {createLiveIntelligence} from '../core/live-intelligence.js?v=r44.19';
 import {createLiveParking} from '../core/live-parking.js?v=r44.19';
 import {PHASE,PATH_STATE} from '../core/traffic-kernel.js?v=r44.19';
 import {removeBuildingPortal} from '../core/road-network.js?v=r44.19';
-import {writePlaySave} from './local-save.js?v=r44.19';
+import {repairFrontages,repairRoutes} from './frontage-repair.js?v=1';
+import {writePlaySave,backupFrontages} from './local-save.js?v=r44.19';
 import {createManagement} from './management.js?v=r44.22';
 import {zoningError} from './buildings.js?v=r44.19';
 import {quote,purchase} from './city-rules.js?v=r44.19';
@@ -149,10 +150,13 @@ self.onmessage=async({data:m})=>{
    case 'moodVisibility':showMood=!!m.visible;failures.length=0;for(const [k,v] of payouts)if(!v.tourist)payouts.delete(k);if(city)post({type:'moodStatus',mood:status()});return;
    case 'restorePlay':{
     followed=agentHint=warpLandings.length=0;
-    const s=m.save;seconds=s.seconds;congestionSample=-Infinity;core.restoreTraffic(s.traffic);intel.restore(s.intelligence);
+    const s=m.save;
+    const {entries}=await repairFrontages(s,backupFrontages);
+    seconds=s.seconds;congestionSample=-Infinity;core.restoreTraffic(s.traffic);intel.restore(s.intelligence);
     parking.restore(s.parking);parking.setCommute(false,true);ensureCityGates(core,parking);cache.clear();
     city=createManagement(parking,s.map,seconds,s.management,onPayout,onMood);
     syncSignals(core.getNet(),city.data);
+    repairRoutes(core,entries);
     post({type:'playRestored',stats:parking.snapshot({},cache),state:detail(),mood:status()});return;
    }
    case 'savePlay':{

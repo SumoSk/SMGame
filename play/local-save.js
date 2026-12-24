@@ -245,6 +245,10 @@ export async function readPlaySave(){
  const value=await cityRecord('readonly');
  return value===undefined?readCitySave():decodePlaySave(value);
 }
+export function backupFrontages(value){
+ const key='before-frontage-'+(value.savedAt??value.seconds)+'-'+value.map.lots.length;
+ return cityRecord('readwrite',value,key);
+}
 export function writePlaySave(value){
  if(decodePlaySave(value).version!==2)throw Error('ข้อมูลเมืองไม่สมบูรณ์');
  return cityRecord('readwrite',value);
