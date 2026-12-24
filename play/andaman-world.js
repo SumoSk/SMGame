@@ -7,7 +7,7 @@ import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js?
 // SM CITY II · world-space scenery. All coordinates remain in simulation units.
 import {CATALOG} from '../core/catalog.js?v=r44.19';
 import {halfRoad,gates} from '../core/plots.js?v=r44.19';
-import {laneMarkOffsets,junctionArt} from '../render/road-art.js?v=r44.19';
+import {laneMarkOffsets,junctionArt} from '../render/road-art.js?v=r44.27';
 import {buildArcTable,evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=r44.19';
 import {coast} from './phuket-coast.js?v=r44.19';
 
@@ -588,7 +588,7 @@ function frontageGarden(m,t,detail){
 }
 // These building families reuse one local-space buffer per model and LOD.
 // Lights stay in world space so the street and parking atlas can be reused.
-import {utilityMesh} from './utility-mesh.js?v=r44.19';
+import {utilityMesh} from './utility-mesh.js?v=r44.28';
 export function campusMesh(key,lod){
  const m=new Mesh();
  if(key==='home_grand'&&lod>0){m.motion=new Mesh();if(lod>=2)m.rays=new Mesh()}
@@ -853,6 +853,56 @@ export function buildingLevel(scale,quality,edit,previous,dense=false,viewport=8
  const radius=(dense?reference*1.3:reference)/scale;
  return venueLevel(radius,quality!=='low',edit,previous);
 }
+const canopyTypes={shade:1,pine:1.1,banyan:1.28,oak:1.13,rain:1.32,willow:1.06,cherry:.94,maple:1,jacaranda:1.13,cedar:1.17,cypress:.93,temple_bodhi:1.4,nature_bush_pine:.56,nature_bush_banyan:.68};
+function islandDecor(m,d,detail){
+ const k=d.kind,r=random(seedAt(Math.round(d.x*100),Math.round(d.y*100))+d.rotation*37);
+ const leaf=[0x45753e,0x77a847,0x36694a],petals=[0xff776f,0xffde8a,0xfff4d5,0xc195ed];
+ m.at(d.x,d.y,-d.rotation*Math.PI/2);
+ const bush=(x,y,s,c=0,z=.012)=>shrub(m,x,y,z,s,leaf[Math.floor(r()*3)],c);
+ if(k==='palm')palm(m,0,0,0,.91,r);
+ else if(canopyTypes[k]){
+  const size=canopyTypes[k],narrow=/pine|cedar|cypress/.test(k);
+  const tint=({cherry:0xffa6c0,maple:0xee8243,jacaranda:0xb58bde})[k];
+  const start=m.n;
+  tree(m,0,0,0,size,r,detail?1:0);
+  for(let i=start;i<m.n;i+=12){
+   if(narrow){m.v[i]=d.x+(m.v[i]-d.x)*.55;m.v[i+1]=d.y+(m.v[i+1]-d.y)*.55;m.v[i+2]*=1.42;}
+   if(tint&&m.v[i+2]>size*.86){m.v[i+6]=(tint>>16)/255;m.v[i+7]=(tint>>8&255)/255;m.v[i+8]=(tint&255)/255;}
+  }
+  if(detail)for(let j=0;j<4;j++)bush(.26*cos(j*1.57),.26*sin(j*1.57),.21+r()*.15,tint);
+ }else if(/^(shrub|flower|flower_bed|flowers_.*|lavender|sunflower|tulips|clover|hedge|hedge_flower|nature_short_hedge|nature_thai_flower|fern)$/.test(k)){
+  const hedge=k.includes('hedge'),col=({flowers_red:0xff5148,flowers_blue:0x6199ff,flowers_white:0xfff5dd,sunflower:0xffc527,lavender:0xb68fff})[k];
+  for(let j=0;j<(detail?12:5);j++){
+   const a=j*2.4,h=k==='flowers_ring'?.41:.38*Math.sqrt(r());
+   bush(hedge?(j%5-2)*.21:h*cos(a),hedge?(r()-.5)*.21:h*sin(a),hedge?.46:.2+r()*.24,/^(fern|shrub|hedge|clover|nature_short_hedge)$/.test(k)?0:col||petals[j%4]);
+  }
+ }else{
+  m.at(0,0);const start=m.n;
+  appendDecoration(m,d,detail);
+  // Grade existing unique silhouettes into the island palette. Preserve
+  // UVs, metal highlights and emissive channels on the coastal collection.
+  const wet=/water|pond|stream|fountain|lotus|tide/.test(k),lit=/lamp|lantern|light|beacon|crystal|candle/.test(k);
+  for(let i=start;i<m.n;i+=12){
+   const v=m.v,R=v[i+6],G=v[i+7],B=v[i+8],a=.89+.11*Math.min(1,Math.max(0,v[i+2]*3));
+   v[i+6]=(.89*R+.075*G+.025)*a;v[i+7]=(.92*G+.045*B+.036)*a;v[i+8]=(.84*B+.09*G+.048)*a;
+   if(wet&&B>R*1.3&&B>.38){v[i+6]=.065;v[i+7]=.68;v[i+8]=.74;}
+   if(lit&&R>.7&&G>.5&&v[i+2]>.16)v[i+9]=11;
+  }
+  m.at(d.x,d.y,-d.rotation*Math.PI/2);
+  if(lit)m.light(0,0,1.25,0,.67);
+  if(detail&&/^(temple_|landmark_|thai_.*shop|thai_grocery|street_bus_stop|industrial_guardhouse)/.test(k)){
+   for(const side of [-1,1]){
+    m.box(side*.49,.35,0,.22,.38,.12,0xd7c5a0);
+    bush(side*.49,.35,.35,0xffb663,.12);
+   }
+   m.light(0,.38,1.14,0,.54);
+  }else if(detail&&(/rock|pond|stream|waterfall|planter|park_cluster|garden|pebble|terrace/.test(k))){
+   for(let i=0;i<4;i++)bush(.42*cos(i*1.8),.42*sin(i*1.8),.18+r()*.18,i%2?0xffd892:0);
+  }
+ }
+ m.at(0,0);
+}
+
 export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instances=null,lod=venueLevel(radius,detail,edit),buildingDetail=detail){
  const m=new Mesh(),avoid=new Map(),nodes=new Map(map.nodes.map(n=>[n.id,n])),hidden=new Set(map.hiddenDecorCells||[]);
  const near=(x,y,pad)=>Math.abs(x-cx)<radius+pad&&Math.abs(y-cy)<radius+pad;
@@ -1078,7 +1128,7 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
      if(!hidden.has(cellKey(x,y))&&y>=21&&y<=53&&land(x,y)&&!blocked(x,y,.83)&&near(x,y,1))palm(m,x,y,0,1.14,random(i+84));
    }
  }
- for(const d of decor)appendDecoration(m,d.item,d.detail);
+ for(const d of decor)islandDecor(m,d.item,d.detail);
  return {...m.end(),lights:m.lights};
 }
 export function vehicle(kind=0){
@@ -1159,6 +1209,10 @@ function legacyF1(){
  box('#ffffff',-.375,.337,0,.080,.014,.321);
  for(const sign of [-1,1]){
    box('#ffffff',-.085,.184,sign*.110,.288,.056,.085);
+   box('#e4be79',-.095,.216,sign*.131,.258,.008,.015);
+   box('#101a2b',.13,.167,sign*.064,.185,.018,.023);
+   box('#d1faff',.378,.135,sign*.135,.042,.012,.064);
+   box('#f72d49',-.441,.319,sign*.126,.009,.021,.079);
    box('#1b2734',-.044,.207,sign*.158,.068,.029,.024);
    box('#222b38',-.115,.127,sign*.154,.256,.016,.053);
    box('#141d27',.382,.135,sign*.196,.106,.056,.013);

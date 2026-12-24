@@ -621,6 +621,18 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
    options=from.near[kind]??=(byKind.get(kind)||[]).filter(b=>b.id!==c.at)
     .sort((a,b)=>distance(from,a)-distance(from,b));
    if(avoid!=null)options=options.filter(b=>b.id!==avoid);
+   // Spread discretionary trips across several neighbourhoods. Keep the
+   // full fallback list, the original home/work assignment and parking checks.
+   if(!c.tourist&&options.length>1){
+    const seed=(Math.imul(c.id+1,2654435761)^Math.imul(c.plan.day+3,1597334677)^Math.imul(c.index+1,2246822519))>>>0;
+    const pool=options.slice(0,Math.min(7,options.length));
+    const range=distance(from,pool[0])+Math.min(48,Math.max(12,(deadline-d.now)*.25));
+    const choices=pool.filter(b=>distance(from,b)<=range&&serviceFree(b)>0&&lots.get(b.id).freeCount>0);
+    if(choices.length>1){
+     const pick=choices[seed%choices.length];
+     if(pick!==options[0])options=[pick,...options.filter(b=>b!==pick)];
+    }
+   }
    if(c.tourist&&step.buildingId!=null){
     const visited=new Set(c.plan.steps.slice(0,c.index).map(s=>s.buildingId));
     options=options.filter(b=>b.id===step.buildingId||b.id!==c.homeId&&!visited.has(b.id));
@@ -633,7 +645,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
    const f=lots.get(b.id);
    if(!f.freeCount||(!work&&!home&&(serviceFree(b)<=0||f.freeCount<=Math.max(0,CATALOG[b.key].jobs-b.workers)))){reason='ที่จอดเต็ม';continue;}
    capacityFound=true;
-   if(++routeChecks>3)break;
+   if(++routeChecks>(c.tourist?3:6))break;
    const resident={home:c.homeId,at:c.at,agent:c.agent,cityId:c.id,tech:c.tech,tourist:!!c.tourist,bay:c.bay??undefined};
    if(!parking.dispatch(1,c.at,b.id,resident)){reason='ไม่มีเส้นทาง';continue;}
    if(!home&&!work)step.buildingId=b.id;

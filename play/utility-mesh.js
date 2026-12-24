@@ -14,86 +14,96 @@ export function utilityMesh(m,t,lod){
    if(cap)m.quad(A,B,pt(b,0,z+h),pt(a,0,z+h),[0,0,1],c,mat);
   }
  }
- box(0,0,0,10,4.5,.15,steel);
- box(0,0,.15,9.8,4.3,.08,ivory);
- box(0,0,.23,3,3.72,big?2.6:3.15,0x307786,4);
- const roof=big?2.83:3.38;
- box(0,0,roof,3.28,3.94,.18,ivory);
- box(0,0,roof-.14,3.12,3.8,.12,trim,11);
- box(0,1.88,.23,1,.12,1.05,steel);
- box(0,2,1.3,1.5,.45,.09,ivory);
- for(const side of [-1,1]){
-  const x=side*3.17;
-  if(power){
-   drum(x,0,.23,1.45,.86,2.5,0xb8cbd0);
-   drum(x,0,2.73,.86,1.2,1.46,ivory);
-   drum(x,0,4.19,1.23,1.23,.15,trim,11);
-   drum(x,0,4.35,1.09,1.09,.03,steel);
-   if(lod>1)for(let i=0;i<10;i++)box(x+.96*Math.cos(i*.628),.96*Math.sin(i*.628),4.39,.09,.09,.19,ivory);
-  }else if(water){
-   drum(x,0,.23,1.49,1.49,big?.69:2.69,ivory);
-   drum(x,0,big?.92:2.92,1.39,1.39,.05,0x128dbd);
-   drum(x,0,big?.98:2.98,1.22,1.22,.04,trim,9);
-   if(lod>0)box(x,0,big?1.06:3.06,2.91,.13,.1,steel);
-  }else{
-   box(x,0,.23,2.7,3.24,1.89,steel);
-   box(x,0,2.12,2.85,3.38,.19,ivory);
-   box(x,1.65,.23,2.13,.12,1.45,0x203942);
-   box(x,1.73,1.76,2.28,.1,.15,trim,11);
-   drum(x,-.62,2.31,.55,.99,1.01,0x53a57d);
-   box(x,.97,2.35,.92,2,.12,steel);
-   if(lod)for(let i=0;i<8;i++)box(x,i*.23,2.48,1.04,.08,.05,ivory);
+ const dark=0x172f40,glass=0x236477,silver=0xb6cdd2,bronze=0xcf9257;
+ const sides=[-1,1],fine=lod>1;
+ function hall(x,v,w,d,h){
+  box(x,v,.18,w,d,h,dark);
+  for(let i=0;i<3;i++){
+   box(x,v,.22+i*h/3,w+.04,d+.05,h*.245,glass,4);
+   box(x,v,.22+(i+.78)*h/3,w+.11,d+.11,.063,i===2?trim:silver,i===2?11:0);
   }
-  if(lod)for(let j=0;j<5;j++)box(side*1.52,j*.82-1.64,.23,.094,.11,roof-.24,ivory);
+  box(x,v,h+.2,w+.24,d+.22,.11,ivory);
+  box(x,v,h+.32,w-.16,d-.18,.05,steel);
+  if(lod)for(let i=-3;i<=3;i++)for(const j of sides)
+   box(x+i*w*.15,v+j*(d*.5+.06),.2,.06,.09,h,bronze);
+  if(fine)for(let j=-1;j<=1;j++)box(x+w*.26*j,v,h+.38,w*.23,d*.68,.035,0x224862,4);
  }
- // Large power station: compact rear transformer and heat-recovery gallery.
- // Keep all additions inside the existing 10 x 4.5 equipment platform.
- if(big&&power){
-  box(0,-1.88,.23,8.8,.64,.18,steel);
-  for(const side of [-1,1]){
-   const x=side*3.18;
-   box(x,-1.88,.41,2.56,.62,.72,0x526c78);
-   box(x,-1.88,1.13,2.64,.66,.10,ivory);
-   box(x,-2.21,.77,2.35,.04,.12,trim,11);
-   if(lod>0)for(let i=0;i<6;i++)
-    box(x-1.02+i*.4,-2.22,.43,.07,.06,.62,steel);
-   box(side*1.55,-1.85,.41,.46,.62,1.12,steel);
-   box(side*1.55,-1.85,1.53,.52,.68,.09,trim,11);
+ function vessel(x,v,z,r,profile){
+  for(let i=1;i<profile.length;i++){
+   const [base,a]=profile[i-1],[top,b,c,mat]=profile[i];
+   drum(x,v,z+base,r*a,r*b,top-base,c,mat||0,i===profile.length-1);
   }
-  box(0,-1.88,.41,2.44,.62,.88,0x395361);
-  box(0,-1.88,1.29,2.56,.66,.12,ivory);
-  box(0,-2.21,.96,2.16,.04,.13,0x56ebff,11);
-  if(lod>1)for(let i=0;i<5;i++)
-   box(-.84+i*.42,-1.88,1.41,.24,.38,.09,steel);
  }
- // Dedicated power yard on the open apron, outside the original platform.
- if(big&&power){
-  const yard=(x,v,z,w,d,h,c,mat=0)=>box(x,v-y,z,w,d,h,c,mat);
-  yard(0,-1.55,0,8.8,2.65,.10,0x52616a);
-  for(const side of [-1,1]){
-   const x=side*2.65;
-   yard(x,-1.55,.10,3.1,2.22,.13,0xb8cbd0);
-   yard(x,-1.55,.23,2.45,1.65,.88,steel);
-   yard(x,-1.55,1.11,2.58,1.75,.13,ivory);
-   yard(x,-2.43,.54,2.45,.09,.14,trim,11);
-   for(const dx of [-.78,0,.78]){
-    drum(x+dx,-1.55-y,1.24,.23,.23,.43,0x8299a6);
-    drum(x+dx,-1.55-y,1.67,.30,.30,.09,trim,11);
+ function basin(x,v,r){
+  vessel(x,v,.18,r,[[0,.94],[.22,1,steel],[.74,1,ivory],[.82,1,trim,11],[.87,.92,silver],[.88,.91,0x127ea2]]);
+  drum(x,v,1.07,r*.78,r*.78,.01,0x23b4bf);
+  drum(x,v,1.09,.21,.21,.18,dark);
+  box(x,v,1.25,r*1.98,.15,.07,ivory);
+  if(lod)for(let i=0;i<12;i++){
+   const a=i*Math.PI/6;box(x+r*.96*Math.cos(a),v+r*.96*Math.sin(a),1.04,.04,.04,.16,steel);
+  }
+ }
+ box(0,0,0,10,4.46,.18,dark);
+ box(0,0,.18,9.94,4.39,.035,silver);
+ if(power){
+  hall(0,0,2.46,3.35,1.94);
+  for(const j of sides){
+   const x=j*3.14;
+   vessel(x,-.16,.22,1.4,[[0,.89],[.29,1,steel],[.43,.95,trim,11],[1.3,.70,ivory],[2.12,.57,silver],[2.75,.55,steel],[3.36,.62,silver],[3.98,.82,ivory],[4.08,.84,trim,11],[4.19,.77,dark],[4.2,.69,steel]]);
+   drum(x,-.16,4.43,.88,.88,.025,dark);
+   if(lod)for(let k=0;k<12;k++){
+    const a=k*Math.PI/6;
+    box(x+Math.cos(a)*1.29,-.16+Math.sin(a)*1.29,.22,.09,.09,.52,steel);
+    if(fine)box(x+Math.cos(a)*.73,-.16+Math.sin(a)*.73,4.46,.15,.13,.04,bronze);
    }
-   if(lod>0)for(let j=0;j<7;j++)
-    yard(x-1.05+j*.35,-2.39,.27,.10,.12,.66,0x263c49);
-   yard(x,-.35,.10,2.55,.16,.18,trim,11);
+   for(let i=0;i<2;i++)box(x,1.5+i*.23,.29,2.97,.13,.12,i?bronze:dark);
   }
-  yard(0,-1.55,.10,1.45,2.25,.12,0x293e49);
-  for(const v of [-2.15,-1.02]){
-   drum(0,v-y,.22,.53,.53,.88,0x8da5b1);
-   drum(0,v-y,1.10,.55,.55,.12,0x56ebff,11);
+  drum(0,0,2.34,.8,.68,.34,dark);
+  drum(0,0,2.68,.72,.72,.06,trim,11);
+ }else if(water){
+  basin(-3.16,0,1.55);basin(3.16,0,1.55);
+  vessel(0,0,.22,1.1,[[0,.82],[.34,.58,steel],[2.25,.37,ivory],[2.52,.94,silver],[2.92,1.31,glass,4],[3.05,1.32,trim,11],[3.64,1.32,glass,4],[3.77,1.39,ivory],[4.14,.84,silver],[4.26,.2,ivory]]);
+  for(const j of sides){
+   box(j*1.62,1.84,.25,3.3,.17,.14,0x168196);
+   box(j*.54,0,.28,.11,.19,2.35,trim,11);
   }
-  yard(0,-1.55,.30,.15,1.1,.17,trim,11);
-  yard(0,-.37,.10,7.8,.10,.11,0x56ebff,11);
-  if(lod>1)for(const side of [-1,1])for(let j=0;j<5;j++)
-   yard(side*4.15,-2.55+j*.46,.10,.08,.24,.025,trim);
+ }else{
+  hall(-1.1,.1,5.7,3.22,1.89);
+  for(let i=0;i<4;i++){
+   const x=-3.26+i*1.43;
+   box(x,1.8,.24,1.18,.12,1.12,dark);
+   box(x,1.9,1.38,1.32,.44,.09,[trim,0xffac48,0x47d5ff,ivory][i],11);
+   if(lod)for(let n=0;n<5;n++)box(x,1.88,.31+n*.19,1.06,.04,.045,steel);
+   for(let n=0;n<5;n++)box(x,-1.12+n*.54,2.25+n*.083,1.36,.56,.08,n===4?trim:0x46776c);
+  }
+  for(const j of sides){
+   vessel(3.31,j*1.02,.22,.93,[[0,.55],[.8,.96,steel],[2.45,.96,ivory],[2.58,.99,trim,11],[2.98,.65,0x499679],[3.14,.18,0x286d5a]]);
+   box(2.29,j*1.02,1.8,1.02,.33,.26,dark);
+  }
+  box(-4.48,0,.23,.51,3.75,2.68,steel);
+  box(-4.48,0,2.91,.53,3.8,.11,trim,11);
  }
- if(power)drum(0,0,roof+.22,1.32,1.32,.23,trim,11,false);
- if(lod>1)for(const a of [-1,1])for(let i=0;i<6;i++)box(a*(1.84+i*.49),1.98,.23,.38,.32,.32,0x538551);
+ if(big){
+  box(0,-4.01,0,9.8,2.72,.14,steel);
+  if(water){for(const j of sides)basin(j*3.27,-4.02,1.18);hall(0,-4,3.25,1.8,1.07);}
+  else if(power){
+   for(const j of sides){
+    const x=j*2.97;
+    box(x,-4,.14,3,1.95,1,dark);
+    for(let k=-2;k<=2;k++){
+     box(x+k*.53,-4,.17,.36,2,1.05,silver);
+     drum(x+k*.53,-4,1.22,.13,.13,.43,steel);
+     drum(x+k*.53,-4,1.65,.16,.16,.09,trim,11);
+    }
+   }
+   hall(0,-4,2,2,1.28);
+  }else{
+   for(let i=0;i<5;i++){
+    const x=-3.8+i*1.9;
+    box(x,-4,.14,1.62,2,.95,[0x296378,0xa85b39,0x4b8a68,0xd69d42,0x45686b][i]);
+    if(lod)for(let k=0;k<6;k++)box(x,-4.85+k*.33,1.09,1.62,.05,.04,silver);
+   }
+  }
+ }
+ if(lod)for(const j of sides)for(let i=0;i<5;i++)box(j*(4.61-i*.39),2.05,.22,.34,.23,.23,i%2?0x5a943e:0x357451);
 }

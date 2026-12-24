@@ -20,9 +20,10 @@ function verify(map){
 }
 for(const type of ['small','medium','large']){
  const lane=R.DEFAULT_ROAD_SPECS[type],v=lane.speedLimit;
- assert.equal(residentSpeedLimit({},v,lane,1),v*.5);
+ assert.equal(residentSpeedLimit({},v,lane,1),v*.375);
  assert.equal(residentSpeedLimit({},.3,lane,1),.3);
- for(const person of [{tourist:true},null,...['smart','speed','fly','warp'].map(tech=>({tech}))])assert.equal(residentSpeedLimit(person,v,lane,1),v);
+ assert.equal(residentSpeedLimit({tourist:true},v,lane,1),v*.75);
+ for(const person of [null,...['smart','speed','fly','warp'].map(tech=>({tech}))])assert.equal(residentSpeedLimit(person,v,lane,1),v);
  for(const side of [-1,1])for(const vertical of [false,true])for(const arm of ['small','medium','large'])for(const t of Object.values(CATALOG)){
  const pos=(x,y)=>vertical?{x:195+y,y:150+x}:{x:195+x,y:150+y};
  const map=starterCity();map.nodes.push({id:3,...pos(-30,0)},{id:4,...pos(30,0)});map.edges.push({id:2,startNodeId:3,endNodeId:4,roadType:type});
