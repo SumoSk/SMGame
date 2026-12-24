@@ -7,7 +7,7 @@ import {GATE_IN,GATE_OUT,GATES,isGate,requestGateEntry,clearGateBays} from './ci
 import {CATALOG} from '../core/catalog.js?v=r44.19';
 import {BAY_STATE,seedOccupiedBay} from '../core/parking-sim.js?v=r44.19';
 import {createMayorCore,MAYOR_EVENTS,MAYOR_CATEGORIES} from './mayor-core.js?v=r44.19';
-import {profile,planForDay,styles,departureHabit,PLAN_VERSION,serviceWindow,SERVICE_STAY,habitRandom} from './lifestyle.js?v=r44.19';
+import {profile,planForDay,styles,departureHabit,PLAN_VERSION,SLOT_MINUTES,serviceWindow,SERVICE_STAY,habitRandom} from './lifestyle.js?v=r44.29';
 import {retiredKind,score,dayAt,newDay,newLedger,newDiagnostics,performanceBreakdown,quota,landAvailable,landPrice,labels,clock,money} from './city-rules.js?v=r44.19';
 
 const retiredText=/(hotel|office|shop_|casino|โรงแรม|สำนักงาน|ออฟฟิ|ร้านค้า|คาสิโน)/i;
@@ -563,7 +563,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
   // Never replace a live journey. Resume at the current slot after an old save or long trip.
   if(!c.tourist&&(!c.plan||(c.plan.version!=null&&c.plan.version!==PLAN_VERSION)||c.plan.day<dayAt(d.now))){
    assign(c);c.plan=planForDay(c,dayAt(d.now));
-   c.index=Math.max(0,Math.min(3,Math.floor((d.now-360-c.plan.day*1440)/360)));
+   c.index=Math.max(0,Math.min(c.plan.steps.length-1,Math.floor((d.now-c.plan.steps[0].at-c.plan.day*1440)/SLOT_MINUTES)));
   }
   if(!c.plan||c.index>=c.plan.steps.length){
    if(c.at!==c.homeId&&c.tourist){
@@ -594,11 +594,11 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
    options=b?[b]:[];
   }else{
    const from=buildings.get(c.at);
-   const avoid=!c.tourist&&c.profile.trait===1&&c.index===2?c.plan.steps[0]?.buildingId:null;
-   const usable=k=>serviceWindow(k,d.now)&&(byKind.get(k)||[]).some(b=>b.id!==c.at&&b.id!==avoid&&
+   const avoid=!c.tourist?c.plan.steps.slice(0,c.index).reverse().find(s=>s.kind===kind&&s.buildingId)?.buildingId:null;
+   const usable=k=>(serviceWindow(k,d.now)?.close??-Infinity)>=base+step.until&&(byKind.get(k)||[]).some(b=>b.id!==c.at&&b.id!==avoid&&
     serviceFree(b)>0&&lots.get(b.id).freeCount>Math.max(0,CATALOG[b.key].jobs-b.workers));
-   if(!c.tourist&&!usable(kind)){
-    const alternative=(c.index===3?['pub','restaurant','park','mall']:['restaurant','park','mall']).find(usable);
+   if(!c.tourist&&step.fixedSlot&&!usable(kind)){
+    const alternative=(step.at>=1080?['pub','restaurant','park','mall']:['restaurant','park','mall']).find(usable);
     if(alternative){
      if(serviceWindow(kind,d.now)){
       const n=(c.day.needs??={})[kind]??={total:0,missed:0};n.total++;n.missed++;
@@ -620,7 +620,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
    from.near??={};
    options=from.near[kind]??=(byKind.get(kind)||[]).filter(b=>b.id!==c.at)
     .sort((a,b)=>distance(from,a)-distance(from,b));
-   if(avoid!=null)options=options.filter(b=>b.id!==avoid);
+   if(avoid!=null)options=[...options.filter(b=>b.id!==avoid),...options.filter(b=>b.id===avoid)];
    // Spread discretionary trips across several neighbourhoods. Keep the
    // full fallback list, the original home/work assignment and parking checks.
    if(!c.tourist&&options.length>1){
@@ -638,7 +638,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
     options=options.filter(b=>b.id===step.buildingId||b.id!==c.homeId&&!visited.has(b.id));
     options=[...options].sort((a,b)=>(b.id===step.buildingId)-(a.id===step.buildingId));
    }
-   if(!serviceWindow(kind,d.now)){options=[];reason='ปิดบริการ';}
+   if(!serviceWindow(kind,d.now)||(!c.tourist&&step.fixedSlot&&serviceWindow(kind,d.now).close<base+step.until)){options=[];reason='ปิดบริการ';}
   }
   let routeChecks=0,capacityFound=false;
   for(const b of options){

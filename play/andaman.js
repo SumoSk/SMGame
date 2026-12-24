@@ -1,9 +1,10 @@
+import {roadCar} from '../render/road-cars.js?v=r44.29';
 import {cityDay,lightPainter} from '../render/city-day.js?v=r44.19';
 import {finishAtlas} from './venue-finishes.js?v=r44.19';
 import {showVertex,showFragment} from './festival-shaders.js?v=r44.19';
 import {signAtlas} from './city-venues.js?v=r44.19';
 import {vehicleVisualKind,vehicleDisplayColor} from '../core/vehicle-visuals.js?v=r44.19';
-import {fleetBatch} from '../render/fleet-selection.js?v=r44.19';
+import {fleetBatch,modelForColor} from '../render/fleet-selection.js?v=r44.19';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
 import {renderDistrict,markDirty} from '../render/district.js?v=r44.23';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r44.19';
@@ -408,8 +409,13 @@ export function andaman(target,canvas=document.createElement('canvas')){
        const n=(vehicleDisplayColor(c.color)>>>0)||0xf5f0dbff;
        const depth=radius-(c.x-center.x)*alongX-(c.y-center.y)*alongY;
        const pixels=.56*focal*ratio/Math.max(.01,depth);
-       const slot=c.waste?33:originalVehicle?fleetBatch(n,pixels,quality,cars.length):vehicleVisualKind(n);
-       const b=carBatches[slot]??=carBatch(originalVehicle(slot-3));
+       const kind=vehicleVisualKind(n);
+       let slot=c.waste?33:originalVehicle?fleetBatch(n,pixels,quality,cars.length):kind;
+       if(!c.waste&&kind===0){
+         const detailed=pixels>=(quality==='low'?36:quality==='veryHigh'?14:22);
+         slot=pixels<5&&cars.length>150?0:(detailed?3:13)+modelForColor(n);
+       }
+       const b=carBatches[slot]??=carBatch(slot>=13?roadCar(slot-13,true):slot<11?roadCar(slot-3):originalVehicle(slot-3));
        let i=reserveCar(b);
        const data=b.data,dx=Math.cos(c.angle),dy=Math.sin(c.angle);
        data[i++]=c.x;data[i++]=c.y;data[i++]=dx;data[i++]=dy;

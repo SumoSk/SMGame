@@ -14,7 +14,7 @@ export function profile(i){
 export const styles=['สายทำงาน','สายสังคม','สายพักผ่อน','บ้านรวย'];
 export const habits=['ขยัน','ชิล ๆ','สายรวย'];
 export const departureHabit=id=>Math.floor(id/4)%3;
-export const PLAN_VERSION=533;
+export const PLAN_VERSION=534;
 export const SERVICE_HOURS={civic:[0,1440],restaurant:[360,1560],mall:[600,1440],park:[300,1380],pub:[1080,1800]};
 export const SERVICE_STAY={restaurant:[40,75],mall:[60,120],park:[30,90],pub:[90,180]};
 export function serviceWindow(kind,at){
@@ -24,17 +24,24 @@ export function serviceWindow(kind,at){
  for(const d of [day-1,day]){const open=d*1440+hours[0],close=d*1440+hours[1];if(at>=open&&at<close)return{open,close};}
  return null;
 }
-// R33: stable independent departure habit, four fixed six-hour slots.
+// Each resident keeps their own daily start. The city ledger still resets at 06:00.
+export const SLOT_MINUTES=180,TRAVEL_MINUTES=120;
 export function planForDay(c,day){
  const style=c.profile.trait,habit=departureHabit(c.id);
- const offset=[0,60,90][habit],steps=[],used=new Set();
- const slots=[['work','leisure','leisure','home'],['leisure','work','leisure','home'],['home','work','leisure','leisure'],['home','leisure','leisure','leisure']][style];
- for(let i=0;i<4;i++){
-  const start=360+i*360,at=start+offset,deadline=start+180,until=start+360;
-  let kind=slots[i];
+ const first=360+[0,60,90][habit],steps=[],used=new Set();
+ const workIndex=[0,2,3,-1][style];
+ for(let i=0;i<8;i++){
+  const at=first+i*SLOT_MINUTES,deadline=at+TRAVEL_MINUTES,until=at+SLOT_MINUTES;
+  let kind=i===7?'home':i===workIndex?'work':'leisure';
   if(kind==='leisure'){
-   const allowed=(i===3?['pub','restaurant','park','mall']:['restaurant','park','mall']).filter(k=>serviceWindow(k,day*1440+deadline));
-   const fresh=allowed.filter(k=>!used.has(k)),choices=fresh.length?fresh:allowed;
+   const allowed=['restaurant','park','mall','pub'].filter(k=>{
+    const win=serviceWindow(k,day*1440+at);
+    return win&&win.close>=day*1440+until;
+   });
+   let choices=allowed.filter(k=>!used.has(k));
+   if(!choices.length){used.clear();choices=allowed;}
+   const varied=choices.filter(k=>k!==steps.at(-1)?.kind);
+   if(varied.length)choices=varied;
    kind=choices.length?choices[Math.floor(habitRandom(c.id,day,100+i)*choices.length)]:'home';
    used.add(kind);
   }
