@@ -1,12 +1,12 @@
 import {buildArcTable,projectPointOnCurve,evalCurve} from '../core/math-curves.js?v=r44.19';
 import {homeAccess,frontageRuns} from './home-frontage.js?v=r44.19';
 import {CATALOG} from '../core/catalog.js?v=r44.19';
-import {halfRoad} from '../core/plots.js?v=r44.19';
+import {halfRoad} from '../core/plots.js?v=r44.26';
 import {roadFootprints,plotTouchesRoad,frontageRow} from './grid.js?v=r44.19';
-import {onIsland} from './roads.js?v=r44.19';
+import {onIsland} from './roads.js?v=r44.26';
 
-import {lotRect,lotPortal,lotCorners,lotRoadOverlap,lotsOverlap} from './lot-access.js?v=r44.19';
-export {lotRect,lotPortal,roadEditLotError} from './lot-access.js?v=r44.19';
+import {lotRect,lotPortal,lotCorners,lotRoadOverlap,lotsOverlap} from './lot-access.js?v=r44.26';
+export {lotRect,lotPortal,roadEditLotError} from './lot-access.js?v=r44.26';
 const overlap=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
 function cornerDistance([x,y],l){
  const t=CATALOG[l.key],c=Math.cos(l.angle),s=Math.sin(l.angle),dx=x-l.x,dy=y-l.y;

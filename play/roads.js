@@ -1,11 +1,11 @@
-import {junctionArt} from '../render/road-art.js?v=r44.19';
+import {junctionArt} from '../render/road-art.js?v=r44.26';
 import {buildArcTable,buildStraightCurve,evalCurve,projectPointOnCurve,segmentsDistance2D} from '../core/math-curves.js?v=r44.19';
 import {frontageRuns} from './home-frontage.js?v=r44.19';
 import {gridPoint,roadEnd,roadFootprints} from './grid.js?v=r44.19';
-import {halfRoad} from '../core/plots.js?v=r44.19';
+import {halfRoad} from '../core/plots.js?v=r44.26';
 import {coast} from './phuket-coast.js?v=r44.19';
 
-import {rebindFrontages,roadEditLotError,lotRect,lotPortal} from './lot-access.js?v=r44.19';
+import {rebindFrontages,roadEditLotError,lotRect,lotPortal} from './lot-access.js?v=r44.26';
 
 // The coast reaches the bridge at y=19.6. Keep a short dry landing
 // (including the widest road's curb), not the entire starter avenue.

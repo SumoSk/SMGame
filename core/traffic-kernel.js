@@ -3,7 +3,7 @@
 'use strict';
 
 import { evalCurve, projectPointOnCurve } from './math-curves.js?v=r44.19';
-import { LANE_KIND, laneElevationAt, STOP_BAR_END } from './road-network.js?v=r44.19';
+import { LANE_KIND, laneElevationAt, STOP_BAR_END } from './road-network.js?v=r44.26';
 import { enqueuePathRequest } from './pathfinder.js?v=r44.19';
 import {createGuardedOccupancyPool,createBucketedLaneTable,insertOccBucketed,removeOccBucketed,updateOccSBucketed,findLeaderOccBucketed,getLaneTailOccBucketed,queryNeighborsAtSBucketed,isJunctionEmptyMultiWord,bitsetsIntersect} from './perf-index.js?v=r44.19';
 

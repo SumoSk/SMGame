@@ -1,6 +1,6 @@
 import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=r44.19';
-import {halfRoad} from '../core/plots.js?v=r44.19';
-import {DEFAULT_ROAD_SPECS,armSetback,NET_CONST} from '../core/road-network.js?v=r44.19';
+import {halfRoad} from '../core/plots.js?v=r44.26';
+import {DEFAULT_ROAD_SPECS,armSetback,NET_CONST} from '../core/road-network.js?v=r44.26';
 import {projectGround,perspectiveProject} from './camera.js?v=r44.19';
 
 // Only the two entrances extend beyond the lot. Each lip follows the near

@@ -1,9 +1,9 @@
-import {lotPortal} from './lot-access.js?v=r44.19';
-import {bindDriveways,LANE_KIND} from '../core/road-network.js?v=r44.19';
-import {buildBays} from '../core/plots.js?v=r44.19';
+import {lotPortal} from './lot-access.js?v=r44.26';
+import {bindDriveways,LANE_KIND} from '../core/road-network.js?v=r44.26';
+import {buildBays} from '../core/plots.js?v=r44.26';
 import {LOT_CAR_PHASE} from '../core/parking-sim.js?v=r44.19';
 import {findEdgeGroupRoute} from '../core/pathfinder.js?v=r44.19';
-import {freeVehicleSlot,PATH_STATE} from '../core/traffic-kernel.js?v=r44.19';
+import {freeVehicleSlot,PATH_STATE} from '../core/traffic-kernel.js?v=r44.26';
 
 // Plan on portal copies. Do not mutate the incoming snapshot until the
 // backup transaction commits. Road geometry and occupancy indices stay intact.
@@ -12,25 +12,39 @@ export async function repairFrontages(save,backup){
  const changes=new Map(),entries=new Set();
  for(const lot of save.map.lots){
   const old=net.portals.get(lot.id);
-  if(!old||lot.labGates||old.access?.physical)continue;
+  if(!old||lot.labGates||old.access?.queueVersion===2)continue;
   const p={...old,access:lotPortal(lot).access};
   if(!bindDriveways(net,p))continue;
   const entry=p.entryLaneId!==old.entryLaneId||Math.abs(p.entryS-old.entryS)>1e-5;
-  if(!entry&&p.exitLaneId===old.exitLaneId&&Math.abs(p.exitS-old.exitS)<1e-5)continue;
+  const queued=parking.lots.get(lot.id).movingSlots.filter(k=>mgr.lotPhase[k]===LOT_CAR_PHASE.AISLE_OUT&&mgr.lotAisleS[k]<6);
+  const compressed=queued.some((k,i)=>i>0&&mgr.lotAisleS[k]-mgr.lotAisleS[queued[i-1]]<.79);
+  if(!compressed&&!entry&&p.exitLaneId===old.exitLaneId&&Math.abs(p.exitS-old.exitS)<1e-5)continue;
   if(entry)entries.add(lot.id);
   changes.set(lot.id,{lot,p});
  }
  if(!changes.size)return {changes,entries};
  await backup(save);
  for(const [id,{lot,p}] of changes){
+  p.access.queueVersion=2;
   net.portals.set(id,p);
   const f=parking.lots.get(id),next=buildBays(lot,net);
+  let tail=-1;
   for(const slot of f.movingSlots){
    const phase=mgr.lotPhase[slot],b=mgr.resBayIdx[slot];
+   if(phase===LOT_CAR_PHASE.EXIT_QUEUE)tail=0;
    const dir=phase===LOT_CAR_PHASE.AISLE_IN?'inbound':phase===LOT_CAR_PHASE.AISLE_OUT?'outbound':null;
    if(!dir)continue;
    const length=f.bays[b][dir].length;
-   mgr.lotAisleS[slot]=Math.min(1,mgr.lotAisleS[slot]/Math.max(.001,length))*next[b][dir].length;
+   const span=next[b][dir].length;
+   let distance=Math.min(1,mgr.lotAisleS[slot]/Math.max(.001,length))*span;
+   // Outbound distances count back from a common merge. A shorter
+   // driveway must not compress followers into the preceding car.
+   if(dir==='outbound'&&distance<6){
+    distance=Math.min(span,Math.max(distance,tail+.86));
+    tail=distance;
+    mgr.lotSpeed[slot]=0;
+   }
+   mgr.lotAisleS[slot]=distance;
   }
   f.bays=next;
   parking.exitGrants.delete(id);

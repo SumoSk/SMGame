@@ -1,6 +1,6 @@
 import {homeAccess} from './home-frontage.js?v=r44.19';
 import {CATALOG} from '../core/catalog.js?v=r44.19';
-import {gates} from '../core/plots.js?v=r44.19';
+import {gates} from '../core/plots.js?v=r44.26';
 import {roadFootprints,plotTouchesRoad} from './grid.js?v=r44.19';
 
 export function lotCorners(l){

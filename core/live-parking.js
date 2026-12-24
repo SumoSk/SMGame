@@ -1,13 +1,13 @@
 /*! SMCITY by sumoskb | Copyright (c) 2026 sumoskb. All rights reserved. Unauthorized copying prohibited. See LICENSE. Source provenance: SM-b91294992bbb0663 */
 import {createTravelLedger} from './travel-ledger.js?v=r44.19';
 import {TOURIST_TAXI_COLOR,F1_COLORS,vehicleVisualKind} from './vehicle-visuals.js?v=r44.19';
-import {buildBays} from './plots.js?v=r44.19';
+import {buildBays} from './plots.js?v=r44.26';
 import {CATALOG} from './catalog.js?v=r44.19';
 import {dailyPlan,activityTargets,DAY_START} from './daily-routine.js?v=r44.19';
 import {FACILITY_KIND,BAY_STATE,LOT_CAR_PHASE,createParkingManager,registerParkingFacility,unregisterParkingFacility,seedOccupiedBay,claimOccupiedBay,canStartParkingExit,canStartParkingArrival,reserveBay,requestParkingExit,requestParkingAdmission,cancelParkingVehicle,stepParkingMicroSim,sampleLotVehiclePose} from './parking-sim.js?v=r44.19';
 import {evalCurve} from './math-curves.js?v=r44.19';
 import {queryNeighborsAtSBucketed} from './perf-index.js?v=r44.19';
-import {CAR_LENGTH,CAR_MIN_GAP,BASE_BRAKING,getBrakingDistance,getMaxBrakingSpeed,tryExitPortal,freeVehicleSlot,PHASE} from './traffic-kernel.js?v=r44.19';
+import {CAR_LENGTH,CAR_MIN_GAP,BASE_BRAKING,getBrakingDistance,getMaxBrakingSpeed,tryExitPortal,freeVehicleSlot,PHASE} from './traffic-kernel.js?v=r44.26';
 
 const VEHICLE_PALETTE=[0xf5f0dbff,0xe56447ff,0x408cc7ff,0xe4ab47ff,0xced7dbff,0x426173ff,0x9a5449ff,0xedeee6ff];
 const initialColor=(id,bay)=>VEHICLE_PALETTE[((bay*7+id)>>>0)%VEHICLE_PALETTE.length];

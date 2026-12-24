@@ -10,7 +10,7 @@ import {
   addBuildingPortal,
   removeBuildingPortal,
   rebuildNetwork
-} from './road-network.js?v=r44.19';
+} from './road-network.js?v=r44.26';
 
 import {
   createAsyncPathQueue,
@@ -31,7 +31,7 @@ import {
   remapVehiclesAfterNetworkEdit,
   writeDualViewRenderBuffer,
   packSignalFrame
-} from './traffic-kernel.js?v=r44.19';
+} from './traffic-kernel.js?v=r44.26';
 
 const BUFFER_BYTES = MAX_VEHICLES * RENDER_STRIDE_BYTES;
 
