@@ -531,7 +531,11 @@ function mahanakhon(m,detail){
      m.box(i*.30,cy+s*(half-.019),rz,.017,.033,.14,champagne);
    }
  }
- // Light-colored luminous fascia around the crown; fixed intensity, not flashing.
+ // Recessed twin light ribbons stay below the existing crown.
+ for(const s of [-1,1])for(const [dz,c] of [[-.065,0x61e5ff],[-.12,0xffcb76]]){
+   m.box(s*half,cy,roof+dz,.022,R-.04,.022,c,11);
+   m.box(0,cy+s*half,roof+dz,R-.04,.022,.022,c,11);
+ }
  for(const s of [-1,1]){
    m.box(s*(half-.005),cy,roof+.033,.013,R-.04,.012,warm,11);
    m.box(0,cy+s*(half-.005),roof+.033,R-.04,.013,.012,warm,11);
@@ -863,6 +867,11 @@ export function buildingLevel(scale,quality,edit,previous,dense=false,viewport=8
  return venueLevel(radius,quality!=='low',edit,previous);
 }
 const canopyTypes={shade:1,pine:1.1,banyan:1.28,oak:1.13,rain:1.32,willow:1.06,cherry:.94,maple:1,jacaranda:1.13,cedar:1.17,cypress:.93,temple_bodhi:1.4,nature_bush_pine:.56,nature_bush_banyan:.68};
+export function decorationPreviewMesh(items){
+ const m=new Mesh();
+ for(const d of items)islandDecor(m,d,true);
+ return m.end();
+}
 function islandDecor(m,d,detail){
  const k=d.kind,r=random(seedAt(Math.round(d.x*100),Math.round(d.y*100))+d.rotation*37);
  const leaf=[0x45753e,0x77a847,0x36694a],petals=[0xff776f,0xffde8a,0xfff4d5,0xc195ed];

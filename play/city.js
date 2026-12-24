@@ -1,6 +1,6 @@
 import {snapStreet,planStreet,previewAngles} from './road-drag.js?v=r44.22';
 import {sound,soundscape} from '../sm1/city-sound.js?v=r44.19';
-import {TOURIST_TAXI_COLOR,vehicleMotionKind,vehicleDisplayColor} from '../core/vehicle-visuals.js?v=r44.19';
+import {F1_COLORS,TOURIST_TAXI_COLOR,vehicleMotionKind,vehicleDisplayColor} from '../core/vehicle-visuals.js?v=r44.19';
 import {pickSignal,signalOutline,junctionBounds} from './signal-hit.js?v=r44.22';
 import {nextDrawTime,overlayDpr,panAnchor} from './frame-pacing.js?v=r44.19';
 import {hasDecoration,decorationPoint,strokePoints,cellKey,MAX_DECORATIONS,MAX_HIDDEN_CELLS} from '../sm1/decoration.js?v=r44.19';
@@ -164,7 +164,23 @@ get('landscapeQuickRotate').textContent=textFor('↻ หมุน','↻ Rotate')
 get('landscapeQuickMove').textContent=textFor('ย้าย','Move');
 get('landscapeQuickDelete').textContent=textFor('รื้อ','Remove');
 
-function clearDecor(){movePick=false;decorDestination=null;decorTool='';decorSelection=-1;decorMoving=false;decorDrag=null;decorAnchor=null;decorQuick.hidden=true;}
+let decorCursor=null;
+function previewDecor(){
+ if(!decorTool||pointers.size>1||office.open||cloud.open||effects.open||staged)return [];
+ const p=decorDestination||decorCursor;if(!p)return [];
+ const d=decorMoving&&map.decorations?.[decorSelection];
+ const row=decorTool==='treeRow'||decorTool==='treeBrush';
+ if(!d&&!row&&!decorTool.startsWith('tree:'))return [];
+ const points=row?strokePoints(decorDrag?.start||p,p,decorTool==='treeBrush'):[p];
+ const limit=d?1:MAX_DECORATIONS-(map.decorations?.length||0);
+ const out=[];
+ for(const pt of points){
+   if(out.length>=limit)break;
+   const q=decorPosition(pt);if(q)out.push({...q,kind:d?d.kind:decorKind,rotation:decorRotation});
+ }
+ return out.length<=32?out:Array.from({length:32},(_,i)=>out[Math.round(i*(out.length-1)/31)]);
+}
+function clearDecor(){decorCursor=null;movePick=false;decorDestination=null;decorTool='';decorSelection=-1;decorMoving=false;decorDrag=null;decorAnchor=null;decorQuick.hidden=true;}
 function replaceDecor(decorations,hiddenDecorCells=map.hiddenDecorCells||[]){
  map={...map,decorations,hiddenDecorCells};
  if(deferredRoads)deferredRoads.map={...deferredRoads.map,decorations,hiddenDecorCells};
@@ -379,7 +395,7 @@ function graphicsFailed(error){
   graphicsMessage.textContent=graphicsEnglish()?'Cannot start WebGL 2.':'Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2';
   graphicsRetry.hidden=false;graphicsStatus.hidden=false;
 }
-import('./andaman.js?v=r44.30').then(({andaman})=>{
+import('./andaman.js?v=r44.31').then(({andaman})=>{
   const surface=document.createElement('canvas');
   function rebuild(){
     // Restoring the context invalidates every GPU handle, including cached buffers.
@@ -429,8 +445,8 @@ let targetDpr=Math.min(maxDpr(),matchMedia('(pointer:coarse)').matches?1.5:2),la
 let prevPos=new Map(),nextPos=new Map(),poseAt=0,poseSpan=33,poseClock=-1,poseSimSpan=1/30;
 // Two independent frame buffers. Never mutate a pose used by interpolation.
 let previousPool=[],currentPool=[];
-const drawnPose={x:0,y:0,angle:0};let roadIds=null;
-function resetMotion(){roadIds=null;prevPos.clear();nextPos.clear();previousPool.length=currentPool.length=0;poseAt=0;poseClock=-1;poseSimSpan=1/30;}
+const drawnPose={x:0,y:0,angle:0};let roadIds=null;const activeF1=new Map();
+function resetMotion(){activeF1.clear();roadIds=null;prevPos.clear();nextPos.clear();previousPool.length=currentPool.length=0;poseAt=0;poseClock=-1;poseSimSpan=1/30;}
 function recordPose(index,id,x,y,angle,color,kind,roadHeight=0){
   let item=currentPool[index];
   if(!item)currentPool[index]=item={x,y,angle,color,kind};
@@ -603,7 +619,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=r44.29', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r44.31', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -637,6 +653,7 @@ const engine = createCoreBridge(new URL('./city-worker.js?v=r44.29', import.meta
     if(moodVisible&&frame.mood)mood.update(frame.mood);
     refreshState(frame.state);seconds = frame.lab.simSeconds;readParking(frame.lab);
     if(skipping)resetMotion();
+    activeF1.clear();for(const [id,tech] of frame.f1||[])activeF1.set(id,tech);
     receivePoses(f,u,count,frame.roadIds,frame.lab);roadIds=frame.roadIds;
     readFollow(frame);
     if(frame.warpLandings&&!skipping){
@@ -751,7 +768,7 @@ function render(now) {
   const cars=collectCars({...v,w:needed.w,h:needed.h,ox:v.ox-needed.x,oy:v.oy-needed.y},now);
   try{
     islandView.frame(renderMap,planned?planned.curves:curves,v,center,dpr,cars,
-      building||deleting||lotMode,showGrid||(!map.freeRoads&&(building||deleting)),engine.getRenderViews().signals,sites,office.data?.signals, !landMode,minute,now,paused||office.open||cloud.open||effects.open||!!staged,reduceLights,office.data?.flags);
+      building||deleting||lotMode,showGrid||(!map.freeRoads&&(building||deleting)),engine.getRenderViews().signals,sites,office.data?.signals, !landMode,minute,now,paused||office.open||cloud.open||effects.open||!!staged,reduceLights,office.data?.flags,previewDecor());
     ctx.resetTransform();ctx.clearRect(0,0,width,height);
     // Air and warp cars are already rendered by islandView; no oversized progress rings.
     if(moodVisible&&!landMode){
@@ -1302,6 +1319,7 @@ function moveTouchOrbit(){
   }
 }
 canvas.onpointerdown=e=>{
+  if(decorTool)decorCursor=world(e.clientX,e.clientY);
   followF1();
   if((skipping&&e.button!==2)||(e.button!==0&&e.button!==2&&e.button!==1)||pointers.size>=2)return;
   clearSignalHover();
@@ -1322,6 +1340,7 @@ canvas.onpointerdown=e=>{
   }
 };
 canvas.onpointermove=e=>{
+  if(decorTool)decorCursor=world(e.clientX,e.clientY);
   const p=pointers.get(e.pointerId);
   if(!p){
     if(e.pointerType!=='touch')updateSignalHover(e.clientX,e.clientY);
@@ -1370,6 +1389,7 @@ canvas.onpointermove=e=>{
   }
 };
 canvas.onpointerup=e=>{
+  if(e.pointerType==='touch')decorCursor=null;
   const p=pointers.get(e.pointerId);if(!p)return;
   pointers.delete(e.pointerId);
   if(multiGesture||mouseChord){if(!pointers.size){multiGesture=false;pinch=null;mouseChord=false;}roadDrag=null;lotDrag=null;return;}
@@ -1387,8 +1407,9 @@ canvas.onpointerup=e=>{
   }
   if(!dragged&&e.button===0&&!p.pan&&!p.rotate)place(e.clientX,e.clientY);
 };
-canvas.onpointerleave=clearSignalHover;
+canvas.onpointerleave=()=>{decorCursor=null;clearSignalHover();};
 canvas.onpointercancel=e=>{
+  if(e.pointerType==='touch')decorCursor=null;
   clearSignalHover();pointers.delete(e.pointerId);dragged=true;roadDrag=null;lotDrag=null;decorDrag=null;decorDestination=null;if(lotMode&&!lotLocked)lotPreview=null;
   if(!confirmation){anchor=hover=preview=null;}
   if(!pointers.size){multiGesture=false;pinch=null;mouseChord=false;}
@@ -1463,7 +1484,7 @@ function collectCars(v,now){
   const draw=(x,y,a,color,id=0,kind=0,air=null,roadHeight=0)=>{
     if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(a))return;
     const p=pose(id,x,y,a,kind,color,now,drawnPose,roadHeight);
-    if(air||inView(p.x,p.y))cars.push({x:p.x,y:p.y,angle:p.angle,color:vehicleDisplayColor(color),air,id,roadHeight:p.roadHeight});
+    if(air||inView(p.x,p.y))cars.push({x:p.x,y:p.y,angle:p.angle,color:vehicleDisplayColor(F1_COLORS[activeF1.get(id)]||color),f1:activeF1.has(id),air,id,roadHeight:p.roadHeight});
   };
   for(const l of map.lots){
     const p=parkingViews.get(l.id);if(!p||!inView(l.x,l.y,Math.hypot(CATALOG[l.key].plotWidth,CATALOG[l.key].plotHeight)/2+2))continue;
@@ -1485,7 +1506,7 @@ function collectCars(v,now){
 office.connect({
  followF1,
  decorSnap(s){decorSnap=!!s;},
- decorTool(t,k,s){if(!ready||staged||skipping||!hasDecoration(k))return false;setMode('');decorTool=t;decorKind=k;decorSnap=!!s;hint.hidden=false;hint.textContent=t==='landscapeSelect'?'แตะของตกแต่งเพื่อเลือก · หมุน ย้าย หรือลบ':t==='eraseTree'?'แตะต้นไม้หรือของตกแต่งเพื่อลบ':t.startsWith('tree:')?'แตะเพื่อวาง · R หมุน 90°':'ลากเพื่อปลูกต้นไม้';return true;},
+ decorTool(t,k,s){if(!ready||staged||skipping||!hasDecoration(k))return false;setMode('');decorTool=t;decorKind=k;decorCursor=world(innerWidth/2,innerHeight/2);decorSnap=!!s;hint.hidden=false;hint.textContent=t==='landscapeSelect'?'แตะของตกแต่งเพื่อเลือก · หมุน ย้าย หรือลบ':t==='eraseTree'?'แตะต้นไม้หรือของตกแต่งเพื่อลบ':t.startsWith('tree:')?'แตะเพื่อวาง · R หมุน 90°':'ลากเพื่อปลูกต้นไม้';return true;},
  trafficHeat(visible){heatVisible=!!visible;heatEdges.clear();engine.send({type:"trafficHeat",visible:heatVisible});return true;},
  select(t){if(t!=='hand'&&(!ready||staged||skipping))return false;if(['small','medium','large'].includes(t)){selectLane(t);setMode('build');return true;}if(CATALOG[t]&&!retiredKind(CATALOG[t].kind)){setMode('lot');lotKey=t;hint.textContent=CATALOG[t].name+' · แตะพื้นที่ริมถนน';return true;}if(t==='move'){setMode('');movePick=true;return true;}if(t==='erase'||t==='eraseRoad'){setMode('erase');return true;}if(t==='hand'){setMode('');return true;}return false;},
  moveBuilding(id){const l=map.lots.find(b=>b.id===id);if(!l||retiredKind(CATALOG[l.key]?.kind)||!ready||staged||skipping)return;showQuick({lots:[l]}, {x:l.x,y:l.y});quickMove.click();get('inspector').classList.add('hidden');},

@@ -8,7 +8,7 @@ import {fleetBatch,modelForColor} from '../render/fleet-selection.js?v=r44.19';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
 import {renderDistrict,markDirty} from '../render/district.js?v=r44.23';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r44.19';
-import {random,landscape,campusMesh,buildingLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r44.30';
+import {random,landscape,decorationPreviewMesh,campusMesh,buildingLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r44.31';
 import {signalVisualGroups} from './signal-visuals.js?v=r44.22';
 import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r44.19';
 
@@ -139,7 +139,7 @@ export function andaman(target,canvas=document.createElement('canvas')){
      this.count=data.indices.length;
    }};
  }
- const world=geometry();
+ const world=geometry(),ghost=geometry();let ghostKey="";
  // Keep one copy of each campus mesh on the GPU. Only transforms change on pan.
  const campusCache=new Map(),campuses=[];
  function loadCampuses(groups,level){
@@ -344,7 +344,7 @@ export function andaman(target,canvas=document.createElement('canvas')){
    G.drawElements(G.TRIANGLES,world.count,G.UNSIGNED_INT,0);
    drawCampuses(sun,6);
  }
- function frame(map,curves,v,center,pixelRatio,cars,edit,showGrid,signals,sites,details,showAI=true,minute=720,now=performance.now(),paused=false,reduceLights=false,flags=[]){
+ function frame(map,curves,v,center,pixelRatio,cars,edit,showGrid,signals,sites,details,showAI=true,minute=720,now=performance.now(),paused=false,reduceLights=false,flags=[],preview=[]){
    if(G.isContextLost())return;
    const {w,h,scale,tilt,yaw}=v;
    const ratio=Math.min(pixelRatio,Math.sqrt(3550000/(w*h)),limit/w,limit/h);
@@ -369,7 +369,9 @@ export function andaman(target,canvas=document.createElement('canvas')){
    // A district with only residential lights can reuse its daytime frame.
    const animate=shows&&campuses.some(b=>b.landmark||b.steam||b.motion&&(!b.neonOnly||(cycle[2]>.01&&!reduceLights)));
    const showChanged=(animate&&lastTick!==tick)||(shows&&wasReduced!==reduceLights);
-   if(cached===key&&!cars.length&&!moving&&!signalsChanged&&!moodDirty&&!showChanged)return;
+   const stamp=preview.map(d=>[d.kind,d.rotation,d.x,d.y].join(",")).join("|"),ghostChanged=stamp!==ghostKey;
+   if(ghostChanged){ghostKey=stamp;if(preview.length)ghost.load(decorationPreviewMesh(preview));}
+   if(!ghostChanged&&cached===key&&!cars.length&&!moving&&!signalsChanged&&!moodDirty&&!showChanged)return;
    lastTick=tick;wasReduced=reduceLights;
    const dirty=key!==cached;
    G.viewport(0,0,W,H);G.enable(G.DEPTH_TEST);
@@ -410,8 +412,8 @@ export function andaman(target,canvas=document.createElement('canvas')){
        const n=(vehicleDisplayColor(c.color)>>>0)||0xf5f0dbff;
        const depth=radius-(c.x-center.x)*alongX-(c.y-center.y)*alongY;
        const pixels=.56*focal*ratio/Math.max(.01,depth);
-       const kind=vehicleVisualKind(n);
-       let slot=c.waste?33:originalVehicle?fleetBatch(n,pixels,quality,cars.length):kind;
+       const kind=c.f1?2:vehicleVisualKind(n);
+       let slot=c.waste?33:kind===2?2:originalVehicle?fleetBatch(n,pixels,quality,cars.length):kind;
        if(!c.waste&&kind===0){
          const detailed=pixels>=(quality==='low'?36:quality==='veryHigh'?14:22);
          slot=pixels<5&&cars.length>150?0:(detailed?3:13)+modelForColor(n);
@@ -454,6 +456,12 @@ export function andaman(target,canvas=document.createElement('canvas')){
      }
    }
    if(shows)drawShows(v,center,W,H,ratio,cycle[2],reduceLights);
+   if(preview.length&&ghost.count){
+     G.useProgram(scene.p);G.uniform1i(scene.pass,0);
+     G.enable(G.BLEND);G.blendColor(0,0,0,.74);G.blendFunc(G.CONSTANT_ALPHA,G.ONE_MINUS_CONSTANT_ALPHA);
+     G.bindVertexArray(ghost.vao);G.drawElements(G.TRIANGLES,ghost.count,G.UNSIGNED_INT,0);
+     G.disable(G.BLEND);
+   }
    if(showAI)drawAI(details,sites,v,center,W,H,ratio);
    if(first&&G.getError()!==G.NO_ERROR)throw Error('Scene render failed');
    first=false;

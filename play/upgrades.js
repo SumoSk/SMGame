@@ -55,9 +55,9 @@ export function fleet(d){
   // Honor the selected group before distributing its unused cars elsewhere.
   for(const overflow of [false,true]){
    if(!unassigned)break;
-   for(const c of d.people.values()){
+   for(const busy of [false,true])for(const c of d.people.values()){
     if(!unassigned)break;
-    offer(c,overflow);
+    if(!!c.flight===busy)offer(c,overflow);
    }
   }
  }

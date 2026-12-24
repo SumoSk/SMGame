@@ -1,6 +1,6 @@
 import {ensureCityGates} from './city-gate.js?v=r44.19';
 import {sampleTrafficHeat} from './traffic-heat.js?v=r44.19';
-import {smartSignal,signalList,syncSignals,changeSignal,controlSM1Signal,signalTimingTick} from './upgrades.js?v=r44.22';
+import {smartSignal,signalList,syncSignals,changeSignal,controlSM1Signal,signalTimingTick} from './upgrades.js?v=r44.31';
 import {packCity} from './cloud-codec.js?v=r44.19';
 // Play uses the same simulation as LAB. Only this entry point runs city management.
 import {createCoreRuntime} from '../core/worker-runtime.js?v=r44.27';
@@ -10,7 +10,7 @@ import {PHASE,PATH_STATE,alignSavedQueues} from '../core/traffic-kernel.js?v=r44
 import {removeBuildingPortal} from '../core/road-network.js?v=r44.26';
 import {repairFrontages,repairRoutes,relocateLot} from './frontage-repair.js?v=r44.27';
 import {writePlaySave,backupFrontages} from './local-save.js?v=r44.26';
-import {createManagement} from './management.js?v=r44.29';
+import {createManagement} from './management.js?v=r44.31';
 import {zoningError} from './buildings.js?v=r44.27';
 import {quote,purchase} from './city-rules.js?v=r44.19';
 
@@ -125,6 +125,15 @@ function emit(msg,transfer){
  if(msg.type==='frame'){
   publishHeat();
   seconds=msg.nowSeconds;
+  // Carry the assigned upgrade independently of the base paint in the render packet.
+  const f1=[];
+  for(const t of parking.trips.values()){
+    const r=t.resident;
+    if(!r||r.tourist)continue;
+    const tech=r.tech||city?.data.people.get(r.cityId)?.tech;
+    if(tech)f1.push([t.agent,tech]);
+  }
+  msg.f1=f1;
   const s=core.soa,ids=new Uint32Array(msg.count);
   for(let i=0,k=0;i<s.highWater&&k<msg.count;i++)
    if(s.active[i]&&s.phase[i]===PHASE.DRIVING&&s.laneId[i]>=0)ids[k++]=s.agentId[i];
