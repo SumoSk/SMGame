@@ -1,7 +1,8 @@
 /*! SMCITY by sumoskb | Copyright (c) 2026 sumoskb. All rights reserved. Unauthorized copying prohibited. See LICENSE. Source provenance: SM-1554c9b9ab581f2e */
 import {PHASE,PATH_STATE,LANE_SIGNAL,resolveLaneSignal,checkMultiLaneDownstreamSpace,getMaxBrakingSpeed,BASE_BRAKING,CAR_LENGTH,CAR_MIN_GAP,freeVehicleSlot,selectOptimalLaneBackward} from './traffic-kernel.js?v=r44.19';
 import {LANE_KIND} from './road-network.js?v=r44.19';
-import {createPathfinderWorkspace,findLeaderOccBucketed} from './perf-index.js?v=r44.19';
+const passGap={};
+import {createPathfinderWorkspace,findLeaderOccBucketed,queryNeighborsAtSBucketed} from './perf-index.js?v=r44.19';
 import {createTrafficFlowTracker,recordEdgeFlowSample,refreshTrafficFlowMetrics,evaluateDynamicRerouteForVehicle,findDynamicRoute} from './dynamic-routing.js?v=r44.19';
 import {createLaneIntelligenceState,planDesiredLaneCS2,evaluateMOBILLaneChange,computeZipperYieldSpeed} from './lane-intelligence.js?v=r44.19';
 import {createDeadlockGuard,clearVehicleBlocker,setVehicleBlocker,checkJunctionConflictMultiWord,checkBoxClearance,scanAndBreakDeadlockCycles,isBoxClearanceRelaxed,BLOCKER_REASON} from './deadlock-guard.js?v=r44.19';
@@ -53,6 +54,21 @@ export function createLiveIntelligence(){
           const dest=k===p.length-1?net.portals.get(soa.toPortalId[i]):null;
           const atCurb=dest&&dest.entryGroupId===l.groupId&&l.id===dest.entryLaneId;
           const next=p[k+1],correct=next!==undefined&&l.outgoingByTargetGroup.has(next);
+          // Smart F1 can pass a slow queue only with a compatible onward lane.
+          if(soa.speedMul[i]>=3&&soa.canOvertake[i]&&correct&&l.length-soa.s[i]>6&&soa.primaryOcc[i]>=0){
+            const lead=findLeaderOccBucketed(pool,net.bucketTable,soa.primaryOcc[i]);
+            if(lead>=0&&pool.occS[lead]-soa.s[i]<7&&soa.speed[pool.occVehicle[lead]]<l.speedLimit*1.5){
+              let pick=-1,best=pool.occS[lead]+.8;
+              for(const id of [l.leftLaneId,l.rightLaneId]){
+                const a=net.lanes[id];
+                if(!a||a.length-soa.s[i]<6||!a.outgoingByTargetGroup.has(next))continue;
+                queryNeighborsAtSBucketed(pool,net.bucketTable,id,soa.s[i],passGap);
+                const end=passGap.frontOcc<0?a.length:pool.occS[passGap.frontOcc];
+                if(end>best){best=end;pick=id;}
+              }
+              if(pick>=0){urgency[i]=0;return pick;}
+            }
+          }
           if(atCurb||(correct&&(l.length-soa.s[i]<6||soa.speed[i]<=.8))){
             urgency[i]=0;li.mergeIntentLane[i]=-1;li.mergeIntentUrgency[i]=0;return -1;
           }

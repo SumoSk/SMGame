@@ -219,6 +219,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
  let demandCache=null,nextDemand=-Infinity;
  // A parked car keeps its driver's bay and livery across reloads and day skips.
  function paintFleet(){
+  parking.syncFleet?.(people);
   const claimed=parking.capture().claimed,held=new Set(),missing=[];
   for(const c of people.values()){
    if(c.tourist||c.flight)continue;

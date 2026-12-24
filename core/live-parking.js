@@ -91,20 +91,20 @@ export function createLiveParking(intel,journeyResult=null){
  // Trips above the road still require a real route and an exclusive destination bay.
  // No lane or road slot is allocated for them.
  const airborne=new Set();
- function takeOff(t,src,dst,path){
-  const a=src.bays[t.fromBay],b=dst.bays[mgr.resBayIdx[t.destSlot]];
+ function takeOff(t,src,dst,path,origin=null){
+  const a=origin||src.bays[t.fromBay],b=dst.bays[mgr.resBayIdx[t.destSlot]];
   const points=[{x:a.x,y:a.y,s:0}];
   const add=p=>{
    const last=points[points.length-1],ds=Math.hypot(last.x-p.x,last.y-p.y);
    if(ds>1e-6)points.push({x:p.x,y:p.y,s:last.s+ds});
   };
   if(t.resident.tech==='fly'){
-   const net=rt.getNet();add(bound(t.from));
+   const net=rt.getNet();if(!origin)add(bound(t.from));
    for(let i=0;i<path.length-1;i++)add(net.nodes.get(net.edgeGroups[path[i]].toNodeId));
    add(bound(t.to));
   }
   add(b);
-  src.bayState[t.fromBay]=BAY_STATE.FREE;src.occupiedCount--;src.freeCount++;src.bayColors[t.fromBay]=0;
+  if(!origin){src.bayState[t.fromBay]=BAY_STATE.FREE;src.occupiedCount--;src.freeCount++;src.bayColors[t.fromBay]=0;}
   travel.begin(t);t.state='air';t.air={points,start:elapsed,segment:1,duration:t.resident.tech==='warp'?20:6+points.at(-1).s/2.6};
   airborne.add(t);
  }
@@ -334,6 +334,49 @@ export function createLiveParking(intel,journeyResult=null){
   updateBarriers();
  }
  function rebase(f){if(f.plot){f.bays=buildBays(f.plot,rt.getNet());return;}const q=geometry(f.id);if(Math.hypot(q.x-f.x,q.y-f.y)<.001&&Math.abs(q.heading-f.heading)<.001)return;const d=q.heading-f.heading,cs=Math.cos(d),sn=Math.sin(d);for(const b of f.bays){const x=b.x-f.x,y=b.y-f.y;b.x=q.x+cs*x-sn*y;b.y=q.y+sn*x+cs*y;b.angle+=d;}f.x=q.x;f.y=q.y;f.heading=q.heading;}
+ // Reconcile purchased upgrades with the live trip and its existing reservation.
+ function syncFleet(people){
+  const s=rt?.soa;if(!s)return;
+  const slots=new Map();
+  for(let i=0;i<s.highWater;i++)if(s.active[i]&&s.phase[i]===PHASE.DRIVING)slots.set(s.agentId[i],i);
+  for(const t of trips.values()){
+   const r=t.resident;if(!r||r.tourist||r.gateEntry||r.gateOut)continue;
+   const tech=people.get(r.cityId)?.tech;
+   if(!F1_COLORS[tech]||t.state==='air'||t.state==='parking')continue;
+   const air=tech==='warp'||tech==='fly',i=slots.get(t.agent);
+   if(t.state==='road'&&i==null)continue;
+   if(air){
+    if(t.state==='departing'){t.pendingAir=tech;continue;}
+    const src=lots.get(t.from),dst=lots.get(t.to),net=rt.getNet();
+    if(!src||!dst?.bays[mgr.resBayIdx[t.destSlot]]||dst.bayOwnerSlot[mgr.resBayIdx[t.destSlot]]!==t.destSlot)continue;
+    let origin=null,path=[];
+    if(t.state==='queued'){
+     const q=departures.get(t.from),idx=q?.indexOf(t)??-1;
+     if(idx<0)continue;
+     if(tech==='fly'){
+      const a=bound(t.from),b=bound(t.to);
+      if(!a||!b||!(path=intel.route(a,b,t.agent,false)))continue;
+     }
+     q.splice(idx,1);claimed.delete(key(t.from,t.fromBay));
+    }else if(t.state==='road'){
+     const lane=net.lanes[s.laneId[i]];if(!lane?.curve)continue;
+     if(tech==='fly'){
+      if(!bound(t.to)||!s.groupPaths[i])continue;
+      path=s.groupPaths[i].slice(s.groupPathIdx[i]);
+      if(!Array.from(path).every(g=>net.nodes.has(net.edgeGroups[g]?.toNodeId)))continue;
+     }
+     origin=evalCurve(lane.curve,s.s[i],{dx:1,dy:0});
+     freeVehicleSlot(s,rt.pool,net,i);
+    }else continue;
+    r.tech=tech;t.colorRGBA=F1_COLORS[tech];delete t.pendingAir;
+    takeOff(t,src,dst,path,origin);
+   }else{
+    r.tech=tech;t.colorRGBA=F1_COLORS[tech];
+    if(t.state==='road'){s.speedMul[i]=3;s.canOvertake[i]=tech==='smart'?1:0;s.colorRGBA[i]=t.colorRGBA;}
+    if(t.state==='queued')lots.get(t.from).bayColors[t.fromBay]=t.colorRGBA;
+   }
+  }
+ }
  function startDepartures(){
   for(const [id,q] of departures){const f=lots.get(id);if(!q.length)continue;
    const candidates=q.slice(0,12).map((t,i)=>({i,bay:t.fromBay,d:f.bays[t.fromBay]?.outbound?.length??Infinity}));
@@ -346,7 +389,7 @@ export function createLiveParking(intel,journeyResult=null){
    q.splice(index,1);t.sourceSlot=s;t.state='departing';travel.begin(t);sourceBySlot.set(s,t);event('LEAVING BAY',t);
   }
  }
- const failed=[];
+ const failed=[],pendingLift=new Map();
  const plugin={
   onNetworkRebuilt(net,old,r){rt=r;
    for(const t of trips.values()){
@@ -363,6 +406,7 @@ export function createLiveParking(intel,journeyResult=null){
     const list=barriers.get(r.soa.laneId[i]);if(list)for(const b of list){const pos=r.soa.s[i];if(applies(i,b,pos))z=Math.min(z,getMaxBrakingSpeed(BASE_BRAKING*Math.max(.1,r.soa.speedMul[i]||1),Math.max(0,b.stopS-pos),0,dt+.25));}return z;};},
   onPreStep(dt,frame,now,r,motionDt=dt){
    rt=r;
+   if(pendingLift.size){syncFleet(pendingLift);pendingLift.clear();}
    commute(dt);if(airborne.size)for(const t of airborne)if(elapsed>=t.air.start+t.air.duration)land(t);startDepartures();updateExitGrants();updateBarriers();
    stepParkingMicroSim(mgr,motionDt,{
     getTripGen:s=>gen[s],canApproachExit:(s,id)=>canMerge(id,s),
@@ -376,7 +420,7 @@ export function createLiveParking(intel,journeyResult=null){
      if(!tryExitPortal(r.soa,r.pool,r.getNet(),road)){freeVehicleSlot(r.soa,r.pool,r.getNet(),road);return false;}
      if(daily){const p=bound(id);queryNeighborsAtSBucketed(r.pool,r.getNet().bucketTable,p.exitLaneId,p.exitS+.001,neighbors);const front=neighbors.frontOcc;const gap=front<0?Infinity:r.pool.occS[front]-p.exitS-CAR_LENGTH-CAR_MIN_GAP;
       r.soa.speed[road]=Math.min(1.1,Math.max(0,mgr.lotSpeed[s]),getMaxBrakingSpeed(BASE_BRAKING,gap,front<0?0:r.soa.speed[r.pool.occVehicle[front]],.35));}
-     exitGrants.delete(id);exitWait.delete(id);sourceBySlot.delete(s);claimed.delete(key(id,t.fromBay));t.sourceSlot=-1;t.state='road';recycle(s);event('ROAD MERGE',t);return true;
+     exitGrants.delete(id);exitWait.delete(id);sourceBySlot.delete(s);claimed.delete(key(id,t.fromBay));t.sourceSlot=-1;t.state='road';if(t.pendingAir)pendingLift.set(t.resident.cityId,{tech:t.pendingAir});recycle(s);event('ROAD MERGE',t);return true;
     },
     onParked:(s,id,b)=>{const t=destBySlot.get(s);if(t){trips.delete(t.agent);destBySlot.delete(s);arrived++;lots.get(id).bayColors[b]=t.colorRGBA;
       if(t.resident){
@@ -497,5 +541,5 @@ export function createLiveParking(intel,journeyResult=null){
     start:elapsed-3*pos.altitude,segment:1,duration:6+d/2.6};
   }
  }
- return {relocate,roadPath,capture,restore,paintBay,travelReport:travel.report,setTravelOffset:travel.setOffset,setElapsed:v=>{elapsed=Math.max(0,Number(v)||0);nextStart=elapsed;},setCommute:(v,mode=false)=>{running=!!v;daily=!!mode;for(const f of lots.values())f.parallelExit=daily&&!!f.plot;},rests,mgr,lots,trips,plugin,add,remove,removeMany,dispatch,snapshot,moving};
+ return {syncFleet,relocate,roadPath,capture,restore,paintBay,travelReport:travel.report,setTravelOffset:travel.setOffset,setElapsed:v=>{elapsed=Math.max(0,Number(v)||0);nextStart=elapsed;},setCommute:(v,mode=false)=>{running=!!v;daily=!!mode;for(const f of lots.values())f.parallelExit=daily&&!!f.plot;},rests,mgr,lots,trips,plugin,add,remove,removeMany,dispatch,snapshot,moving};
 }
