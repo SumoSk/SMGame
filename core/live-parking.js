@@ -9,6 +9,8 @@ import {evalCurve} from './math-curves.js?v=r44.19';
 import {queryNeighborsAtSBucketed} from './perf-index.js?v=r44.19';
 import {CAR_LENGTH,CAR_MIN_GAP,BASE_BRAKING,getBrakingDistance,getMaxBrakingSpeed,tryExitPortal,freeVehicleSlot,PHASE} from './traffic-kernel.js?v=r44.27';
 
+const FLIGHT_LIFT=1.5,FLIGHT_SPEED=5.2;
+const flightTime=distance=>2*FLIGHT_LIFT+distance/FLIGHT_SPEED;
 const VEHICLE_PALETTE=[0xf5f0dbff,0xe56447ff,0x408cc7ff,0xe4ab47ff,0xced7dbff,0x426173ff,0x9a5449ff,0xedeee6ff,0xb40830ff,0x254ac8ff,0x00a887ff,0xe35491ff,0x9225c8ff,0x262936ff,0xff7031ff,0x9cce35ff,0x0095acff,0xc69a66ff,0x676f84ff,0x4b227cff,0x156244ff,0x9ad9feff,0xffc04aff,0xf63f51ff,0x202d58ff,0xed9bc8ff,0x674434ff,0x70dfbeff,0xa6a2ebff,0x7e192bff,0xffffffff,0x749152ff];
 // Stable across parking bays, trips and saves. Special vehicles keep their own paint.
 const residentPaint=id=>VEHICLE_PALETTE[Math.imul(id,0x9e3779b1)>>>27];
@@ -105,17 +107,17 @@ export function createLiveParking(intel,journeyResult=null){
   }
   add(b);
   if(!origin){src.bayState[t.fromBay]=BAY_STATE.FREE;src.occupiedCount--;src.freeCount++;src.bayColors[t.fromBay]=0;}
-  travel.begin(t);t.state='air';t.air={points,start:elapsed,segment:1,duration:t.resident.tech==='warp'?20:6+points.at(-1).s/2.6};
+  travel.begin(t);t.state='air';t.air={points,start:elapsed,segment:1,flightSpeed:FLIGHT_SPEED,duration:t.resident.tech==='warp'?20:flightTime(points.at(-1).s)};
   airborne.add(t);
  }
  function airPose(t){
   const {points,start,duration}=t.air,warp=t.resident.tech==='warp';
   const fraction=Math.max(0,Math.min(1,(elapsed-start)/duration));
-  const s=warp?0:Math.max(0,Math.min(1,(elapsed-start-3)/(duration-6)))*points.at(-1).s;
+  const s=warp?0:Math.max(0,Math.min(1,(elapsed-start-FLIGHT_LIFT)/Math.max(1e-6,duration-2*FLIGHT_LIFT)))*points.at(-1).s;
   while(t.air.segment<points.length-1&&s>points[t.air.segment].s)t.air.segment++;
   const a=points[t.air.segment-1],b=points[t.air.segment]||a,k=(s-a.s)/(b.s-a.s||1);
   return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,angle:Math.atan2(b.y-a.y,b.x-a.x),agent:t.agent,
-   colorRGBA:t.colorRGBA,facility:t.from,air:warp?'warp':'fly',fraction,altitude:warp?0:Math.max(0,Math.min(1,(elapsed-start)/3,(start+duration-elapsed)/3))};
+   colorRGBA:t.colorRGBA,facility:t.from,air:warp?'warp':'fly',fraction,altitude:warp?0:Math.max(0,Math.min(1,(elapsed-start)/FLIGHT_LIFT,(start+duration-elapsed)/FLIGHT_LIFT))};
  }
  function land(t){
   const f=lots.get(t.to),s=t.destSlot,b=mgr.resBayIdx[s];
@@ -499,6 +501,12 @@ export function createLiveParking(intel,journeyResult=null){
   gen.set(s.gen);Object.assign(evictionReasons,s.evictionReasons);
   ({serial,issued,arrived,evicted,lost,arrivalWrong,arrivalChanging,arrivalOffset,arrivalFast,peak,
    running,daily,elapsed,returned,nextStart,homeCursor}=s);
+  for(const t of airborne){
+   const a=t.air;
+   if(t.resident?.tech!=='fly'||!a||a.flightSpeed===FLIGHT_SPEED)continue;
+   const progress=(elapsed-a.start)/a.duration;
+   a.duration=flightTime(a.points.at(-1).s);a.start=elapsed-progress*a.duration;a.flightSpeed=FLIGHT_SPEED;
+  }
   travel.restore(s);
  }
  function paintBay(id,bay,tech,cityId){
@@ -538,7 +546,7 @@ export function createLiveParking(intel,journeyResult=null){
    const pos=airPose(t),bay=f.bays[mgr.resBayIdx[t.destSlot]];
    const d=Math.max(.001,Math.hypot(bay.x-pos.x,bay.y-pos.y));
    t.air={points:[{x:pos.x,y:pos.y,s:0},{x:bay.x,y:bay.y,s:d}],
-    start:elapsed-3*pos.altitude,segment:1,duration:6+d/2.6};
+    start:elapsed-FLIGHT_LIFT*pos.altitude,segment:1,flightSpeed:FLIGHT_SPEED,duration:flightTime(d)};
   }
  }
  return {syncFleet,relocate,roadPath,capture,restore,paintBay,travelReport:travel.report,setTravelOffset:travel.setOffset,setElapsed:v=>{elapsed=Math.max(0,Number(v)||0);nextStart=elapsed;},setCommute:(v,mode=false)=>{running=!!v;daily=!!mode;for(const f of lots.values())f.parallelExit=daily&&!!f.plot;},rests,mgr,lots,trips,plugin,add,remove,removeMany,dispatch,snapshot,moving};
