@@ -107,7 +107,7 @@ export function createLiveParking(intel,journeyResult=null){
   }
   add(b);
   if(!origin){src.bayState[t.fromBay]=BAY_STATE.FREE;src.occupiedCount--;src.freeCount++;src.bayColors[t.fromBay]=0;}
-  travel.begin(t);t.state='air';t.air={points,start:elapsed,segment:1,flightSpeed:FLIGHT_SPEED,duration:t.resident.tech==='warp'?20:flightTime(points.at(-1).s)};
+  travel.begin(t);t.state='air';t.air={points,start:elapsed,segment:1,flightSpeed:FLIGHT_SPEED,duration:t.resident.tech==='warp'?32:flightTime(points.at(-1).s)};
   airborne.add(t);
  }
  function airPose(t){
