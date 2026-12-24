@@ -3,15 +3,15 @@ import {sampleTrafficHeat} from './traffic-heat.js?v=r44.19';
 import {smartSignal,signalList,syncSignals,changeSignal,controlSM1Signal,signalTimingTick} from './upgrades.js?v=r44.22';
 import {packCity} from './cloud-codec.js?v=r44.19';
 // Play uses the same simulation as LAB. Only this entry point runs city management.
-import {createCoreRuntime} from '../core/worker-runtime.js?v=r44.26';
+import {createCoreRuntime} from '../core/worker-runtime.js?v=r44.27';
 import {createLiveIntelligence} from '../core/live-intelligence.js?v=r44.19';
-import {createLiveParking} from '../core/live-parking.js?v=r44.26';
-import {PHASE,PATH_STATE} from '../core/traffic-kernel.js?v=r44.26';
+import {createLiveParking} from '../core/live-parking.js?v=r44.27';
+import {PHASE,PATH_STATE,alignSavedQueues} from '../core/traffic-kernel.js?v=r44.27';
 import {removeBuildingPortal} from '../core/road-network.js?v=r44.26';
-import {repairFrontages,repairRoutes} from './frontage-repair.js?v=r44.26';
+import {repairFrontages,repairRoutes,relocateLot} from './frontage-repair.js?v=r44.27';
 import {writePlaySave,backupFrontages} from './local-save.js?v=r44.26';
 import {createManagement} from './management.js?v=r44.22';
-import {zoningError} from './buildings.js?v=r44.26';
+import {zoningError} from './buildings.js?v=r44.27';
 import {quote,purchase} from './city-rules.js?v=r44.19';
 
 let city,seconds=0,lastView=-Infinity,lastLevel=0,lastLedgerHour=-1;
@@ -104,8 +104,12 @@ function edit(m){
  if(m.action?.move){
   const l=m.action.move,f=parking.lots.get(l.id);
   if(!f?.plot||f.plot.key!==l.key||f.capacity!==l.capacity){post({type:'refused',error:'ไม่พบอาคารเดิม'});return;}
-  if(f.reservedCount||f.movingSlots.length||[...parking.trips.values()].some(t=>t.from===l.id||t.to===l.id||t.resident?.home===l.id)){post({type:'refused',error:'ยังมีรถเดินทางเกี่ยวข้องกับอาคารนี้ · รอให้จอดเสร็จก่อนย้าย'});return;}
-  f.plot={...f.plot,...l};
+  if(m.ops.length>2){
+   // Legacy saves can defer a road compaction until their first edit.
+   core.handleMessage({...m,ops:m.ops.slice(0,-2)},()=>{});
+  }
+  if(!relocateLot(core,parking,l)){post({type:'refused',error:'ตำแหน่งใหม่ไม่มีทางเข้าออกที่เชื่อมกับถนน'});return;}
+  ready({type:'topologyReady',plotsOnly:m.ops.length===2},m);return;
  }
  const ids=m.ops.filter(o=>o.op==='removePortal'&&o.demolish).map(o=>o.portalId);
  if(ids.length){
@@ -157,6 +161,7 @@ self.onmessage=async({data:m})=>{
     city=createManagement(parking,s.map,seconds,s.management,onPayout,onMood);
     syncSignals(core.getNet(),city.data);
     repairRoutes(core,entries);
+    alignSavedQueues(s.traffic);
     post({type:'playRestored',stats:parking.snapshot({},cache),state:detail(),mood:status()});return;
    }
    case 'savePlay':{

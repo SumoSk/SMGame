@@ -1,9 +1,9 @@
 import {lotPortal} from './lot-access.js?v=r44.26';
-import {bindDriveways,LANE_KIND} from '../core/road-network.js?v=r44.26';
+import {bindDriveways,bindPortalsToCurbLanes,LANE_KIND} from '../core/road-network.js?v=r44.26';
 import {buildBays} from '../core/plots.js?v=r44.26';
 import {LOT_CAR_PHASE} from '../core/parking-sim.js?v=r44.19';
 import {findEdgeGroupRoute} from '../core/pathfinder.js?v=r44.19';
-import {freeVehicleSlot,PATH_STATE} from '../core/traffic-kernel.js?v=r44.26';
+import {freeVehicleSlot,PATH_STATE} from '../core/traffic-kernel.js?v=r44.27';
 
 // Plan on portal copies. Do not mutate the incoming snapshot until the
 // backup transaction commits. Road geometry and occupancy indices stay intact.
@@ -28,25 +28,7 @@ export async function repairFrontages(save,backup){
   p.access.queueVersion=2;
   net.portals.set(id,p);
   const f=parking.lots.get(id),next=buildBays(lot,net);
-  let tail=-1;
-  for(const slot of f.movingSlots){
-   const phase=mgr.lotPhase[slot],b=mgr.resBayIdx[slot];
-   if(phase===LOT_CAR_PHASE.EXIT_QUEUE)tail=0;
-   const dir=phase===LOT_CAR_PHASE.AISLE_IN?'inbound':phase===LOT_CAR_PHASE.AISLE_OUT?'outbound':null;
-   if(!dir)continue;
-   const length=f.bays[b][dir].length;
-   const span=next[b][dir].length;
-   let distance=Math.min(1,mgr.lotAisleS[slot]/Math.max(.001,length))*span;
-   // Outbound distances count back from a common merge. A shorter
-   // driveway must not compress followers into the preceding car.
-   if(dir==='outbound'&&distance<6){
-    distance=Math.min(span,Math.max(distance,tail+.86));
-    tail=distance;
-    mgr.lotSpeed[slot]=0;
-   }
-   mgr.lotAisleS[slot]=distance;
-  }
-  f.bays=next;
+  resizeAisles(mgr,f,next);
   parking.exitGrants.delete(id);
   parking.exitWait.delete(id);
  }
@@ -77,4 +59,45 @@ export function repairRoutes(core,entries){
   soa.pathState[i]=PATH_STATE.READY;
   soa.waitSeconds[i]=0;
  }
+}
+
+function resizeAisles(mgr,f,next){
+  let tail=-1;
+  for(const slot of f.movingSlots){
+   const phase=mgr.lotPhase[slot],b=mgr.resBayIdx[slot];
+   if(phase===LOT_CAR_PHASE.EXIT_QUEUE)tail=0;
+   const dir=phase===LOT_CAR_PHASE.AISLE_IN?'inbound':phase===LOT_CAR_PHASE.AISLE_OUT?'outbound':null;
+   if(!dir)continue;
+   const length=f.bays[b][dir].length;
+   const span=next[b][dir].length;
+   let distance=Math.min(1,mgr.lotAisleS[slot]/Math.max(.001,length))*span;
+   // Outbound distances count back from a common merge. A shorter
+   // driveway must not compress followers into the preceding car.
+   if(dir==='outbound'&&distance<6){
+    distance=Math.min(span,Math.max(distance,tail+.86));
+    tail=distance;
+    mgr.lotSpeed[slot]=0;
+   }
+   mgr.lotAisleS[slot]=distance;
+  }
+  f.bays=next;
+}
+
+// A relocation changes one portal only. Keep the lane graph, occupied
+// slots, reservations and all unrelated vehicle positions intact.
+export function relocateLot(core,parking,lot){
+ const net=core.getNet(),f=parking.lots.get(lot.id),op=lotPortal(lot);
+ const p={...net.portals.get(lot.id),x:op.x,y:op.y,access:op.access};
+ const preview={...net,portals:new Map([[lot.id,p]])};
+ bindPortalsToCurbLanes(preview);
+ if(p.entryLaneId<0||p.exitLaneId<0)return false;
+ const bays=buildBays(lot,preview);
+ if(bays.length!==f.bays.length)return false;
+ core.captureTraffic();
+ net.portals.set(lot.id,p);
+ f.plot={...lot};
+ resizeAisles(parking.mgr,f,bays);
+ parking.relocate(lot.id);
+ repairRoutes(core,new Set([lot.id]));
+ return true;
 }

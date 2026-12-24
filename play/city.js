@@ -21,17 +21,17 @@ import { createCoreBridge } from '../core/core-bridge.js?v=r44.19';
 import { mapOps } from '../render/scenarios.js?v=r44.19';
 import { markDirty } from '../render/district.js?v=r44.23';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=r44.26';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=r44.27';
 import {demolitionTarget,planDemolition} from './demolition.js?v=r44.19';
 import {lotRect,lotCorners} from './lot-access.js?v=r44.26';
 import {halfRoad} from '../core/plots.js?v=r44.26';
 import {buildStraightCurve,evalCurve} from '../core/math-curves.js?v=r44.19';
-import {signalSites,junctionArt} from '../render/intersection.js?v=r44.26';
+import {signalSites,junctionArt} from '../render/intersection.js?v=r44.27';
 
 import {CATALOG,lotSlots} from '../core/catalog.js?v=r44.19';
 import {point} from '../core/plots.js?v=r44.26';
 import {roadFootprints} from './grid.js?v=r44.19';
-import {planBuilding,lotPortal} from './buildings.js?v=r44.26';
+import {planBuilding,lotPortal} from './buildings.js?v=r44.27';
 import {takeCloudSave} from './local-save.js?v=r44.26';
 import {unpackCity} from './cloud-codec.js?v=r44.19';
 function labStorage(mode,blob){
@@ -603,7 +603,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=r44.26', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r44.27', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);

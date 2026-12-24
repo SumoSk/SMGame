@@ -3,7 +3,7 @@ import {homeAccess,frontageRuns} from './home-frontage.js?v=r44.19';
 import {CATALOG} from '../core/catalog.js?v=r44.19';
 import {halfRoad} from '../core/plots.js?v=r44.26';
 import {roadFootprints,plotTouchesRoad,frontageRow} from './grid.js?v=r44.19';
-import {onIsland} from './roads.js?v=r44.26';
+import {onIsland} from './roads.js?v=r44.27';
 
 import {lotRect,lotPortal,lotCorners,lotRoadOverlap,lotsOverlap} from './lot-access.js?v=r44.26';
 export {lotRect,lotPortal,roadEditLotError} from './lot-access.js?v=r44.26';

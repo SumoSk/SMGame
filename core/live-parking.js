@@ -7,7 +7,7 @@ import {dailyPlan,activityTargets,DAY_START} from './daily-routine.js?v=r44.19';
 import {FACILITY_KIND,BAY_STATE,LOT_CAR_PHASE,createParkingManager,registerParkingFacility,unregisterParkingFacility,seedOccupiedBay,claimOccupiedBay,canStartParkingExit,canStartParkingArrival,reserveBay,requestParkingExit,requestParkingAdmission,cancelParkingVehicle,stepParkingMicroSim,sampleLotVehiclePose} from './parking-sim.js?v=r44.19';
 import {evalCurve} from './math-curves.js?v=r44.19';
 import {queryNeighborsAtSBucketed} from './perf-index.js?v=r44.19';
-import {CAR_LENGTH,CAR_MIN_GAP,BASE_BRAKING,getBrakingDistance,getMaxBrakingSpeed,tryExitPortal,freeVehicleSlot,PHASE} from './traffic-kernel.js?v=r44.26';
+import {CAR_LENGTH,CAR_MIN_GAP,BASE_BRAKING,getBrakingDistance,getMaxBrakingSpeed,tryExitPortal,freeVehicleSlot,PHASE} from './traffic-kernel.js?v=r44.27';
 
 const VEHICLE_PALETTE=[0xf5f0dbff,0xe56447ff,0x408cc7ff,0xe4ab47ff,0xced7dbff,0x426173ff,0x9a5449ff,0xedeee6ff];
 const initialColor=(id,bay)=>VEHICLE_PALETTE[((bay*7+id)>>>0)%VEHICLE_PALETTE.length];
@@ -480,5 +480,18 @@ export function createLiveParking(intel,journeyResult=null){
   lanes.push(lane);
   return {lanes,from:from.exitS,to:to.entryS,length:Math.max(.1,lanes.slice(0,-1).reduce((s,l)=>s+l.length,0)+to.entryS-from.exitS)};
  }
- return {roadPath,capture,restore,paintBay,travelReport:travel.report,setTravelOffset:travel.setOffset,setElapsed:v=>{elapsed=Math.max(0,Number(v)||0);nextStart=elapsed;},setCommute:(v,mode=false)=>{running=!!v;daily=!!mode;for(const f of lots.values())f.parallelExit=daily&&!!f.plot;},rests,mgr,lots,trips,plugin,add,remove,removeMany,dispatch,snapshot,moving};
+ function relocate(id){
+  const f=lots.get(id);
+  Object.assign(f,geometry(id));
+  exitGrants.delete(id);exitWait.delete(id);
+  updateBarriers();
+  for(const t of airborne){
+   if(t.to!==id||t.resident.tech!=='fly')continue;
+   const pos=airPose(t),bay=f.bays[mgr.resBayIdx[t.destSlot]];
+   const d=Math.max(.001,Math.hypot(bay.x-pos.x,bay.y-pos.y));
+   t.air={points:[{x:pos.x,y:pos.y,s:0},{x:bay.x,y:bay.y,s:d}],
+    start:elapsed-3*pos.altitude,segment:1,duration:6+d/2.6};
+  }
+ }
+ return {relocate,roadPath,capture,restore,paintBay,travelReport:travel.report,setTravelOffset:travel.setOffset,setElapsed:v=>{elapsed=Math.max(0,Number(v)||0);nextStart=elapsed;},setCommute:(v,mode=false)=>{running=!!v;daily=!!mode;for(const f of lots.values())f.parallelExit=daily&&!!f.plot;},rests,mgr,lots,trips,plugin,add,remove,removeMany,dispatch,snapshot,moving};
 }

@@ -74,7 +74,12 @@ export function bendGuide(a,b,oa,ob,steps=24){
  const det=a.dx*b.dy-a.dy*b.dx;
  let cx=(p.x+q.x)/2,cy=(p.y+q.y)/2;
  if(Math.abs(det)>.001){
-  const t=((q.x-p.x)*b.dy-(q.y-p.y)*b.dx)/det;cx=p.x+a.dx*t;cy=p.y+a.dy*t;
+  const t=((q.x-p.x)*b.dy-(q.y-p.y)*b.dx)/det;
+  const u=((q.x-p.x)*a.dy-(q.y-p.y)*a.dx)/det;
+  // Near-parallel curbs of different widths can intersect far outside
+  // the bend. Use a straight taper unless both rays meet locally.
+  const reach=Math.max(a.r,b.r,Math.hypot(q.x-p.x,q.y-p.y))*1.5;
+  if(t<=0&&u<=0&&Math.max(-t,-u)<=reach){cx=p.x+a.dx*t;cy=p.y+a.dy*t;}
  }
  return Array.from({length:steps+1},(_,i)=>{
   const t=i/steps,u=1-t;return [u*u*p.x+2*u*t*cx+t*t*q.x,u*u*p.y+2*u*t*cy+t*t*q.y];

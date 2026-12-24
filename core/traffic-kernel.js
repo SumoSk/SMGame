@@ -794,7 +794,7 @@ export function evaluateVehicleSpeed(soa, pool, net, slot, simDt, simFrame, nowS
       }
 
       const stopLineDist = Math.max(0, accumDist - stopOffset(scanLane));
-      if (sig === LANE_SIGNAL.STOP || sig === LANE_SIGNAL.SAFE_STOP) {
+      if (sig === LANE_SIGNAL.STOP || (sig === LANE_SIGNAL.SAFE_STOP && !(hops===0&&clearingAmber(junc,nextLane,scanLane,soa.s[slot])))) {
         vLimit = Math.min(vLimit, getMaxBrakingSpeed(braking, stopLineDist, 0, safeTime));
         break;
       }
@@ -989,7 +989,13 @@ function bodiesTouch(a,b){
 }
 // Look through lane boundaries during COMMIT, not just the braking read.
 // Distances on successive lanes add. A short connector may not hold a car.
-function boundaryLimit(soa,pool,net,i,lane,proposed,space) {
+// A vehicle already beyond the line on its own ending phase may clear
+// the crossing while the other approaches still have a red signal.
+function clearingAmber(j,next,lane,s){
+ return j.state===TL_STATE.ENDING&&j.currentGroup===next.approachIndex&&
+   lane.kind===LANE_KIND.EDGE&&s>lane.length-stopOffset(lane)+.001;
+}
+function boundaryLimit(soa,pool,net,i,lane,proposed,space,hooks,now) {
   let base=lane.length, seg=lane, idx=soa.groupPathIdx[i];
   const path=soa.groupPaths[i],table=net.bucketTable;
   for(let hop=0; hop<4 && proposed>base-Math.max(space,STOP_LINE_OFFSET); hop++){
@@ -1006,8 +1012,18 @@ function boundaryLimit(soa,pool,net,i,lane,proposed,space) {
     }
     if(next.junctionIdx>=0 && proposed>base-stopOffset(seg)){
       const j=net.junctions[next.junctionIdx];
-      if(resolveLaneSignal(j,next.approachIndex)!==LANE_SIGNAL.GO ||
-          blocksEntry(soa,pool,net,next)) return Math.min(proposed,base-stopOffset(seg));
+      const line=base-stopOffset(seg),queued=table.laneOccCounts[id];
+      const amber=hop===0&&clearingAmber(j,next,seg,soa.s[i]);
+      if((!amber&&resolveLaneSignal(j,next.approachIndex)!==LANE_SIGNAL.GO)||
+         blocksEntry(soa,pool,net,next))return Math.min(proposed,line);
+      if(hop===0&&soa.s[i]<=line+.001){
+        const room=hooks?.boxOpen?hooks.boxOpen(i,next.nextLaneId,idx+1,now,queued)
+          :checkMultiLaneDownstreamSpace(soa,pool,net,i,next.nextLaneId,idx+1,queued);
+        if(!room)return Math.min(proposed,line);
+        // Reserve space beyond the far crosswalk for every car in the turn.
+        const tail=getLaneTailOccBucketed(table,next.nextLaneId);
+        if(tail>=0&&pool.occS[tail]<(queued+1)*space+STOP_LINE_OFFSET)return Math.min(proposed,line);
+      }
     }
     if(seg.kind!==LANE_KIND.EDGE)idx++;
     base+=next.length;seg=next;
@@ -1195,7 +1211,7 @@ export function stepTrafficKernelTwoPhase(soa, pool, net, pathQueue, simDt, simF
     }
 
     if (nextS>beforeS && nextS>beforeObj.length-Math.max(slotSpace,STOP_LINE_OFFSET)) {
-      const capped=boundaryLimit(soa,pool,net,i,beforeObj,nextS,slotSpace);
+      const capped=boundaryLimit(soa,pool,net,i,beforeObj,nextS,slotSpace,hooks,nowSeconds);
       if(capped<nextS){
         nextS=Math.max(beforeS,capped);
         if(nextS-beforeS<=1e-5)soa.speed[i]=0;
@@ -1317,7 +1333,8 @@ export function stepTrafficKernelTwoPhase(soa, pool, net, pathQueue, simDt, simF
 
       const nextLane = net.lanes[nextLaneId];
       if (nextLane.junctionIdx >= 0) {
-        const sigOk = resolveLaneSignal(net.junctions[nextLane.junctionIdx], nextLane.approachIndex) === LANE_SIGNAL.GO;
+        const junction=net.junctions[nextLane.junctionIdx];
+        const sigOk = resolveLaneSignal(junction,nextLane.approachIndex)===LANE_SIGNAL.GO || (curLaneId===beforeLane&&clearingAmber(junction,nextLane,laneObj,beforeS));
         let canCross = sigOk && !blocksEntry(soa, pool, net, nextLane);
         if (canCross) {
           const connQueued = table.laneOccCounts[nextLane.id];
@@ -1647,4 +1664,36 @@ export function packSignalFrame(net) {
     lightCode[i] = sig === LANE_SIGNAL.GO ? 2 : (sig === LANE_SIGNAL.SAFE_STOP ? 1 : 0);
   }
   return { nodeIds, activeEdgeIds, lightCode };
+}
+
+// Migrate old stopped queues as a unit, only where there is space.
+// Never pull a car back from a connector or through an occupied lane.
+export function alignSavedQueues({net,soa,pool}){
+ if(net.stopQueueVersion===1)return;
+ net.stopQueueVersion=1;
+ const table=net.bucketTable;
+ for(const j of net.junctions){
+  if(j.mode==='none')continue;
+  for(const group of j.approachGroupIds)for(const id of net.edgeGroups[group].lanes){
+   const lane=net.lanes[id],moves=[];
+   let limit=lane.length-stopOffset(lane);
+   for(let occ=getLaneTailOccBucketed(table,id);occ>=0;occ=findLeaderOccBucketed(pool,table,occ)){
+    if(pool.occLane[occ]!==id)break;
+    moves.push(occ);
+   }
+   const pending=[];
+   for(let n=moves.length-1;n>=0;n--){
+    const occ=moves[n],i=pool.occVehicle[occ];
+    if(pool.occS[occ]<=limit+.001)break;
+    if(limit<0||soa.speed[i]>.05||soa.primaryOcc[i]!==occ||soa.ghostOcc[i]>=0||
+       soa.changeFromLaneId[i]>=0||(!pending.length&&soa.groupPathIdx[i]+1>=soa.groupPaths[i]?.length)){
+     pending.length=0;break;
+    }
+    pending.push([i,occ,limit]);limit-=CAR_LENGTH+CAR_MIN_GAP;
+   }
+   for(const [i,occ,s] of pending.reverse()){
+    soa.s[i]=s;updateOccSBucketed(pool,table,occ,s);
+   }
+  }
+ }
 }

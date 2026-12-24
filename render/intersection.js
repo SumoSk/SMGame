@@ -1,5 +1,5 @@
 import {STOP_BAR_END} from '../core/road-network.js?v=r44.26';
-import {junctionArt as geometry} from './road-art.js?v=r44.26';
+import {junctionArt as geometry} from './road-art.js?v=r44.27';
 import {evalCurve} from '../core/math-curves.js?v=r44.19';
 import {roundaboutEdges} from '../core/roundabout.js?v=r44.22';
 

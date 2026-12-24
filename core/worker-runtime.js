@@ -31,7 +31,7 @@ import {
   remapVehiclesAfterNetworkEdit,
   writeDualViewRenderBuffer,
   packSignalFrame
-} from './traffic-kernel.js?v=r44.26';
+} from './traffic-kernel.js?v=r44.27';
 
 const BUFFER_BYTES = MAX_VEHICLES * RENDER_STRIDE_BYTES;
 

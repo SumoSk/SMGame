@@ -1,4 +1,4 @@
-import {junctionArt} from '../render/road-art.js?v=r44.26';
+import {junctionArt} from '../render/road-art.js?v=r44.27';
 import {buildArcTable,buildStraightCurve,evalCurve,projectPointOnCurve,segmentsDistance2D} from '../core/math-curves.js?v=r44.19';
 import {frontageRuns} from './home-frontage.js?v=r44.19';
 import {gridPoint,roadEnd,roadFootprints} from './grid.js?v=r44.19';
