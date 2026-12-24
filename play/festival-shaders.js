@@ -78,7 +78,67 @@ void main(){
    p+=vec3(angle.x,-angle.y,0.)*q.x+vec3(-angle.y*camera.z,-angle.x*camera.z,camera.w)*q.y;
    energy=.78+.22*lively*cos(beat*5.3+aux.y);
  }
- if(effect!=9&&effect!=10)p.xy=pose.xy+lot*p.xy;
+ if(effect>=15){
+   float size=.16;
+   vec3 right=vec3(angle.x,-angle.y,0.);
+   vec3 vertical=vec3(-angle.y*camera.z,-angle.x*camera.z,camera.w);
+   if(effect==15||effect==19){
+     float cycle=fract(t/5.+aux.x*.2);
+     float lift=2.8+1.4*fract(aux.x*.71+seed);
+     if(effect==19){
+       float age=cycle/.19-aux.y*.22;
+       p.z+=lift*(1.-pow(1.-clamp(age,0.,1.),2.));
+       energy=(1.-aux.y)*step(0.,age)*(1.-smoothstep(.92,1.,age));
+       size=.21-.1*aux.y;
+     }else{
+       float age=(cycle-.19)/.445-aux.z*.019;
+       float a=clamp(age,0.,1.);
+       float azimuth=aux.y*391.74+aux.x;
+       float h=aux.y*2.-1.;
+       vec3 dir=vec3(vec2(cos(azimuth),sin(azimuth))*sqrt(max(0.,1.-h*h)),h);
+       p+=dir*(1.-exp(-3.25*a))*(1.48+.67*fract(aux.x*.43+seed));
+       p.z+=lift-1.68*a*a;
+       energy=step(0.,age)*(1.-smoothstep(.32,1.,a))*(1.-aux.z*.22);
+       size=.205-.027*aux.z;
+       colour=mix(colour,vec3(1.),.86*(1.-smoothstep(0.,.14,a)));
+     }
+   }else if(effect==16){
+     float x=aux.x+uv.x*aux.y;
+     float band=floor(aux.z),halo=step(.2,fract(aux.z));
+     float jitter=sin(119.*x+floor(t*9.)+band*83.)*.16+cos(51.*x+floor(t*7.))*.09;
+     float arch=sin(x*3.141593);
+     p.x+=6.28*(x-.5);
+     p.y+=arch*(band-1.)*.53;
+     p.z+=arch*(.95+band*.43+jitter+.16*sin(t*3.+band));
+     p.xy=pose.xy+lot*p.xy;
+     p+=vertical*(uv.y-.5)*mix(.063,.38,halo);
+     energy=mix(.94,.29,halo)*(.77+.23*cos(t*4.+band));
+   }else if(effect==17){
+     float a=fract(t*.76+aux.y+aux.x*.21);
+     float theta=aux.x+t*.42;
+     float ht=aux.z==2.?1.05:1.65+.52*aux.z;
+     p.xy+=vec2(cos(theta),sin(theta))*(.12+a*(aux.z==2.?.82:1.19));
+     p.z+=4.*a*(1.-a)*ht-.17*a;
+     size=.14+.1*a;energy=.68+.26*a;
+   }else if(effect==18){
+     float theta=t*1.6+aux.x+aux.y*1.68;
+     p.xy+=vec2(cos(theta),sin(theta))*1.54;
+     p.z+=.7+.47*sin(theta*3.-t);
+     size=.18+.22*pow(aux.y,5.);energy=.42+.55*aux.y;
+   }else{
+     float a=fract(t*.58+aux.x);
+     float theta=aux.x*135.6+t*1.2;
+     p.xy+=vec2(cos(theta),sin(theta))*(.21+.57*a);
+     p.z+=a*(1.03+aux.y*1.6);
+     energy=sin(a*3.141593);size=.22;
+   }
+   energy*=mix(.38,1.,lively);
+   if(effect!=16){
+     p.xy=pose.xy+lot*p.xy;
+     p+=(right*(uv.x-.5)+vertical*(uv.y-.5))*max(size,2.8/screen.z);
+   }
+ }
+ if(effect!=9&&effect!=10&&effect<15)p.xy=pose.xy+lot*p.xy;
  vec2 v=view*(p.xy-camera.xy);
  float depth=screen.w/screen.z-v.y*camera.w-p.z*camera.z;
  vec2 xy=vec2(v.x,p.z*camera.w-v.y*camera.z);
@@ -95,6 +155,13 @@ flat in int effect;
 out vec4 frag;
 void main(){
  float night=show.z;
+ if(effect>=15){
+   vec2 q=(uv-.5)*2.;
+   float d=effect==16?abs(q.y):length(q);
+   float glow=1.-smoothstep(.0,1.,d);
+   float core=1.-smoothstep(.0,.31,d);
+   frag=vec4(colour+vec3(.42*core),energy*(glow*glow+.56*core));return;
+ }
  if(effect==14){
    vec2 q=(uv-.5)*2.;
    frag=vec4(colour,.42*energy*pow(max(0.,1.-dot(q,q)),2.));return;

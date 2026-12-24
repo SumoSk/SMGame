@@ -379,7 +379,7 @@ function graphicsFailed(error){
   graphicsMessage.textContent=graphicsEnglish()?'Cannot start WebGL 2.':'Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2';
   graphicsRetry.hidden=false;graphicsStatus.hidden=false;
 }
-import('./andaman.js?v=r44.29').then(({andaman})=>{
+import('./andaman.js?v=r44.30').then(({andaman})=>{
   const surface=document.createElement('canvas');
   function rebuild(){
     // Restoring the context invalidates every GPU handle, including cached buffers.

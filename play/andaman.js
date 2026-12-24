@@ -1,14 +1,14 @@
 import {roadCar} from '../render/road-cars.js?v=r44.29';
 import {cityDay,lightPainter} from '../render/city-day.js?v=r44.19';
 import {finishAtlas} from './venue-finishes.js?v=r44.19';
-import {showVertex,showFragment} from './festival-shaders.js?v=r44.19';
+import {showVertex,showFragment} from './festival-shaders.js?v=r44.30';
 import {signAtlas} from './city-venues.js?v=r44.19';
 import {vehicleVisualKind,vehicleDisplayColor} from '../core/vehicle-visuals.js?v=r44.19';
 import {fleetBatch,modelForColor} from '../render/fleet-selection.js?v=r44.19';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
 import {renderDistrict,markDirty} from '../render/district.js?v=r44.23';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r44.19';
-import {random,landscape,campusMesh,buildingLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r44.28';
+import {random,landscape,campusMesh,buildingLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r44.30';
 import {signalVisualGroups} from './signal-visuals.js?v=r44.22';
 import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r44.19';
 
@@ -157,7 +157,7 @@ export function andaman(target,canvas=document.createElement('canvas')){
          G.enableVertexAttribArray(4);G.vertexAttribPointer(4,4,G.FLOAT,false,16,0);G.vertexAttribDivisor(4,1);
          return mesh;
        }
-       batch={steam:key.startsWith('restaurant_')&&level>=2,neonOnly:key==='home_grand',mesh:stream(data),motion:stream(data.motion),rays:stream(data.rays),buffer,count:0};
+       batch={landmark:!!data.rays&&!data.motion&&!key.startsWith('restaurant_'),steam:key.startsWith('restaurant_')&&level>=2,neonOnly:key==='home_grand',mesh:stream(data),motion:stream(data.motion),rays:stream(data.rays),buffer,count:0};
        campusCache.set(id,batch);
      }
      batch.count=poses.length/4;
@@ -182,7 +182,7 @@ export function andaman(target,canvas=document.createElement('canvas')){
      }
    }
    draw('motion');
-   if(night>.01||campuses.some(b=>b.steam)){
+   if(night>.01||campuses.some(b=>b.steam||b.landmark)){
      G.depthMask(false);G.enable(G.BLEND);G.blendFunc(G.SRC_ALPHA,G.ONE);
      draw('rays');
      G.disable(G.BLEND);G.depthMask(true);
@@ -192,6 +192,7 @@ export function andaman(target,canvas=document.createElement('canvas')){
    if(!campuses.length)return;
    G.uniform1i(program.pass,pass);
    for(const {mesh,count} of campuses){
+     if(!mesh)continue;
      G.bindVertexArray(mesh.vao);
      G.drawElementsInstanced(G.TRIANGLES,mesh.count,G.UNSIGNED_INT,0,count);
    }
@@ -361,12 +362,12 @@ export function andaman(target,canvas=document.createElement('canvas')){
    paintOutages(flags);const cycle=cityDay(minute);
    const key=[center.x,center.y,yaw,tilt,scale,w,h,showGrid,v.perspective,...cycle].join('/');
    const signalsChanged=updateSignals(signals,sites,details);
-   const shows=campuses.some(b=>b.steam||b.motion||(b.rays&&cycle[2]>.01));
+   const shows=campuses.some(b=>b.landmark||b.steam||b.motion||(b.rays&&cycle[2]>.01));
    if(!paused&&lastShowTime!==null)elapsed+=Math.min(.1,Math.max(0,(now-lastShowTime)/1000));
    lastShowTime=now;
    const tick=Math.floor(elapsed*(quality==='low'?20:30));
    // A district with only residential lights can reuse its daytime frame.
-   const animate=shows&&campuses.some(b=>b.steam||b.motion&&(!b.neonOnly||(cycle[2]>.01&&!reduceLights)));
+   const animate=shows&&campuses.some(b=>b.landmark||b.steam||b.motion&&(!b.neonOnly||(cycle[2]>.01&&!reduceLights)));
    const showChanged=(animate&&lastTick!==tick)||(shows&&wasReduced!==reduceLights);
    if(cached===key&&!cars.length&&!moving&&!signalsChanged&&!moodDirty&&!showChanged)return;
    lastTick=tick;wasReduced=reduceLights;

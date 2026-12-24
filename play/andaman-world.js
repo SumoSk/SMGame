@@ -1,3 +1,4 @@
+import {landmarkShow} from './landmark-show.js?v=r44.30';
 import {parkingMedian} from '../render/parking-lot.js?v=r44.19';
 import {venues,drawVenue} from './city-venues.js?v=r44.19';
 import {isHighStreet} from './high-street.js?v=r44.19';
@@ -599,6 +600,10 @@ export function campusMesh(key,lod){
    if(lod>=2&&(t.kind==='restaurant'||animatedTrim))m.rays=new Mesh();
  }
  if(isFestival(CATALOG[key])){m.motion=new Mesh();m.rays=new Mesh()}
+ if(key==='home_mahanakhon'||(t.utility&&!t.starterTier)){
+   m.rays=new Mesh();landmarkShow(m.rays,key,lod);
+   if(key==='home_mahanakhon')return {...m.end(),rays:m.rays.end()};
+ }
  if(t.utility)utilityMesh(m,t,lod);else drawVenue(m,CATALOG[key],lod>=2,lod===3,shrub,tree,palm,random(1927),lod===0);
  return {...m.end(),motion:m.motion?.end(),rays:m.rays?.end()};
 }
@@ -652,7 +657,11 @@ function building(m,l,detail,close,instances,lod){
   drawVenue(m,t,lod>=2,lod===3,shrub,tree,palm,r,lod===0);return;
  }
  if(detail&&!t.compactCottage)frontageGarden(m,t,close);
- if(l.key==='home_mahanakhon'){mahanakhon(m,detail);return;}
+ if(l.key==='home_mahanakhon'){
+   mahanakhon(m,detail);
+   if(instances){if(!instances.has(l.key))instances.set(l.key,[]);instances.get(l.key).push(l.x,l.y,m.c,m.s);}
+   return;
+ }
  if(t.compactCottage){
    block(m,0,-.83,.015,2.13,1.04,2,r,k,detail);
    if(close)starterGarden(m,l,k);
@@ -1107,6 +1116,26 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
              b===1?0x8caa3f:0x50752e,b===0&&under()<.38?0xf78c7b:0);
          }
        }
+     }
+   }
+   // A second seeded layer keeps established groves and erased cells intact.
+   if(!map.roadLab){
+    const step=detail?1.62:radius<115?2.35:3.3;
+    const limit=detail?5200:6500;
+    let planted=0;
+    for(let i=Math.floor((cx-radius)/step);i<=(cx+radius)/step&&planted<limit;i++)
+     for(let j=Math.floor((cy-radius)/step);j<=(cy+radius)/step&&planted<limit;j++){
+      const r=random(seedAt(i,j)^0x51ab99);r();r();
+      const x=(i+.08+r()*.84)*step,y=(j+.08+r()*.84)*step;
+      const patch=.68+.19*sin(.18*x+.16*y)+.17*cos(.23*y-.12*x);
+      if(r()>patch||occupied.has(tile(x,y))||hidden.has(cellKey(x,y))||!land(x,y))continue;
+      const urban=avoid.has(id(Math.floor(x/6),Math.floor(y/6)));
+      if(!urban&&ruralParcel(x,y)||!map.naturalOnly&&Math.abs(x-195)<4.1&&y<55)continue;
+      const size=urban?.49+r()*.56:.67+r()*.96,pad=size*.84+.25;
+      if(inOpening(x,y)||blocked(x,y,pad)||map.roadBlocked?.(x,y,pad))continue;
+      occupied.add(tile(x,y));planted++;
+      if(detail&&r()<.16)palm(m,x,y,0,size*.82,r);
+      else tree(m,x,y,0,size,r,detail&&radius<68?1:0);
      }
    }
    // Seed smaller trees in unused urban cells, including previously built cities.
