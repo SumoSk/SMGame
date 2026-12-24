@@ -6,7 +6,7 @@ import {nextDrawTime,overlayDpr,panAnchor} from './frame-pacing.js?v=r44.19';
 import {hasDecoration,decorationPoint,strokePoints,cellKey,MAX_DECORATIONS,MAX_HIDDEN_CELLS} from '../sm1/decoration.js?v=r44.19';
 import {icon,labeled} from './legacy-icons.js?v=r44.19';
 import {floatPlacement} from './ui-layout.js?v=r44.19';
-import {focusPoint,followCenter,drawFleet} from './f1-view.js?v=r44.28';
+import {focusPoint,followCenter,drawFleet} from './f1-view.js?v=r44.36';
 import {createMoodOverlay} from './mood-overlay.js?v=r44.19';
 import {createEffects} from '../sm1/effects.js?v=r44.19';
 import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.19';
@@ -619,7 +619,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=r44.35', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r44.36', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
