@@ -22,36 +22,65 @@ function bloom(g,x,y,r,col,alpha){
  g.globalAlpha=alpha;g.fillStyle=a;g.fillRect(x-r,y-r,r*2,r*2);
 }
 function portal(g,c,project,f,time,landing=false){
- const q=project(c.x,c.y,.06),charge=landing?1:Math.min(1,Math.max(0,(f-.42)/.58));
- const surge=landing?1-f:charge**3,fade=landing?(1-f)**2:Math.min(1,f*8+.1);
- const radius=.38+.17*charge+(landing?f*.58:0);
- const edge=project(c.x+radius,c.y,.06),side=project(c.x,c.y+radius,.06);
- const size=Math.max(4,Math.hypot(edge.x-q.x,edge.y-q.y),Math.hypot(side.x-q.x,side.y-q.y));
- const phase=time*.0014+charge*charge*5;
+ const progress=landing?1:Math.max(0,Math.min(1,f));
+ const charge=landing?1:progress;
+ const fade=landing?(1-f)**1.35:.72+.28*Math.min(1,progress*5);
+ const surge=landing?1:Math.sin(progress*Math.PI*.5);
+ const phase=time*.0017+progress*9;
+ const base=project(c.x,c.y,.06);
+ const top=project(c.x,c.y,2.2+surge*3.1);
+ const dx=top.x-base.x,dy=top.y-base.y;
+ const span=Math.max(8,Math.hypot(dx,dy));
+ const ground=project(c.x,c.y,0);
+ const edge=project(c.x+.9+surge*.28,c.y,.06);
+ const side=project(c.x,c.y+.9+surge*.28,.06);
+ const rx=Math.max(7,Math.hypot(edge.x-base.x,edge.y-base.y));
+ const ry=Math.max(4,Math.hypot(side.x-base.x,side.y-base.y));
  g.save();g.globalCompositeOperation='lighter';
- bloom(g,q.x,q.y,size*1.85,'#28ffc6',fade*(.18+.46*surge));
- g.save();g.transform(edge.x-q.x,edge.y-q.y,side.x-q.x,side.y-q.y,q.x,q.y);
- for(let layer=0;layer<3;layer++)for(let i=0;i<7;i++){
-  const a=i*tau/7+(layer===1?-phase:phase)+layer*.3;
-  g.strokeStyle=layer===2?'#fff4c0':spectrum[i];g.lineWidth=layer===1?.075:.035;
-  g.globalAlpha=fade*(layer===2?.55:.88);
-  g.beginPath();g.arc(0,0,.76+layer*.22,a,a+(layer===2?.24:.79));g.stroke();
+ // Broad storm glow and a clearly visible vertical energy column from the very first frame.
+ bloom(g,base.x,base.y,Math.max(rx,ry)*3.2,'#28ffc6',fade*.52);
+ bloom(g,(base.x+top.x)*.5,(base.y+top.y)*.5,Math.max(rx,span*.32)*1.8,'#00ff9d',fade*.2);
+ g.save();
+ g.lineCap='round';
+ for(let band=0;band<5;band++){
+  const t=band/4,centerX=base.x+dx*t,centerY=base.y+dy*t;
+  const w=rx*(1.15+Math.sin(t*Math.PI)*.55)*(1+surge*.25);
+  const h=Math.max(3,ry*(1.05+Math.sin(t*Math.PI)*.22));
+  g.beginPath();g.ellipse(centerX,centerY,w,h,0,0,tau);
+  g.strokeStyle=band%2?'#b8ffe9':'#20ffad';
+  g.globalAlpha=fade*(.36+surge*.24);g.lineWidth=band===2?3:1.8;g.stroke();
  }
- g.restore();
- if(charge>0){
-  const top=project(c.x,c.y,.22+charge*.62+surge*4.4);
-  for(let j=0;j<14;j++){
-   const a=phase+j*tau/14,u=Math.cos(a)*.77,v=Math.sin(a)*.77;
-   const x=(edge.x-q.x)*u+(side.x-q.x)*v,y=(edge.y-q.y)*u+(side.y-q.y)*v;
-   const color=spectrum[j%7],grad=g.createLinearGradient(q.x,q.y,top.x+1,top.y);
-   grad.addColorStop(0,color);grad.addColorStop(.54,color+'aa');grad.addColorStop(1,color+'00');
-   g.strokeStyle=grad;g.globalAlpha=fade*charge*.65;g.lineWidth=Math.max(1,size*(.034+.12*surge));
-   g.beginPath();g.moveTo(q.x+x,q.y+y);g.quadraticCurveTo((q.x+top.x)*.5-y*.5,(q.y+top.y)*.5+x*.5,top.x+x*.23,top.y+y*.23);g.stroke();
-   const t=(time*.00085+j*.618)%1;
-   bloom(g,q.x+x*(1-t*.65)+(top.x-q.x)*t,q.y+y*(1-t*.65)+(top.y-q.y)*t,1.4+size*.09,color,fade*charge);
+ // Three twisting storm ribbons form a continuous tornado-like warp tube.
+ for(let strand=0;strand<3;strand++){
+  g.beginPath();
+  for(let i=0;i<=48;i++){
+   const t=i/48,a=phase+strand*tau/3+t* tau*2.35;
+   const taper=.72+.38*Math.sin(t*Math.PI);
+   const x=base.x+dx*t+Math.cos(a)*rx*taper;
+   const y=base.y+dy*t+Math.sin(a)*ry*taper;
+   if(i===0)g.moveTo(x,y);else g.lineTo(x,y);
   }
-  bloom(g,q.x,q.y,size*(.46+surge), '#fff4b0',fade*surge);
+  const grad=g.createLinearGradient(base.x,base.y,top.x,top.y);
+  grad.addColorStop(0,'#ffffff');grad.addColorStop(.22,'#36ffbd');grad.addColorStop(.58,'#00d9ff');grad.addColorStop(1,'#e6fff8');
+  g.strokeStyle=grad;g.globalAlpha=fade*(.68+surge*.25);g.lineWidth=2.2+surge*2.1;g.stroke();
  }
+ // Turbulent cross-current arcs and bright particles make the vortex read as a storm.
+ for(let i=0;i<18;i++){
+  const t=(i/18+((time*.00022)%1))%1;
+  const a=phase+i*2.399;
+  const x=base.x+dx*t+Math.cos(a)*rx*(.8+.3*Math.sin(t*Math.PI));
+  const y=base.y+dy*t+Math.sin(a)*ry*(.8+.3*Math.sin(t*Math.PI));
+  g.beginPath();g.arc(x,y,2.1+surge*1.4,0,tau);
+  g.fillStyle=i%3?'#9affdf':'#ffffff';g.globalAlpha=fade*.9;g.fill();
+ }
+ // Bright spinning mouth at the ground and a pulsing crown at the top.
+ g.beginPath();g.ellipse(base.x,base.y,rx*1.38,ry*1.38,0,0,tau);
+ g.strokeStyle='#dffff6';g.lineWidth=3.2;g.globalAlpha=fade*.92;g.stroke();
+ g.beginPath();g.ellipse(top.x,top.y,rx*.8,ry*.8,0,0,tau);
+ g.strokeStyle='#ffffff';g.lineWidth=2.4;g.globalAlpha=fade*(.62+.3*surge);g.stroke();
+ g.restore();
+ bloom(g,base.x,base.y,rx*1.55,'#cffff1',fade*.82);
+ bloom(g,top.x,top.y,rx*1.2,'#72ffe0',fade*.72);
  g.restore();
 }
 function raceLights(g,c,q,project,z,color,time){
