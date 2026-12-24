@@ -5,7 +5,7 @@ import {packCity} from './cloud-codec.js?v=r44.19';
 // Play uses the same simulation as LAB. Only this entry point runs city management.
 import {createCoreRuntime} from '../core/worker-runtime.js?v=r44.27';
 import {createLiveIntelligence} from '../core/live-intelligence.js?v=r44.34';
-import {createLiveParking} from '../core/live-parking.js?v=r44.35';
+import {createLiveParking} from '../core/live-parking.js?v=r44.36';
 import {PHASE,PATH_STATE,alignSavedQueues} from '../core/traffic-kernel.js?v=r44.27';
 import {removeBuildingPortal} from '../core/road-network.js?v=r44.26';
 import {repairFrontages,repairRoutes,relocateLot} from './frontage-repair.js?v=r44.27';
