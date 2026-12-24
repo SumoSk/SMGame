@@ -41,8 +41,8 @@ export function andaman(target,canvas=document.createElement('canvas')){
  void main(){
    float r=length(uv), aa=max(fwidth(r),.001);
    float halo=(1.-smoothstep(1.05-aa,1.05+aa,r))*.24*pulse;
-   float ring=(1.-smoothstep(.77-aa,.77+aa,r))*smoothstep(.48-aa,.48+aa,r)*.83;
-   float spark=(1.-smoothstep(.085-aa,.085+aa,length(abs(uv)-vec2(.91))))*.87;
+   float ring=(1.-smoothstep(.96-aa,.96+aa,r))*smoothstep(.70-aa,.70+aa,r)*.83;
+   float spark=(1.-smoothstep(.085-aa,.085+aa,length(abs(uv)-vec2(.71))))*.87;
    float a=halo+ring*(1.-halo); vec3 c=mix(vec3(.22,.74,1.),vec3(.34,.918,1.),ring/max(a,.0001));
    c=mix(c,vec3(.624,.98,1.),spark); a=a+spark*(1.-a);
    if(a<.005)discard; frag=vec4(c,a);

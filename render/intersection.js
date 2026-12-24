@@ -73,15 +73,8 @@ export function junctionArt(map,curves){
    if(p.incoming&&l.controlled)p.bands.push(band(p,.444*k,STOP_BAR_END*k,p.edge.roadType==='oneway'?-.5*w:.07,.5*w));
    p.paint=.54*k;
   }
-  // The shared road node is the intersection of the centre lines. Limit
-  // the ground light by the shortest distance to the actual pavement edge.
-  let radius=1.4;
-  l.asphalt.forEach(([x,y],i)=>{
-   const [a,b]=l.asphalt[(i+1)%l.asphalt.length],u=a-x,v=b-y;
-   const t=Math.max(0,Math.min(1,((n.x-x)*u+(n.y-y)*v)/(u*u+v*v||1)));
-   radius=Math.min(radius,Math.hypot(x+t*u-n.x,y+t*v-n.y));
-  });
-  l.center={x:n.x,y:n.y,scale:Math.min(1,radius/1.46)};
+  l.center=junctionCenter(l.asphalt,n);
+
  }
  return art;
 }
@@ -95,4 +88,37 @@ export function signalSites(map,curves,art=junctionArt(map,curves)){
   sites.set(id,poles);
  }
  return sites;
+}
+
+// Fit the AI marker between the actual road mouths, including asymmetric junctions.
+function junctionCenter(poly,node){
+ if(poly.length<3)return {x:node.x,y:node.y,scale:0};
+ let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+ const sides=poly.map(([x,y],i)=>{
+   left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+   const [a,b]=poly[(i+1)%poly.length],u=a-x,v=b-y;
+   return {x,y,u,v,inv:1/(u*u+v*v||1)};
+ });
+ const cx=(left+right)/2,cy=(top+bottom)/2;
+ let bx=cx,by=cy,best=-1,tie=Infinity;
+ function consider(x,y){
+   let inside=false,d2=Infinity;
+   for(const s of sides){
+     const a=x-s.x,b=y-s.y;
+     if((b<0)!==(b<s.v)&&a<s.u*b/s.v)inside=!inside;
+     const t=Math.max(0,Math.min(1,(a*s.u+b*s.v)*s.inv));
+     d2=Math.min(d2,(a-t*s.u)**2+(b-t*s.v)**2);
+   }
+   if(!inside)return;
+   const off=(x-cx)**2+(y-cy)**2;
+   if(d2>best+1e-9||(Math.abs(d2-best)<1e-9&&off<tie)){best=d2;tie=off;bx=x;by=y;}
+ }
+ consider(cx,cy);consider(node.x,node.y);
+ let dx=(right-left)/8,dy=(bottom-top)/8;
+ for(let pass=0;pass<7;pass++){
+   const x=pass?bx:cx,y=pass?by:cy,k=pass?2:4;
+   for(let i=-k;i<=k;i++)for(let j=-k;j<=k;j++)consider(x+i*dx,y+j*dy);
+   dx*=.5;dy*=.5;
+ }
+ return {x:bx,y:by,scale:Math.sqrt(Math.max(0,best))*.90};
 }

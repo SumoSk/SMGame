@@ -26,7 +26,7 @@ import {demolitionTarget,planDemolition} from './demolition.js?v=r44.19';
 import {lotRect,lotCorners} from './lot-access.js?v=r44.26';
 import {halfRoad} from '../core/plots.js?v=r44.26';
 import {buildStraightCurve,evalCurve} from '../core/math-curves.js?v=r44.19';
-import {signalSites,junctionArt} from '../render/intersection.js?v=r44.27';
+import {signalSites,junctionArt} from '../render/intersection.js?v=r44.33';
 
 import {CATALOG,lotSlots} from '../core/catalog.js?v=r44.19';
 import {point} from '../core/plots.js?v=r44.26';
@@ -395,7 +395,7 @@ function graphicsFailed(error){
   graphicsMessage.textContent=graphicsEnglish()?'Cannot start WebGL 2.':'Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2';
   graphicsRetry.hidden=false;graphicsStatus.hidden=false;
 }
-import('./andaman.js?v=r44.31').then(({andaman})=>{
+import('./andaman.js?v=r44.33').then(({andaman})=>{
   const surface=document.createElement('canvas');
   function rebuild(){
     // Restoring the context invalidates every GPU handle, including cached buffers.
