@@ -9,7 +9,9 @@ import {evalCurve} from './math-curves.js?v=r44.19';
 import {queryNeighborsAtSBucketed} from './perf-index.js?v=r44.19';
 import {CAR_LENGTH,CAR_MIN_GAP,BASE_BRAKING,getBrakingDistance,getMaxBrakingSpeed,tryExitPortal,freeVehicleSlot,PHASE} from './traffic-kernel.js?v=r44.27';
 
-const VEHICLE_PALETTE=[0xf5f0dbff,0xe56447ff,0x408cc7ff,0xe4ab47ff,0xced7dbff,0x426173ff,0x9a5449ff,0xedeee6ff];
+const VEHICLE_PALETTE=[0xf5f0dbff,0xe56447ff,0x408cc7ff,0xe4ab47ff,0xced7dbff,0x426173ff,0x9a5449ff,0xedeee6ff,0xb40830ff,0x254ac8ff,0x00a887ff,0xe35491ff,0x9225c8ff,0x262936ff,0xff7031ff,0x9cce35ff,0x0095acff,0xc69a66ff,0x676f84ff,0x4b227cff,0x156244ff,0x9ad9feff,0xffc04aff,0xf63f51ff,0x202d58ff,0xed9bc8ff,0x674434ff,0x70dfbeff,0xa6a2ebff,0x7e192bff,0xffffffff,0x749152ff];
+// Stable across parking bays, trips and saves. Special vehicles keep their own paint.
+const residentPaint=id=>VEHICLE_PALETTE[Math.imul(id,0x9e3779b1)>>>27];
 const initialColor=(id,bay)=>VEHICLE_PALETTE[((bay*7+id)>>>0)%VEHICLE_PALETTE.length];
 const EXIT_GAP=CAR_LENGTH+CAR_MIN_GAP+.35,EXIT_STAGING=1.15;
 export function selectExitYield(rearAt,exitS,gap,fair){
@@ -152,6 +154,7 @@ export function createLiveParking(intel,journeyResult=null){
    if(resident?.gateEntry)travel.begin(t);
    if(resident?.tourist)t.colorRGBA=TOURIST_TAXI_COLOR;
    else if(tech)t.colorRGBA=F1_COLORS[tech]||t.colorRGBA;
+   else if(Number.isSafeInteger(resident?.cityId))t.colorRGBA=residentPaint(resident.cityId);
    else if(resident&&vehicleVisualKind(t.colorRGBA)===2)t.colorRGBA=initialColor(src.id,bay);
    if(tech==='fly'||tech==='warp')takeOff(t,src,dst,path);
    else{claimed.add(key(src.id,bay));departures.get(src.id).push(t);}
@@ -454,9 +457,10 @@ export function createLiveParking(intel,journeyResult=null){
    running,daily,elapsed,returned,nextStart,homeCursor}=s);
   travel.restore(s);
  }
- function paintBay(id,bay,tech){
+ function paintBay(id,bay,tech,cityId){
   const f=lots.get(id);if(!f||f.bayState[bay]!==BAY_STATE.OCCUPIED||claimed.has(key(id,bay)))return;
   if(F1_COLORS[tech])f.bayColors[bay]=F1_COLORS[tech];
+  else if(Number.isSafeInteger(cityId))f.bayColors[bay]=residentPaint(cityId);
   else if(!f.bayColors[bay]||vehicleVisualKind(f.bayColors[bay])===2)f.bayColors[bay]=initialColor(id,bay);
  }
  function roadPath(a,b){
