@@ -4,7 +4,7 @@ import {venues,drawVenue} from './city-venues.js?v=r44.19';
 import {isHighStreet} from './high-street.js?v=r44.19';
 import {isResidence} from './residences.js?v=r44.19';
 import {isFestival} from './festival.js?v=r44.19';
-import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js?v=r44.19';
+import {appendDecoration,cellKey,visibleDecorations} from '../sm1/decoration.js?v=r44.22';
 // SM CITY II · world-space scenery. All coordinates remain in simulation units.
 import {CATALOG} from '../core/catalog.js?v=r44.19';
 import {halfRoad,gates} from '../core/plots.js?v=r44.19';
