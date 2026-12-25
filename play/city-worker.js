@@ -41,7 +41,7 @@ const post=(msg,transfer)=>self.postMessage(msg,transfer||[]);
 const payouts=new Map();let showMood=true;
 const failures=[];
 function onMood(id,x,y,outcome,detail={}){if(showMood&&failures.length<12)failures.push({x,y,amount:0,outcome,...detail});}
-function status(){return showMood?city.visualStatus():{deadlines:[],shortages:[]};}
+function status(){return showMood?city.visualStatus():{tripStarts:[],shortages:[]};}
 function onPayout(id,x,y,amount,tourist,f1=false){
  if(!showMood&&!tourist&&!f1)return;
  const key=(f1?'f1:':tourist?'tour:':'mission:')+id;
