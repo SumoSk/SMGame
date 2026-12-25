@@ -141,7 +141,15 @@
  #hudDeck #hudErase{color:#ff998c!important}
  html:not(.smcity-gray-ui) #hudDeck #hudErase{color:#af3023!important}
  #hudDeck #hudErase[aria-pressed=true]{background:#bf3d35!important;color:white!important}
- #hudDeck #categories{display:none!important}
+ #hudDeck #categories{
+   display:flex!important;flex-flow:row nowrap!important;align-items:center!important;
+   position:static!important;overflow-x:auto!important;overflow-y:hidden!important;
+   width:100%!important;min-height:38px!important;height:auto!important;max-height:none!important;
+   gap:5px!important;margin:6px 0 0!important;padding:4px 2px 0!important;
+   border-top:1px solid var(--hud-line)!important;border-bottom:0!important;
+   scrollbar-width:none;overscroll-behavior-x:contain;
+  }
+  #hudDeck #categories button{flex:0 0 auto!important;min-width:max-content!important;white-space:nowrap!important;}
  #hudDeck #subcategories,#hudDeck #tools{
   display:flex!important;flex-flow:row nowrap!important;align-items:stretch!important;justify-content:flex-start!important;
   position:static!important;overflow-x:auto!important;overflow-y:hidden!important;width:100%!important;
