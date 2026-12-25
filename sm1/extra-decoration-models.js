@@ -2,8 +2,12 @@
 // Geometry IDs reference the shared low-poly primitives in decoration-models.js.
 // Local units match the existing decoration atlas; every piece is collision-free.
 const rgb=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255];
+// The city tile is 8 m wide. Recipes below are authored in metres, then
+// converted to world units so furniture remains proportional to a 1.70 m person.
+const UNIT=.2; // 1.6 m per world unit; model coordinates are deliberately compact.
 const part=(geo,x,y,z,w,h,d,color)=>{
- const sx=geo===2?w/1.9:w, sy=h, sz=geo===2?d/2:d;
+ const sx=geo===2?w*UNIT/1.9:w*UNIT, sy=h*UNIT, sz=geo===2?d*UNIT/2:d*UNIT;
+ x*=UNIT;y*=UNIT;z*=UNIT;
  return [geo,[sx,0,0,0,0,sy,0,0,0,0,sz,0,x,y,z,1],
   [1/sx,0,0,0,1/sy,0,0,0,1/sz],rgb(color)];
 };
