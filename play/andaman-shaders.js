@@ -36,7 +36,7 @@ void main(){
  if(pass==3){
    mat2 R=mat2(pose.z,pose.w,-pose.w,pose.z);
    P.xy=pose.xy+R*P.xy;P.z+=paint.w;N.xy=R*N.xy;
-   if(mat==7)C=paint.rgb;
+   if(mat==7||mat==55)C=paint.rgb;
  }
  vec3 a=P-vec3(area.xy,0.);
  L=vec3((a.xy+vec2(.93,-.55)*a.z)/area.z+.5,.75-P.z/80.);
@@ -222,6 +222,12 @@ void main(){
    float rim=1.-smoothstep(.35,1.25,min(edge.x/px.x,edge.y/px.y));
    float alpha=mix(.13,.43,rim);
    frag=vec4(mix(C,vec3(.94,.95,.86),rim*.55),alpha);return;
+ }
+ if(mat==55){
+   float r=length(uv);
+   float halo=(1.-smoothstep(.25,1.,r))*.24;
+   float ring=exp(-pow((r-.67)*13.,2.))*.52;
+   frag=vec4(mix(C,vec3(1.),ring*.22),halo+ring);return;
  }
  if(mat==48){
    float side=abs(uv.y);
