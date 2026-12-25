@@ -162,12 +162,13 @@ function updateCityQuickModes(){
  }
 }
 function renderTools(){
- const group=dockSectionFor(category),tray=$('tools'),sub=$('subcategories');
+ const group=dockSectionFor(category),tray=$('tools'),sub=$('subcategories'),categoryNav=$('categories');
  tray.dataset.buildSection=category;
  dockGroup=group.key;
- $('categories').innerHTML='';
- sub.hidden=false;
- sub.innerHTML=categories.filter(([key])=>group.categories.includes(key)).map(([key,name])=>
+ // Restore the original visible horizontal category row above the tool rail.
+ sub.hidden=true;sub.replaceChildren();
+ categoryNav.hidden=false;
+ categoryNav.innerHTML=categories.filter(([key])=>group.categories.includes(key)).map(([key,name])=>
   '<button type="button" data-category="'+key+'" class="'+(category===key?'active':'')+'" aria-pressed="'+(category===key)+'">'+name+'</button>').join('');
 
  // Desktop grab-to-scroll for the horizontal decoration/building tool rail.
@@ -748,13 +749,13 @@ function missionReportMarkup(which='current'){
  function connect(a){api=a;$('handTool').onclick=deselect;$('inspectContent').addEventListener('pointerdown',()=>{if(tab==='signals')signalPointerUntil=Date.now()+1000;});mayorUI.connect();
  hud=mountHud({choose,deselect,openHappiness,openCategory(next,kind){
   category=next;openBuildingKind=kind;renderTools();
-  document.querySelector('#subcategories .active')?.scrollIntoView({inline:'nearest',block:'nearest'});
+  document.querySelector('#categories .active')?.scrollIntoView({inline:'nearest',block:'nearest'});
  }});
  $('dialog').addEventListener('click',e=>{if(e.target.closest('#homeMoodMap')){closeModal();window.dispatchEvent(new Event('home-mood-map'));}});
- renderTools();$('subcategories').onclick=e=>{const b=e.target.closest('[data-category]');if(!b)return;
+ renderTools();$('categories').onclick=e=>{const b=e.target.closest('[data-category]');if(!b)return;
  if(category!==b.dataset.category&&tool!=='hand'){api.select('hand');tool='hand';}
  category=b.dataset.category;closeBuildingVariants();renderTools();
- $('subcategories').querySelector('.active')?.scrollIntoView({inline:'nearest',block:'nearest'});};$('tools').onclick=e=>{const b=e.target.closest('[data-tool],[data-build-kind],[data-landscape-group]');if(!b)return;if((b.dataset.buildKind||b.dataset.landscapeGroup)&&tool!=='hand'){api.select('hand');tool='hand';}if(b.dataset.buildKind){openBuildingKind=openBuildingKind===b.dataset.buildKind?null:b.dataset.buildKind;renderTools();}else if(b.dataset.landscapeGroup){openLandscapeGroup=openLandscapeGroup===b.dataset.landscapeGroup?null:b.dataset.landscapeGroup;renderTools();}else choose(b.dataset.tool);};$('buildVariantPopup').onclick=e=>{if(e.target.closest('[data-close-variants]'))return closeBuildingVariants();const b=e.target.closest('[data-tool]');if(b){choose(b.dataset.tool);closeBuildingVariants();}};
+ $('categories').querySelector('.active')?.scrollIntoView({inline:'nearest',block:'nearest'});};$('tools').onclick=e=>{const b=e.target.closest('[data-tool],[data-build-kind],[data-landscape-group]');if(!b)return;if((b.dataset.buildKind||b.dataset.landscapeGroup)&&tool!=='hand'){api.select('hand');tool='hand';}if(b.dataset.buildKind){openBuildingKind=openBuildingKind===b.dataset.buildKind?null:b.dataset.buildKind;renderTools();}else if(b.dataset.landscapeGroup){openLandscapeGroup=openLandscapeGroup===b.dataset.landscapeGroup?null:b.dataset.landscapeGroup;renderTools();}else choose(b.dataset.tool);};$('buildVariantPopup').onclick=e=>{if(e.target.closest('[data-close-variants]'))return closeBuildingVariants();const b=e.target.closest('[data-tool]');if(b){choose(b.dataset.tool);closeBuildingVariants();}};
  // Move the picker out of transformed/clipped HUD ancestors. A fixed child of
  // those containers can look scrollable but lose wheel/drag input to the map.
  const decorationPopup=$('buildVariantPopup');
