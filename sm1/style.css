@@ -7932,3 +7932,22 @@ html body #inspector .sm-inspector-heading .tag{opacity:1!important;color:#bce3c
 #buildVariantPopup::-webkit-scrollbar-thumb{background:rgba(65,115,145,.75);border:3px solid transparent;background-clip:padding-box;border-radius:10px}
 #buildVariantPopup::-webkit-scrollbar-thumb:hover{background:rgba(35,95,130,.9);border:2px solid transparent;background-clip:padding-box}
 #buildVariantPopup .tool{touch-action:pan-y}
+
+/* R44.25 — reliable scroll surface for the decoration picker on desktop and touch. */
+#buildVariantPopup{
+ position:fixed!important;
+ z-index:2147483000!important;
+ min-height:0!important;
+ max-height:min(420px,72dvh)!important;
+ overflow-x:hidden!important;
+ overflow-y:scroll!important;
+ overscroll-behavior:contain!important;
+ -webkit-overflow-scrolling:touch!important;
+ touch-action:pan-y!important;
+ pointer-events:auto!important;
+ scrollbar-width:auto!important;
+}
+#buildVariantPopup .build-variants-header,
+#buildVariantPopup .tool{flex-shrink:0!important}
+#buildVariantPopup::-webkit-scrollbar{width:13px!important}
+#buildVariantPopup::-webkit-scrollbar-thumb{min-height:34px!important;border:3px solid transparent!important;background-clip:padding-box!important}
