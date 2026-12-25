@@ -658,7 +658,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
    if(!home&&!work)step.buildingId=b.id;
    releaseService(c);releaseHotel(c);if(!work&&!home){claim(serviceClaims,b.id,c);c.serviceId=b.id;}
    readiness(c,step,'ready',kind);
-   countDay('tripsStarted');c.flight={kind,deadline,to:b.id,fixedSlot:!!step.fixedSlot,service:!work&&!home,tourFeePeriod:c.tourist?c.feePeriods?.length-1:undefined,until:step.until?base+step.until:0,duration:step.duration||step.rest||0};
+   countDay('tripsStarted');c.flight={kind,startedAt:d.now,deadline,to:b.id,fixedSlot:!!step.fixedSlot,service:!work&&!home,tourFeePeriod:c.tourist?c.feePeriods?.length-1:undefined,until:step.until?base+step.until:0,duration:step.duration||step.rest||0};
    d.issues.delete(c.homeId+':'+kind);
    return;
   }
@@ -862,10 +862,10 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
  }
  // Read-only display data. Called on the existing throttled HUD cadence.
  function visualStatus(){
-  const deadlines=[];
+  const tripStarts=[];
   for(const t of parking.trips.values()){
    const c=people.get(t.resident?.cityId);
-   if(c&&!c.tourist&&Number.isFinite(c.flight?.deadline))deadlines.push([t.agent,c.flight.deadline]);
+   if(c&&!c.tourist&&Number.isFinite(c.flight?.deadline))tripStarts.push([t.agent,c.flight.startedAt]);
   }
   const shortages=[];
   const kinds=['work','restaurant','mall','park','pub'];
@@ -880,7 +880,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
     shortages.push({id:b.id,x:b.x,y:b.y,kind:k,missing});
    }
   }
-  return {deadlines,shortages};
+  return {tripStarts,shortages};
  }
  function snapshot(detail=false,waiting=dailyWait){
   dailyWait=waiting;
