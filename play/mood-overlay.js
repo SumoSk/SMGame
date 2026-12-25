@@ -3,7 +3,8 @@
 import {perspectiveProject,projectGround,focalLength} from '../render/camera.js?v=r44.19';
 import {CATALOG} from '../core/catalog.js?v=r44.19';
 const icons={work:'💼',restaurant:'🍴',mall:'🛍️',park:'🌳',pub:'🎵'};
-export const tripMood=(deadline,now)=>Number.isFinite(deadline)&&Number.isFinite(now)&&now>deadline?'😡':null;
+const LATE_MOOD_THRESHOLD_MINUTES=120;
+export const tripMood=(deadline,now)=>Number.isFinite(deadline)&&Number.isFinite(now)&&now-deadline>LATE_MOOD_THRESHOLD_MINUTES?'😡':null;
 export function createMoodOverlay(){
  let deadlines=new Map(),shortages=[],mapRef=null,lots=new Map(),visibleCars=new Set();
  const sprites=new Map();
