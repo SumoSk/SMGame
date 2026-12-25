@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {DECORATION_KEYS,appendDecoration,visibleDecorations,validDecorationState,decorationPoint,strokePoints} from '../sm1/decoration.js';
 import {starterCity,planRoad} from '../play/roads.js';import {validateCitySave} from '../play/local-save.js';import {packCity,unpackCity} from '../play/cloud-codec.js';
-test('all 151 SM1 and restored legacy decoration model keys produce finite indexed geometry, near and far',()=>{
- assert.equal(DECORATION_KEYS.length,151);
+test('all 157 SM1, coastal and restored legacy decoration model keys produce finite indexed geometry, near and far',()=>{
+ assert.equal(DECORATION_KEYS.length,157);
  for(const key of ['restaurant_table','restaurant_menu','restaurant_lantern','mall_solar_panels','mall_air_conditioner','pub_bar','pub_stage','pub_neon_sign','pub_dance_floor','pub_drink_kiosk','pub_speaker','pub_dj_table','shop_display_case','shop_product_shelf','shop_rest_bench','industrial_pavilion'])assert.ok(DECORATION_KEYS.includes(key),key);
  for(const detail of [true,false])for(const kind of DECORATION_KEYS){const mesh={v:new Float32Array(12),i:new Uint32Array(3),n:0,m:0};appendDecoration(mesh,{x:195,y:40,rotation:1,kind},detail);assert.ok(mesh.n>0&&mesh.m>0,kind);assert.ok(mesh.v.subarray(0,mesh.n).every(Number.isFinite),kind);assert.ok(mesh.i.subarray(0,mesh.m).every(i=>i<mesh.n/12),kind);}
 });
