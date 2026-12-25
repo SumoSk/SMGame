@@ -8,7 +8,7 @@ import {fleetBatch,modelForColor} from '../render/fleet-selection.js?v=r44.19';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
 import {renderDistrict,markDirty} from '../render/district.js?v=r44.23';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r44.19';
-import {random,landscape,decorationPreviewMesh,campusMesh,buildingLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r44.31';
+import {random,landscape,decorationPreviewMesh,campusMesh,buildingLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r44.32';
 import {signalVisualGroups} from './signal-visuals.js?v=r44.22';
 import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=f1aura1';
 
