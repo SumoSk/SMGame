@@ -520,6 +520,12 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
    c.plan={day:dayIndex(d.now),steps:[{kind:'home',at:0,deadline:d.now%1440+180}]};c.index=0;
    schedule(c,d.now+10);return;
   }
+  // One reward per completed physical trip; flight was consumed above.
+  if(!c.tourist&&!reason&&!t.travelPartial&&t.from!==t.to&&['speed','smart','fly','warp'].includes(t.resident?.tech)){
+   d.money+=10000;countDay('f1Income',10000);countDay('f1Trips');
+   const spot=parking.lots.get(t.to)?.bays[bay];
+   if(spot)onPayout?.(c.id,spot.x,spot.y,10000,false,true);
+  }
   c.at=t.to;c.bay=bay;c.agent=t.agent;c.problem=null;
   if(a.kind==='work'&&!c.tourist&&!c.day.factoryPaid&&CATALOG[buildings.get(t.to)?.key]?.kind==='factory'){
    c.day.factoryPaid=true;countDay('businessTax',rates.factory);
@@ -717,7 +723,7 @@ export function createManagement(parking,map,seconds=0,saved=null,onPayout=null,
  }
  function closeDay(forfeitIncome=false){
   review();
-  const day=d.current,{net}=day;
+  const day=d.current,net=day.net+(day.f1Income||0);
   const travel=parking.travelReport?.(day.day)??{average:null,count:0,minutes:0};
   const {taxMultiplier}=residentRate(civic.state.score);
   delete day.meter;
