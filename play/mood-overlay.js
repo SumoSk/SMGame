@@ -3,10 +3,10 @@
 import {perspectiveProject,projectGround,focalLength} from '../render/camera.js?v=r44.19';
 import {CATALOG} from '../core/catalog.js?v=r44.19';
 const icons={work:'💼',restaurant:'🍴',mall:'🛍️',park:'🌳',pub:'🎵'};
-const LATE_MOOD_THRESHOLD_MINUTES=120;
-export const tripMood=(deadline,now)=>Number.isFinite(deadline)&&Number.isFinite(now)&&now-deadline>LATE_MOOD_THRESHOLD_MINUTES?'😡':null;
+const LONG_TRIP_THRESHOLD_MINUTES=120;
+export const tripMood=(startedAt,now)=>Number.isFinite(startedAt)&&Number.isFinite(now)&&now-startedAt>LONG_TRIP_THRESHOLD_MINUTES?'😡':null;
 export function createMoodOverlay(){
- let deadlines=new Map(),shortages=[],mapRef=null,lots=new Map(),visibleCars=new Set();
+ let tripStarts=new Map(),shortages=[],mapRef=null,lots=new Map(),visibleCars=new Set();
  const sprites=new Map();
  const hits=[];let surface=null,tip=null,pinned=false,down=null,last=null;
  const hide=()=>{pinned=false;last=null;if(tip)tip.hidden=true;};
@@ -14,7 +14,7 @@ export function createMoodOverlay(){
   if(!hit){hide();return;}
   const en=window.SMCityLanguage?.get()==='en';
   const names=en?{work:'Jobs',restaurant:'Restaurants',mall:'Shopping',park:'Parks',pub:'Nightlife'}:{work:'งาน',restaurant:'ร้านอาหาร',mall:'ห้าง',park:'สวน',pub:'ผับ'};
-  const msg=hit.kind?(en?names[hit.kind]+' · Shortage: '+hit.n+' places. Build more of this type.':(names[hit.kind]||hit.kind)+' ขาดความจุ '+hit.n+' ที่ ควรสร้างสถานที่ประเภทนี้เพิ่ม'):(en?'Late arrival · '+hit.n+' minutes overdue. Improve routes and traffic flow.':'เดินทางล่าช้า เกินกำหนด '+hit.n+' นาที ควรปรับเส้นทางและลดรถติด');
+  const msg=hit.kind?(en?names[hit.kind]+' · Shortage: '+hit.n+' places. Build more of this type.':(names[hit.kind]||hit.kind)+' ขาดความจุ '+hit.n+' ที่ ควรสร้างสถานที่ประเภทนี้เพิ่ม'):(en?'Long trip · '+hit.n+' minutes since departure. Check routes and traffic flow.':'เดินทางมาแล้ว '+hit.n+' นาที ควรตรวจสอบเส้นทางและการจราจร');
   if(!tip){tip=document.createElement('div');tip.style.cssText='position:fixed;z-index:9999;pointer-events:none;background:#20252e;color:white;padding:10px 12px;border-radius:10px;font:13px system-ui;max-width:min(260px,80vw);box-shadow:0 4px 16px #0005';document.body.append(tip);}
   if(last!==msg){tip.textContent=msg;last=msg;}tip.hidden=false;
   tip.style.left=Math.max(8,Math.min(e.clientX+12,innerWidth-tip.offsetWidth-8))+'px';
@@ -48,11 +48,11 @@ export function createMoodOverlay(){
    x.fillStyle='#fff';x.font='bold 47px Arial,sans-serif';x.fillText('-'+n,151,45,135);
   });
  }
- function update(data){deadlines=new Map(data.deadlines||[]);shortages=data.shortages||[];}
- function clear(){deadlines.clear();shortages=[];visibleCars.clear();hits.length=0;hide();}
+ function update(data){tripStarts=new Map(data.tripStarts||[]);shortages=data.shortages||[];}
+ function clear(){tripStarts.clear();shortages=[];visibleCars.clear();hits.length=0;hide();}
  function draw(ctx,v,dpr,cars,now,map,options={}){
   hits.length=0;bind(ctx.canvas);
-  if(v.scale<2||(!deadlines.size&&!shortages.length)){visibleCars.clear();return;}
+  if(v.scale<2||(!tripStarts.size&&!shortages.length)){visibleCars.clear();return;}
   const proj=(x,y,z)=>v.perspective===false?{...projectGround(x,y,v.ox,v.oy,v.scale,v.tilt,v.yaw),depth:focalLength(v.h)/v.scale-z}:perspectiveProject(x,y,z,v.w,v.h,v.ox,v.oy,v.scale,v.tilt,v.yaw);
   const seen=new Set();
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -73,7 +73,7 @@ export function createMoodOverlay(){
   const kept=[],fresh=[],ids=new Set(),next=new Set(),cells=new Map();
   for(const c of cars){
    if(!c.id||ids.has(c.id))continue;
-   const emoji=tripMood(deadlines.get(c.id),now);if(!emoji)continue;
+   const emoji=tripMood(tripStarts.get(c.id),now);if(!emoji)continue;
    const anchor=proj(c.x,c.y,.25+(c.air?.altitude||0)*.9);
    const q={...anchor,y:anchor.y-size*.65-3};
    if(q.depth<=0||!Number.isFinite(q.x)||!Number.isFinite(q.y)||q.x<-size||q.x>v.w+size||q.y<-size||q.y>v.h+size)continue;
@@ -90,7 +90,7 @@ export function createMoodOverlay(){
    const key=x+':'+y;let bucket=cells.get(key);
    if(!bucket)cells.set(key,bucket=[]);
    bucket.push(q);next.add(id);
-   hits.push({x:q.x,y:q.y,w:Math.max(24,size),h:Math.max(24,size),n:Math.max(1,Math.ceil(now-deadlines.get(id)))});
+   hits.push({x:q.x,y:q.y,w:Math.max(24,size),h:Math.max(24,size),n:Math.max(1,Math.ceil(now-tripStarts.get(id)))});
    const sprite=face(emoji);
    if(options.drawCar)options.drawCar(sprite,q,anchor,size);
    else ctx.drawImage(sprite,q.x-size/2,q.y-size/2,size,size);
