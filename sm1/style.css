@@ -7951,3 +7951,21 @@ html body #inspector .sm-inspector-heading .tag{opacity:1!important;color:#bce3c
 #buildVariantPopup .tool{flex-shrink:0!important}
 #buildVariantPopup::-webkit-scrollbar{width:13px!important}
 #buildVariantPopup::-webkit-scrollbar-thumb{min-height:34px!important;border:3px solid transparent!important;background-clip:padding-box!important}
+
+/* R44.26 — grab-and-drag horizontal scrolling for the main build/decor tool rail. */
+body>.bottom>.control-deck:not(.tools-collapsed) .builder-zone .tools{
+ cursor:grab!important;
+ overflow-x:auto!important;overflow-y:hidden!important;
+ overscroll-behavior-x:contain!important;
+ -webkit-overflow-scrolling:touch!important;
+ scrollbar-width:thin!important;
+ touch-action:pan-x!important;
+ user-select:none!important;-webkit-user-select:none!important;
+}
+body>.bottom>.control-deck:not(.tools-collapsed) .builder-zone .tools.is-grab-scrolling{
+ cursor:grabbing!important;scroll-behavior:auto!important;
+}
+body>.bottom>.control-deck:not(.tools-collapsed) .builder-zone .tools::-webkit-scrollbar{height:8px}
+body>.bottom>.control-deck:not(.tools-collapsed) .builder-zone .tools::-webkit-scrollbar-thumb{
+ background:rgba(65,115,145,.7);border-radius:8px;
+}
