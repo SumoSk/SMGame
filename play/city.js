@@ -3,7 +3,7 @@ import {sound,soundscape} from '../sm1/city-sound.js?v=r44.19';
 import {F1_COLORS,TOURIST_TAXI_COLOR,vehicleMotionKind,vehicleDisplayColor} from '../core/vehicle-visuals.js?v=r44.19';
 import {pickSignal,signalOutline,junctionBounds} from './signal-hit.js?v=r44.22';
 import {nextDrawTime,overlayDpr,panAnchor} from './frame-pacing.js?v=r44.19';
-import {hasDecoration,decorationPoint,strokePoints,cellKey,MAX_DECORATIONS,MAX_HIDDEN_CELLS} from '../sm1/decoration.js?v=r44.21';
+import {hasDecoration,decorationPoint,strokePoints,cellKey,MAX_DECORATIONS,MAX_HIDDEN_CELLS} from '../sm1/decoration.js?v=r44.22';
 import {icon,labeled} from './legacy-icons.js?v=r44.19';
 import {floatPlacement} from './ui-layout.js?v=r44.19';
 import {focusPoint,followCenter,drawFleet} from './f1-view.js?v=r44.36';
@@ -395,7 +395,7 @@ function graphicsFailed(error){
   graphicsMessage.textContent=graphicsEnglish()?'Cannot start WebGL 2.':'Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2';
   graphicsRetry.hidden=false;graphicsStatus.hidden=false;
 }
-import('./andaman.js?v=r44.33').then(({andaman})=>{
+import('./andaman.js?v=r44.34').then(({andaman})=>{
   const surface=document.createElement('canvas');
   function rebuild(){
     // Restoring the context invalidates every GPU handle, including cached buffers.
