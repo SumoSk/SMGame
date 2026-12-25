@@ -1,7 +1,7 @@
 import {COASTAL,coastalMesh} from './coastal-decor.js?v=r44.19';
 const coastalKeys=new Set(COASTAL.map(t=>t.key));
 import data from './decoration-models.js?v=r44.19';
-import {extraDecorationModels} from './extra-decoration-models.js?v=r44.20';
+import {extraDecorationModels} from './extra-decoration-models.js?v=r44.21';
 const extraModels=extraDecorationModels();
 // Original SM1 model recipes, pre-extracted from the supplied renderer.
 // Only static atlas geometry is produced; no traffic/parking/citizen mutations.
