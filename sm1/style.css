@@ -7919,3 +7919,16 @@ html body #inspector .sm-inspector-heading .tag{opacity:1!important;color:#bce3c
 @media(max-width:690px){#missionFailureNotice{top:calc(env(safe-area-inset-top,0px) + 120px);left:8px;max-width:min(280px,calc(100vw - 16px));}}
 
 #cityLesson .lesson-actions{display:flex;gap:6px;justify-content:flex-end}#cityLesson .lesson-prev{font:inherit;border:1px solid #8ca59d;border-radius:7px;background:transparent;color:inherit;padding:5px 10px}#cityLesson .lesson-prev:disabled{opacity:.4}
+
+/* R44.20 — make the grouped decoration catalog reliably scrollable on desktop. */
+#buildVariantPopup{
+ pointer-events:auto!important;
+ overscroll-behavior:contain;
+ scrollbar-width:auto;
+ scrollbar-color:rgba(65,115,145,.75) rgba(110,150,175,.16);
+}
+#buildVariantPopup::-webkit-scrollbar{width:12px;height:12px}
+#buildVariantPopup::-webkit-scrollbar-track{background:rgba(110,150,175,.16);border-radius:10px}
+#buildVariantPopup::-webkit-scrollbar-thumb{background:rgba(65,115,145,.75);border:3px solid transparent;background-clip:padding-box;border-radius:10px}
+#buildVariantPopup::-webkit-scrollbar-thumb:hover{background:rgba(35,95,130,.9);border:2px solid transparent;background-clip:padding-box}
+#buildVariantPopup .tool{touch-action:pan-y}
