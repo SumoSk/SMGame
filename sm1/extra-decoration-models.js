@@ -127,10 +127,10 @@ export function extraDecorationModels(){
   ),
   // Factory staff rest pavilion, distinct from the factory's functional plant.
   industrial_pavilion:make(
-   ...[-.78,.78].flatMap(x=>[-.48,.48].map(z=>box(x,.78,z,.09,1.52,.09,"#79583d"))),
-   box(0,1.58,0,1.82,.14,1.28,"#654b37"),
-   box(0,1.69,0,1.94,.12,1.38,"#8e6d4a"),
-   box(0,1.42,0,1.55,.08,1.02,"#d0b080"),
+   ...[-.78,.78].flatMap(x=>[-.48,.48].map(z=>box(x,1.17,z,.09,2.34,.09,"#79583d"))),
+   box(0,2.38,0,1.82,.14,1.28,"#654b37"),
+   box(0,2.51,0,1.94,.12,1.38,"#8e6d4a"),
+   box(0,2.22,0,1.55,.08,1.02,"#d0b080"),
    box(0,.28,0,1.12,.08,.36,"#6f986c"),
    ...[-.42,.42].map(x=>box(x,.55,0,.06,.55,.06,"#79583d"))
   )
