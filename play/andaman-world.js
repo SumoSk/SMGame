@@ -1256,8 +1256,25 @@ function legacyF1(){
    box('#141d27',.382,.135,sign*.196,.106,.056,.013);
    box('#17212a',-.393,.307,sign*.175,.110,.084,.015);
    box('#253544',-.342,.244,sign*.086,.022,.137,.016);
-   box('#171e27',.292,.119,sign*.213,.17,.077,.069);
-   box('#171e27',-.277,.119,sign*.213,.19,.085,.071);
+   // Round slick tyres, bevelled shoulders and recessed alloy hubs.
+   for(const [xx,rx,rz,width] of [[.292,.17*.72/2,.077*.96/2,.069*.61],[-.277,.19*.72/2,.085*.96/2,.071*.61]]){
+     const x=xx*.72,y=.213*.61,z=(.119-.076)*.96,n=20;
+     const p=(a,r,d)=>[x+Math.cos(a)*rx*r,sign*(y+d*width/2),z+Math.sin(a)*rz*r];
+     const face=(a,b,c,d,normal,col)=>m.quad(...(sign>0?[a,b,c,d]:[d,c,b,a]),normal,col);
+     for(let k=0;k<n;k++){
+       const a=k*2*Math.PI/n,b=(k+1)*2*Math.PI/n,t=(a+b)/2;
+       const nx=Math.cos(t)/rx,nz=Math.sin(t)/rz,l=Math.hypot(nx,nz);
+       const normal=[nx/l,0,nz/l],out=[0,sign,0];
+       face(p(a,1,-.78),p(b,1,-.78),p(b,1,.78),p(a,1,.78),normal,0x151a20);
+       face(p(a,.91,-1),p(b,.91,-1),p(b,1,-.78),p(a,1,-.78),[normal[0]*.707,-sign*.707,normal[2]*.707],0x20262e);
+       face(p(a,1,.78),p(b,1,.78),p(b,.91,1),p(a,.91,1),[normal[0]*.707,sign*.707,normal[2]*.707],0x252b32);
+       face(p(a,.91,1),p(b,.91,1),p(b,.60,1),p(a,.60,1),out,0x111820);
+       face(p(a,.60,1),p(b,.60,1),p(b,.49,1),p(a,.49,1),out,0xa7b4c1);
+       face(p(a,.49,1),p(b,.49,1),p(b,.18,1),p(a,.18,1),out,k%4===0?0x8999a8:0x303c49);
+       face(p(a,.18,1),p(b,.18,1),p(b,0,1),p(a,0,1),out,0xc3cbd3);
+       face(p(b,.91,-1),p(a,.91,-1),p(a,0,-1),p(b,0,-1),[0,-sign,0],0x171e27);
+     }
+   }
  }
  return m.end();
 }
