@@ -97,3 +97,11 @@ html body #dialogContent .lesson-inline-hint{background:#fff3c9;color:#543d10;bo
  html body #cityLesson .lesson-content{gap:3px!important}
 }
 html body #cityLesson.lesson-collapsed{width:auto!important;max-width:calc(100vw - 20px)}
+
+
+/* Clear, reliable tutorial navigation: Back, Skip and Next are separate actions. */
+html body #cityLesson .lesson-skip{background:#fff!important;color:#315849!important;border-color:#b9d1c3!important}
+html body #cityLesson .lesson-next:disabled{opacity:.48!important;cursor:not-allowed!important}
+html body #cityLesson .lesson-actions button{min-width:0;flex:0 1 auto}
+html body #cityLesson .lesson-actions .lesson-next{margin-left:auto}
+@media(max-width:380px){html body #cityLesson .lesson-actions{flex-wrap:wrap!important}html body #cityLesson .lesson-actions button{min-height:34px!important;padding-inline:7px!important}}
