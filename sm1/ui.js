@@ -497,6 +497,11 @@ const DECOR_KINDS=[
  ['nature_bush_pine','สนพุ่ม','🌲'],['nature_bush_banyan','ไทรพุ่ม','🌳'],['nature_thai_flower','พุ่มไม้ดอกไทย','🌺'],
  ['nature_lotus_bowl','บัวในอ่าง','🪷'],['nature_square_fountain','น้ำพุสี่เหลี่ยม','⛲'],['nature_zen_rocks','สวนหินขนาดเล็ก','🪨'],
  ['nature_park_cluster','สวนหย่อมสำเร็จรูป','🌱'],['nature_short_hedge','รั้วพุ่มไม้เตี้ย','🌿'],
+ ['restaurant_table','ชุดโต๊ะอาหารกลางแจ้ง','🍽️'],['restaurant_menu','ป้ายเมนูตั้งพื้น','📋'],['restaurant_lantern','โคมไฟร้านอาหาร','🏮'],
+ ['mall_solar_panels','แผงโซลาร์เซลล์','🔋'],['mall_air_conditioner','เครื่องปรับอากาศ','❄️'],
+ ['pub_bar','เคาน์เตอร์บาร์','🍸'],['pub_stage','เวทีดนตรี','🎤'],['pub_neon_sign','ป้ายนีออน','💜'],['pub_dance_floor','ฟลอร์เต้นรำ','🪩'],['pub_drink_kiosk','ซุ้มเครื่องดื่ม','🥤'],['pub_speaker','ลำโพงเวที','🔊'],['pub_dj_table','โต๊ะ DJ','🎧'],
+ ['shop_display_case','ตู้โชว์สินค้า','🛍️'],['shop_product_shelf','ชั้นแสดงสินค้า','🧴'],['shop_rest_bench','ม้านั่งพักลูกค้า','🪑'],
+ ['industrial_pavilion','ศาลาพักโรงงาน','🏭'],
 ].map(([key,name,icon])=>({key,name,icon}));
 
 const LANDSCAPE_KINDS=[...COASTAL,...TREE_KINDS,...DECOR_KINDS];
@@ -518,6 +523,11 @@ const LANDSCAPE_GROUPS=[
  {key:'thai_temple',name:'วัดไทย',icon:'🛕',keys:['temple_gate','temple_ubosot','temple_chedi','temple_sala','temple_bell_tower','temple_guardians','temple_bodhi','temple_incense','temple_candles','temple_donation_box','temple_hanging_bell','temple_wall','temple_lantern','temple_naga','temple_shrine']},
  {key:'thai_landmark',name:'แลนด์มาร์กไทย',icon:'🏯',keys:['landmark_city_gate','landmark_clocktower','landmark_monument','landmark_spirit_house','landmark_welcome_sign','landmark_parliament']},
  {key:'nature_sets',name:'สวนและธรรมชาติ',icon:'🌱',keys:['nature_bush_pine','nature_bush_banyan','nature_thai_flower','nature_lotus_bowl','nature_square_fountain','nature_zen_rocks','nature_park_cluster','nature_short_hedge']},
+ {key:'factory_props',name:'ของตกแต่งโรงงาน',icon:'🏭',keys:['industrial_pavilion','fountain','palm']},
+ {key:'mall_props',name:'ของตกแต่งห้าง',icon:'🏬',keys:['mall_solar_panels','mall_air_conditioner','street_bench']},
+ {key:'restaurant_props',name:'ของตกแต่งร้านอาหาร',icon:'🍽️',keys:['restaurant_table','restaurant_menu','restaurant_lantern','wood_deck']},
+ {key:'pub_props',name:'ของตกแต่งผับ',icon:'🎧',keys:['pub_bar','pub_stage','pub_neon_sign','pub_dance_floor','pub_drink_kiosk','pub_speaker','pub_dj_table']},
+ {key:'shop_props',name:'ของตกแต่งร้านค้า',icon:'🛍️',keys:['shop_display_case','shop_product_shelf','shop_rest_bench','garden_lamp']},
  {key:'manage',name:'จัดวางและลบ',icon:'✋',keys:['landscapeSelect','treeRow','treeBrush','eraseTree','snapDecor']}
 ];
  // SM1 inspector markup/classes, adapted only at the data boundary.
