@@ -524,7 +524,7 @@ const LANDSCAPE_GROUPS=[
  {key:'thai_landmark',name:'แลนด์มาร์กไทย',icon:'🏯',keys:['landmark_city_gate','landmark_clocktower','landmark_monument','landmark_spirit_house','landmark_welcome_sign','landmark_parliament']},
  {key:'nature_sets',name:'สวนและธรรมชาติ',icon:'🌱',keys:['nature_bush_pine','nature_bush_banyan','nature_thai_flower','nature_lotus_bowl','nature_square_fountain','nature_zen_rocks','nature_park_cluster','nature_short_hedge']},
  {key:'factory_props',name:'ของตกแต่งโรงงาน',icon:'🏭',keys:['industrial_pavilion','fountain','palm']},
- {key:'mall_props',name:'ของตกแต่งห้าง',icon:'🏬',keys:['mall_solar_panels','mall_air_conditioner','street_bench']},
+ {key:'mall_props',name:'ของตกแต่งห้าง',icon:'🏬',keys:['mall_solar_panels','mall_air_conditioner','street_bench','fountain']},
  {key:'restaurant_props',name:'ของตกแต่งร้านอาหาร',icon:'🍽️',keys:['restaurant_table','restaurant_menu','restaurant_lantern','wood_deck']},
  {key:'pub_props',name:'ของตกแต่งผับ',icon:'🎧',keys:['pub_bar','pub_stage','pub_neon_sign','pub_dance_floor','pub_drink_kiosk','pub_speaker','pub_dj_table']},
  {key:'shop_props',name:'ของตกแต่งร้านค้า',icon:'🛍️',keys:['shop_display_case','shop_product_shelf','shop_rest_bench','garden_lamp']},
