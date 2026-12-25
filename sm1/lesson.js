@@ -103,14 +103,14 @@ let active=null;
 export function startLesson(read,options={}){
  active?.();
  const box=document.createElement('aside');box.id='cityLesson';box.dataset.noLocalize='';box.setAttribute('aria-label','สอนเล่น');
- box.innerHTML='<div class="lesson-head"><span class="lesson-step"></span><strong class="lesson-kicker">คู่มือเริ่มต้น</strong><button type="button" class="lesson-minimize" aria-expanded="true" aria-label="ย่อคำแนะนำ">−</button><button type="button" class="lesson-exit">ข้ามบทสอน</button></div><div class="lesson-progress"><i></i></div><div class="lesson-content"><strong class="lesson-title"></strong><div role="status" aria-live="polite"></div><small class="lesson-practice"></small><div class="lesson-actions"><button type="button" class="lesson-prev">ย้อนกลับ</button><button type="button" class="lesson-locate" hidden>ดูตำแหน่ง</button><button type="button" class="lesson-next">ต่อไป</button></div></div>';
+ box.innerHTML='<div class="lesson-head"><span class="lesson-step"></span><strong class="lesson-kicker">คู่มือเริ่มต้น</strong><button type="button" class="lesson-minimize" aria-expanded="true" aria-label="ย่อคำแนะนำ">−</button><button type="button" class="lesson-exit">ข้ามบทสอน</button></div><div class="lesson-progress"><i></i></div><div class="lesson-content"><strong class="lesson-title"></strong><div role="status" aria-live="polite"></div><small class="lesson-practice"></small><div class="lesson-actions"><button type="button" class="lesson-prev" aria-label="ย้อนกลับหนึ่งขั้น">ย้อนกลับ</button><button type="button" class="lesson-skip">ข้ามขั้น</button><button type="button" class="lesson-locate" hidden>ดูตำแหน่ง</button><button type="button" class="lesson-next">ต่อไป</button></div></div>';
  const overlay=document.createElement('div');overlay.id='lessonMarkers';overlay.setAttribute('aria-hidden','true');
  overlay.innerHTML='<div class="lesson-ui-pointer" hidden><i></i></div><svg class="lesson-world-shape" width="100%" height="100%" aria-hidden="true"><polygon/><polyline/></svg><div class="lesson-world-point" hidden><span>1</span><i></i></div><div class="lesson-world-point" hidden><span>2</span><i></i></div>';
  document.body.append(box,overlay);
- const next=box.querySelector('.lesson-next'),prev=box.querySelector('.lesson-prev'),locate=box.querySelector('.lesson-locate'),ui=overlay.querySelector('.lesson-ui-pointer'),dots=[...overlay.querySelectorAll('.lesson-world-point')],polygon=overlay.querySelector('polygon'),line=overlay.querySelector('polyline');
+ const next=box.querySelector('.lesson-next'),prev=box.querySelector('.lesson-prev'),skip=box.querySelector('.lesson-skip'),locate=box.querySelector('.lesson-locate'),ui=overlay.querySelector('.lesson-ui-pointer'),dots=[...overlay.querySelectorAll('.lesson-world-point')],polygon=overlay.querySelector('polygon'),line=overlay.querySelector('polyline');
  const rewardSent=new Set();
  const completed=new Set();
- let index=0,baseline,highlighted=null,timer,closed=false,completedAt=0,world=null,cache=null,smartBefore=null,inlineHint=null,compactForMap=false;
+ let index=0,baseline,highlighted=null,timer,closed=false,completedAt=0,world=null,cache=null,smartBefore=null,inlineHint=null,compactForMap=false,reviewing=false;
  const set=(selector,text)=>{const el=box.querySelector(selector);if(el.textContent!==text)el.textContent=text;};
  const compact=()=>box.classList.contains('lesson-collapsed');
  function collapse(value){
@@ -135,9 +135,11 @@ export function startLesson(read,options={}){
  function visible(el){if(!el||el.closest('[hidden]'))return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth&&getComputedStyle(el).visibility!=='hidden';}
  function modalOpen(){return !!document.querySelector('dialog[open]')||document.getElementById('cityLevelCelebration')?.hidden===false;}
  function stop(){if(closed)return;closed=true;clearInterval(timer);document.removeEventListener('click',onCapacityClick,true);clearMarks();box.remove();overlay.remove();stop.draw=null;stop.roadPoints=null;options.onStop?.();if(active===stop)active=null;}
- function move(to){
+ function move(to,review=false){
   if(to>=LESSON_STEPS.length){stop();return;}
-  index=Math.max(0,to);
+  const target=Math.max(0,to);
+  reviewing=!!review&&completed.has(target);
+  index=target;
   const state=read();
   baseline=lessonBaseline(state.map,state.camera);
   completedAt=0;smartBefore=null;cache=null;world=null;clearMarks();
@@ -229,7 +231,7 @@ export function startLesson(read,options={}){
    completed.add(index);completedAt=Date.now();
   }
   if(state.map!==baseline.map&&!completed.has(index))baseline.map=state.map;
-  const done=completed.has(index);
+  const done=completed.has(index)&&!reviewing;
   if(completedAt&&Date.now()-completedAt>=950&&!dialog&&!state.camera?.dragging){move(index+1);return;}
   if(!dialog)plan(done?null:stage.world,state);
   const action=step.kind==='road'||step.building;
@@ -244,8 +246,11 @@ export function startLesson(read,options={}){
   set('.lesson-practice',tip||'');
   set('.lesson-exit',tr('ออกจากบทสอน','Exit guide'));
   set('.lesson-prev',tr('ย้อนกลับ','Back'));
+  set('.lesson-skip',tr('ข้ามขั้น','Skip step'));
   set('.lesson-locate',tr('ดูตำแหน่ง','Locate'));
-  set('.lesson-next',index===LESSON_STEPS.length-1?tr('จบบทสอน','Finish'):practice&&!done?tr('ข้ามขั้นนี้','Skip step'):['needs','hand'].includes(step.kind)?tr('เข้าใจแล้ว →','Got it →'):tr('ต่อไป','Next'));
+  set('.lesson-next',index===LESSON_STEPS.length-1?tr('จบบทสอน','Finish'):['needs','hand'].includes(step.kind)&&!reviewing?tr('เข้าใจแล้ว →','Got it →'):tr('ต่อไป','Next'));
+  skip.hidden=index===LESSON_STEPS.length-1;
+  next.disabled=index<LESSON_STEPS.length-1&&practice&&!done&&!reviewing;
   box.querySelector('.lesson-minimize').setAttribute('aria-label',compact()?tr('ขยายคำแนะนำ','Expand guide'):tr('ย่อคำแนะนำ','Minimize guide'));
   box.querySelector('.lesson-progress i').style.width=(index+1)/LESSON_STEPS.length*100+'%';
   prev.disabled=index===0;locate.hidden=!world||done||dialog;
@@ -256,8 +261,9 @@ export function startLesson(read,options={}){
  }
  box.querySelector('.lesson-minimize').onclick=()=>{compactForMap=false;collapse(!compact());update();};
  box.querySelector('.lesson-exit').onclick=stop;
- prev.onclick=()=>move(index-1);
- next.onclick=()=>move(index+1);
+ prev.onclick=()=>move(index-1,true);
+ skip.onclick=()=>move(index+1,false);
+ next.onclick=()=>move(index+1,false);
  const onCapacityClick=e=>{if(LESSON_STEPS[index]?.kind==='needs'&&e.target.closest('#hudNeed [data-capacity]')){e.preventDefault();e.stopPropagation();move(index+1);}};
  document.addEventListener('click',onCapacityClick,true);
  locate.onclick=()=>{
