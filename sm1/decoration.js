@@ -1,11 +1,13 @@
 import {COASTAL,coastalMesh} from './coastal-decor.js?v=r44.19';
 const coastalKeys=new Set(COASTAL.map(t=>t.key));
 import data from './decoration-models.js?v=r44.19';
+import {extraDecorationModels} from './extra-decoration-models.js?v=r44.20';
+const extraModels=extraDecorationModels();
 // Original SM1 model recipes, pre-extracted from the supplied renderer.
 // Only static atlas geometry is produced; no traffic/parking/citizen mutations.
-export const DECORATION_KEYS=Object.freeze([...Object.keys(data.models),...coastalKeys]);
+export const DECORATION_KEYS=Object.freeze([...Object.keys(data.models),...Object.keys(extraModels),...coastalKeys]);
 export const MAX_DECORATIONS=4000,MAX_HIDDEN_CELLS=6000;
-export const hasDecoration=k=>coastalKeys.has(k)||Object.hasOwn(data.models,k);
+export const hasDecoration=k=>coastalKeys.has(k)||Object.hasOwn(data.models,k)||Object.hasOwn(extraModels,k);
 export const cellKey=(x,y)=>`${Math.floor(x)}:${Math.floor(y)}`;
 export function decorationPoint(p,snap){return {x:snap?Math.floor(p.x)+.5:Math.round(p.x*100)/100,y:snap?Math.floor(p.y)+.5:Math.round(p.y*100)/100};}
 export function validDecorationState(map){
@@ -13,6 +15,7 @@ export function validDecorationState(map){
  return Array.isArray(a)&&a.length<=MAX_DECORATIONS&&a.every(t=>t&&Number.isFinite(t.x)&&Number.isFinite(t.y)&&Math.abs(t.x)<1e4&&Math.abs(t.y)<1e4&&hasDecoration(t.kind)&&Number.isInteger(t.rotation)&&t.rotation>=0&&t.rotation<4)&&Array.isArray(hidden)&&hidden.length<=MAX_HIDDEN_CELLS&&hidden.every(k=>typeof k==='string'&&/^-?\d{1,5}:-?\d{1,5}$/.test(k));
 }
 const costs=Object.fromEntries([['near',data.models],['far',data.farModels]].map(([key,models])=>[key,Object.fromEntries(Object.entries(models).map(([kind,instances])=>[kind,instances.reduce((n,[id])=>n+data.geos[id].p.length/3,0)]))]));
+for(const [kind,instances] of Object.entries(extraModels)){const vertices=instances.reduce((n,[id])=>n+data.geos[id].p.length/3,0);costs.near[kind]=vertices;costs.far[kind]=vertices;}
 // Count vertices with the same recipes used for the two levels of detail.
 for(const key of coastalKeys)for(const detail of [false,true]){
  let vertices=0;
@@ -34,7 +37,7 @@ export function appendDecoration(mesh,item,detail=true){
   coastalMesh(mesh,item.kind,detail);
   mesh.at(0,0);return;
  }
- const a=item.rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a),instances=(detail?data.models:data.farModels)[item.kind];if(!instances)return;
+ const a=item.rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a),instances=(detail?data.models:data.farModels)[item.kind]||extraModels[item.kind];if(!instances)return;
  for(const [id,m,n,col] of instances){
   const g=data.geos[id],count=g.p.length/3,offset=mesh.n/12;
   if(mesh.n+count*12>mesh.v.length){const b=new Float32Array(Math.max(mesh.n+count*12,mesh.v.length*2));b.set(mesh.v);mesh.v=b;}
