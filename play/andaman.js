@@ -10,7 +10,7 @@ import {renderDistrict,markDirty} from '../render/district.js?v=r44.23';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r44.19';
 import {random,landscape,decorationPreviewMesh,campusMesh,buildingLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r44.31';
 import {signalVisualGroups} from './signal-visuals.js?v=r44.22';
-import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=r44.19';
+import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=f1aura1';
 
 export function andaman(target,canvas=document.createElement('canvas')){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true,stencil:false,preserveDrawingBuffer:true});
@@ -242,6 +242,10 @@ export function andaman(target,canvas=document.createElement('canvas')){
     [.252+u*1.013,v*(.153+u*.272),.006,0,0,1,1,1,1,48,u,v])),
    indices:new Uint32Array([0,1,2,0,2,3])
  });
+ const aura=carBatch({
+   vertices:new Float32Array([[-1,-1],[1,-1],[1,1],[-1,1]].flatMap(([x,y])=>[x*.48,y*.30,.008,0,0,1,1,1,1,55,x,y])),
+   indices:new Uint32Array([0,1,2,0,2,3])
+ });
  const carBatches=[0,1,2].map(kind=>carBatch(vehicle(kind)));carBatches[33]=carBatch(vehicle(4));
  // Load in parallel with the scene. A missing asset must not stop gameplay.
  let originalVehicle=null;
@@ -402,7 +406,7 @@ export function andaman(target,canvas=document.createElement('canvas')){
    G.enable(G.DEPTH_TEST);G.depthMask(true);G.depthFunc(G.LESS);moodDirty=false;
    moving=!!cars.length;
    if(moving){
-     contact.used=0;beams.used=0;
+     contact.used=0;beams.used=0;aura.used=0;
      for(const b of carBatches)if(b)b.used=0;
      const focal=focalLength(h),radius=focal/scale;
      const lift=v.perspective===false?0:Math.sqrt(1-tilt*tilt);
@@ -430,6 +434,13 @@ export function andaman(target,canvas=document.createElement('canvas')){
          const k=reserveCar(beams),beam=beams.data;
          beam[k]=c.x;beam[k+1]=c.y;beam[k+2]=dx;beam[k+3]=dy;
        }
+       if(kind===2&&!c.waste){
+         const j=reserveCar(aura),d=aura.data;
+         const pulse=1+.045*Math.sin(performance.now()*.003+c.x*2+c.y);
+         d[j]=c.x;d[j+1]=c.y;d[j+2]=dx*pulse;d[j+3]=dy*pulse;
+         d[j+4]=(n>>>24)/255;d[j+5]=(n>>>16&255)/255;d[j+6]=(n>>>8&255)/255;
+         d[j+7]=(c.air?.altitude||0)*5+(c.roadHeight||0);
+       }
        const charge=c.air?.air==='warp'?.18+.52*(c.air.fraction||0):0;
        data[i++]=(n>>>24)/255*(1-charge)+charge;data[i++]=(n>>>16&255)/255*(1-charge)+charge;data[i++]=(n>>>8&255)/255*(1-charge)+charge;
        data[i++]=(c.air?.altitude||0)*5+(c.roadHeight||0);
@@ -443,6 +454,11 @@ export function andaman(target,canvas=document.createElement('canvas')){
      if(beams.used){
        G.depthMask(false);G.enable(G.BLEND);G.blendFunc(G.SRC_ALPHA,G.ONE);
        drawBatch(beams);
+       G.disable(G.BLEND);G.depthMask(true);
+     }
+     if(aura.used){
+       G.depthMask(false);G.enable(G.BLEND);G.blendFunc(G.SRC_ALPHA,G.ONE);
+       drawBatch(aura);
        G.disable(G.BLEND);G.depthMask(true);
      }
      for(const b of carBatches)if(b?.used)drawBatch(b);
