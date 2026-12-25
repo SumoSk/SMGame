@@ -4,7 +4,7 @@
 const rgb=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255];
 // The city tile is 8 m wide. Recipes below are authored in metres, then
 // converted to world units so furniture remains proportional to a 1.70 m person.
-const UNIT=.2; // 1.6 m per world unit; model coordinates are deliberately compact.
+const UNIT=.125; // 1 m = 0.125 world units; a 1.70 m person is 0.2125 units.
 const part=(geo,x,y,z,w,h,d,color)=>{
  const sx=geo===2?w*UNIT/1.9:w*UNIT, sy=h*UNIT, sz=geo===2?d*UNIT/2:d*UNIT;
  x*=UNIT;y*=UNIT;z*=UNIT;
