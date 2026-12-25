@@ -181,12 +181,13 @@ function renderTools(){
    if(e.target.closest('button,[data-tool]')&&e.pointerType!=='mouse')return;
    drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:tray.scrollLeft,moved:false};
    suppressClick=false;
-   try{tray.setPointerCapture(e.pointerId);}catch{}
   });
   tray.addEventListener('pointermove',e=>{
    if(!drag||drag.id!==e.pointerId)return;
    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
    if(!drag.moved&&Math.abs(dx)>5&&Math.abs(dx)>Math.abs(dy)*1.15){
+    // Keep plain mouse clicks targeted at the button until a drag begins.
+    try{tray.setPointerCapture(e.pointerId);}catch{}
     drag.moved=true;tray.classList.add('is-grab-scrolling');
    }
    if(drag.moved){e.preventDefault();tray.scrollLeft=drag.left-dx;}
@@ -199,6 +200,12 @@ function renderTools(){
   };
   tray.addEventListener('pointerup',stopDrag);
   tray.addEventListener('pointercancel',stopDrag);
+  tray.addEventListener('pointerleave',e=>{
+   if(drag&&!drag.moved)stopDrag(e);
+  });
+  tray.addEventListener('lostpointercapture',e=>{
+   if(e.target===tray)stopDrag(e);
+  });
   tray.addEventListener('click',e=>{
    if(!suppressClick)return;
    e.preventDefault();e.stopImmediatePropagation();suppressClick=false;
