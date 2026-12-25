@@ -7,6 +7,9 @@ const extraModels=extraDecorationModels();
 // Only static atlas geometry is produced; no traffic/parking/citizen mutations.
 export const DECORATION_KEYS=Object.freeze([...Object.keys(data.models),...Object.keys(extraModels),...coastalKeys]);
 export const MAX_DECORATIONS=4000,MAX_HIDDEN_CELLS=6000;
+// Legacy atlas recipes are authored in metres; the simulation uses 0.125 world units per metre.
+// Newly restored extraModels already apply this conversion in their recipe helper.
+export const LEGACY_DECORATION_WORLD_SCALE=.125;
 export const hasDecoration=k=>coastalKeys.has(k)||Object.hasOwn(data.models,k)||Object.hasOwn(extraModels,k);
 export const cellKey=(x,y)=>`${Math.floor(x)}:${Math.floor(y)}`;
 export function decorationPoint(p,snap){return {x:snap?Math.floor(p.x)+.5:Math.round(p.x*100)/100,y:snap?Math.floor(p.y)+.5:Math.round(p.y*100)/100};}
@@ -37,14 +40,14 @@ export function appendDecoration(mesh,item,detail=true){
   coastalMesh(mesh,item.kind,detail);
   mesh.at(0,0);return;
  }
- const a=item.rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a),instances=(detail?data.models:data.farModels)[item.kind]||extraModels[item.kind];if(!instances)return;
+ const a=item.rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a),legacy=Object.hasOwn(data.models,item.kind),modelScale=legacy?LEGACY_DECORATION_WORLD_SCALE:1,instances=(detail?data.models:data.farModels)[item.kind]||extraModels[item.kind];if(!instances)return;
  for(const [id,m,n,col] of instances){
   const g=data.geos[id],count=g.p.length/3,offset=mesh.n/12;
   if(mesh.n+count*12>mesh.v.length){const b=new Float32Array(Math.max(mesh.n+count*12,mesh.v.length*2));b.set(mesh.v);mesh.v=b;}
   if(mesh.m+g.i.length>mesh.i.length){const b=new Uint32Array(Math.max(mesh.m+g.i.length,mesh.i.length*2));b.set(mesh.i);mesh.i=b;}
   const v=mesh.v;
   for(let j=0;j<g.p.length;j+=3){
-   const x=g.p[j],y=g.p[j+1],z=g.p[j+2],u=m[0]*x+m[4]*y+m[8]*z+m[12],h=m[1]*x+m[5]*y+m[9]*z+m[13],w=m[2]*x+m[6]*y+m[10]*z+m[14];
+   const x=g.p[j],y=g.p[j+1],z=g.p[j+2],u=(m[0]*x+m[4]*y+m[8]*z+m[12])*modelScale,h=(m[1]*x+m[5]*y+m[9]*z+m[13])*modelScale,w=(m[2]*x+m[6]*y+m[10]*z+m[14])*modelScale;
    const nx=g.n[j],ny=g.n[j+1],nz=g.n[j+2],nu=n[0]*nx+n[3]*ny+n[6]*nz,nh=n[1]*nx+n[4]*ny+n[7]*nz,nw=n[2]*nx+n[5]*ny+n[8]*nz,L=Math.hypot(nu,nh,nw)||1;
    let k=mesh.n;v[k++]=item.x+c*u+s*w;v[k++]=item.y-s*u+c*w;v[k++]=h;
    v[k++]=(c*nu+s*nw)/L;v[k++]=(-s*nu+c*nw)/L;v[k++]=nh/L;v[k++]=col[0];v[k++]=col[1];v[k++]=col[2];v[k++]=0;v[k++]=0;v[k++]=0;mesh.n=k;
