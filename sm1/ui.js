@@ -720,20 +720,25 @@ function missionReportMarkup(which='current'){
  if(category!==b.dataset.category&&tool!=='hand'){api.select('hand');tool='hand';}
  category=b.dataset.category;closeBuildingVariants();renderTools();
  $('subcategories').querySelector('.active')?.scrollIntoView({inline:'nearest',block:'nearest'});};$('tools').onclick=e=>{const b=e.target.closest('[data-tool],[data-build-kind],[data-landscape-group]');if(!b)return;if((b.dataset.buildKind||b.dataset.landscapeGroup)&&tool!=='hand'){api.select('hand');tool='hand';}if(b.dataset.buildKind){openBuildingKind=openBuildingKind===b.dataset.buildKind?null:b.dataset.buildKind;renderTools();}else if(b.dataset.landscapeGroup){openLandscapeGroup=openLandscapeGroup===b.dataset.landscapeGroup?null:b.dataset.landscapeGroup;renderTools();}else choose(b.dataset.tool);};$('buildVariantPopup').onclick=e=>{if(e.target.closest('[data-close-variants]'))return closeBuildingVariants();const b=e.target.closest('[data-tool]');if(b){choose(b.dataset.tool);closeBuildingVariants();}};
- // Keep decoration-list input isolated from the world canvas/camera. The popup
- // is fixed above the HUD, but wheel/pointer events can otherwise reach the
- // simulation surface beneath it on desktop browsers.
+ // Move the picker out of transformed/clipped HUD ancestors. A fixed child of
+ // those containers can look scrollable but lose wheel/drag input to the map.
  const decorationPopup=$('buildVariantPopup');
- if(decorationPopup&&!decorationPopup.dataset.inputIsolation){
-  decorationPopup.dataset.inputIsolation='1';
-  decorationPopup.addEventListener('wheel',e=>{
-   e.preventDefault();e.stopPropagation();
-   const horizontal=e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY);
-   if(horizontal)decorationPopup.scrollLeft+=e.shiftKey?(e.deltaY||e.deltaX):e.deltaX;
-   else decorationPopup.scrollTop+=e.deltaY;
-  },{passive:false});
-  for(const type of ['pointerdown','pointermove','pointerup','pointercancel','touchstart','touchmove','touchend','touchcancel']){
-   decorationPopup.addEventListener(type,e=>e.stopPropagation(),{passive:type.startsWith('touch')});
+ if(decorationPopup){
+  if(decorationPopup.parentElement!==document.body)document.body.appendChild(decorationPopup);
+  if(!decorationPopup.dataset.inputIsolation){
+   decorationPopup.dataset.inputIsolation='1';
+   // Capture before canvas/map handlers. Shift+wheel remains vertical because
+   // this picker is a vertical list (there is intentionally no horizontal scroll).
+   document.addEventListener('wheel',e=>{
+    if(!decorationPopup.isConnected||!decorationPopup.contains(e.target)||decorationPopup.hidden)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    const delta=e.deltaY||e.deltaX;
+    const unit=e.deltaMode===1?16:e.deltaMode===2?decorationPopup.clientHeight:1;
+    decorationPopup.scrollTop+=delta*unit;
+   },{capture:true,passive:false});
+   for(const type of ['pointerdown','pointermove','pointerup','pointercancel','touchstart','touchmove','touchend','touchcancel']){
+    decorationPopup.addEventListener(type,e=>e.stopPropagation(),{passive:type.startsWith('touch')});
+   }
   }
  }
 
