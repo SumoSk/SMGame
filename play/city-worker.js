@@ -10,7 +10,7 @@ import {PHASE,PATH_STATE,alignSavedQueues} from '../core/traffic-kernel.js?v=r44
 import {removeBuildingPortal} from '../core/road-network.js?v=r44.26';
 import {repairFrontages,repairRoutes,relocateLot} from './frontage-repair.js?v=r44.27';
 import {writePlaySave,backupFrontages} from './local-save.js?v=r44.26';
-import {createManagement} from './management.js?v=r44.34';
+import {createManagement} from './management.js?v=f1pay1';
 import {zoningError} from './buildings.js?v=r44.27';
 import {quote,purchase} from './city-rules.js?v=r44.19';
 
@@ -42,12 +42,12 @@ const payouts=new Map();let showMood=true;
 const failures=[];
 function onMood(id,x,y,outcome,detail={}){if(showMood&&failures.length<12)failures.push({x,y,amount:0,outcome,...detail});}
 function status(){return showMood?city.visualStatus():{deadlines:[],shortages:[]};}
-function onPayout(id,x,y,amount,tourist){
- if(!showMood&&!tourist)return;
- const key=(tourist?'tour:':'mission:')+id;
+function onPayout(id,x,y,amount,tourist,f1=false){
+ if(!showMood&&!tourist&&!f1)return;
+ const key=(f1?'f1:':tourist?'tour:':'mission:')+id;
  const prev=payouts.get(key);
  if(prev)prev.amount+=amount;
- else if(payouts.size<12)payouts.set(key,{x,y,amount,tourist});
+ else if(payouts.size<12)payouts.set(key,{x,y,amount,tourist,f1});
 }
 // Only the garage requests a roster. Follow at most one driver per frame.
 let followed=0,agentHint=0;
@@ -160,7 +160,7 @@ self.onmessage=async({data:m})=>{
     return;
    }
    case 'trafficHeat':heatEnabled=!!m.visible;if(heatEnabled)publishHeat(true);return;
-   case 'moodVisibility':showMood=!!m.visible;failures.length=0;for(const [k,v] of payouts)if(!v.tourist)payouts.delete(k);if(city)post({type:'moodStatus',mood:status()});return;
+   case 'moodVisibility':showMood=!!m.visible;failures.length=0;for(const [k,v] of payouts)if(!v.tourist&&!v.f1)payouts.delete(k);if(city)post({type:'moodStatus',mood:status()});return;
    case 'restorePlay':{
     followed=agentHint=warpLandings.length=0;
     const s=m.save;
