@@ -169,6 +169,41 @@ function renderTools(){
  sub.hidden=false;
  sub.innerHTML=categories.filter(([key])=>group.categories.includes(key)).map(([key,name])=>
   '<button type="button" data-category="'+key+'" class="'+(category===key?'active':'')+'" aria-pressed="'+(category===key)+'">'+name+'</button>').join('');
+
+ // Desktop grab-to-scroll for the horizontal decoration/building tool rail.
+ // A short click still activates the tool; only a real horizontal drag cancels click.
+ if(!tray.dataset.horizontalDragScroll){
+  tray.dataset.horizontalDragScroll='1';
+  let drag=null,suppressClick=false;
+  tray.addEventListener('pointerdown',e=>{
+   if(e.pointerType==='mouse'&&e.button!==0)return;
+   if(e.target.closest('button,[data-tool]')&&e.pointerType!=='mouse')return;
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:tray.scrollLeft,moved:false};
+   suppressClick=false;
+   try{tray.setPointerCapture(e.pointerId);}catch{}
+  });
+  tray.addEventListener('pointermove',e=>{
+   if(!drag||drag.id!==e.pointerId)return;
+   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+   if(!drag.moved&&Math.abs(dx)>5&&Math.abs(dx)>Math.abs(dy)*1.15){
+    drag.moved=true;tray.classList.add('is-grab-scrolling');
+   }
+   if(drag.moved){e.preventDefault();tray.scrollLeft=drag.left-dx;}
+  });
+  const stopDrag=e=>{
+   if(!drag||e.pointerId!==drag.id)return;
+   suppressClick=drag.moved;
+   drag=null;tray.classList.remove('is-grab-scrolling');
+   if(suppressClick)setTimeout(()=>{suppressClick=false;},0);
+  };
+  tray.addEventListener('pointerup',stopDrag);
+  tray.addEventListener('pointercancel',stopDrag);
+  tray.addEventListener('click',e=>{
+   if(!suppressClick)return;
+   e.preventDefault();e.stopImmediatePropagation();suppressClick=false;
+  },true);
+ }
+
  const previousGroup=tray.dataset?.currentDockGroup||'',previousCategory=tray.dataset?.currentDockCategory||'';
  const changed=previousGroup!==group.key||previousCategory!==category;
  const scroll=changed?0:tray.scrollLeft;
