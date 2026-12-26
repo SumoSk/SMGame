@@ -6,7 +6,7 @@ import {nextDrawTime,overlayDpr,panAnchor} from './frame-pacing.js?v=r44.19';
 import {hasDecoration,decorationPoint,strokePoints,cellKey,MAX_DECORATIONS,MAX_HIDDEN_CELLS} from '../sm1/decoration.js?v=r44.22';
 import {icon,labeled} from './legacy-icons.js?v=r44.19';
 import {floatPlacement} from './ui-layout.js?v=r44.19';
-import {focusPoint,followCenter,drawFleet} from './f1-view.js?v=r44.36';
+import {focusPoint,followCenter,drawFleet} from './f1-view.js?v=r44.36-f1fx';
 import {createMoodOverlay} from './mood-overlay.js?v=r44.19';
 import {createEffects} from '../sm1/effects.js?v=r44.19';
 import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.19';
@@ -445,8 +445,8 @@ let targetDpr=Math.min(maxDpr(),matchMedia('(pointer:coarse)').matches?1.5:2),la
 let prevPos=new Map(),nextPos=new Map(),poseAt=0,poseSpan=33,poseClock=-1,poseSimSpan=1/30;
 // Two independent frame buffers. Never mutate a pose used by interpolation.
 let previousPool=[],currentPool=[];
-const drawnPose={x:0,y:0,angle:0};let roadIds=null;const activeF1=new Map();
-function resetMotion(){activeF1.clear();roadIds=null;prevPos.clear();nextPos.clear();previousPool.length=currentPool.length=0;poseAt=0;poseClock=-1;poseSimSpan=1/30;}
+const drawnPose={x:0,y:0,angle:0};let roadIds=null;const activeF1=new Map(),f1Fx=new Map();
+function resetMotion(){activeF1.clear();f1Fx.clear();roadIds=null;prevPos.clear();nextPos.clear();previousPool.length=currentPool.length=0;poseAt=0;poseClock=-1;poseSimSpan=1/30;}
 function recordPose(index,id,x,y,angle,color,kind,roadHeight=0){
   let item=currentPool[index];
   if(!item)currentPool[index]=item={x,y,angle,color,kind};
@@ -619,7 +619,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=r44.36', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r44.36-f1fx', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -654,6 +654,7 @@ const engine = createCoreBridge(new URL('./city-worker.js?v=r44.36', import.meta
     refreshState(frame.state);seconds = frame.lab.simSeconds;readParking(frame.lab);
     if(skipping)resetMotion();
     activeF1.clear();for(const [id,tech] of frame.f1||[])activeF1.set(id,tech);
+    f1Fx.clear();for(const [id,speed,changing] of frame.f1Fx||[])f1Fx.set(id,{speed,changing});
     receivePoses(f,u,count,frame.roadIds,frame.lab);roadIds=frame.roadIds;
     readFollow(frame);
     if(frame.warpLandings&&!skipping){
@@ -1484,7 +1485,7 @@ function collectCars(v,now){
   const draw=(x,y,a,color,id=0,kind=0,air=null,roadHeight=0)=>{
     if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(a))return;
     const p=pose(id,x,y,a,kind,color,now,drawnPose,roadHeight);
-    if(air||inView(p.x,p.y))cars.push({x:p.x,y:p.y,angle:p.angle,color:vehicleDisplayColor(F1_COLORS[activeF1.get(id)]||color),f1:activeF1.has(id),air,id,roadHeight:p.roadHeight});
+    if(air||inView(p.x,p.y))cars.push({x:p.x,y:p.y,angle:p.angle,color:vehicleDisplayColor(F1_COLORS[activeF1.get(id)]||color),f1:activeF1.has(id),fx:f1Fx.get(id),air,id,roadHeight:p.roadHeight});
   };
   for(const l of map.lots){
     const p=parkingViews.get(l.id);if(!p||!inView(l.x,l.y,Math.hypot(CATALOG[l.key].plotWidth,CATALOG[l.key].plotHeight)/2+2))continue;
