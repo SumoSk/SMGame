@@ -134,9 +134,10 @@ function emit(msg,transfer){
     if(tech)f1.push([t.agent,tech]);
   }
   msg.f1=f1;
-  const s=core.soa,ids=new Uint32Array(msg.count);
+  const s=core.soa,ids=new Uint32Array(msg.count),fx=[],techById=new Map(f1);
   for(let i=0,k=0;i<s.highWater&&k<msg.count;i++)
-   if(s.active[i]&&s.phase[i]===PHASE.DRIVING&&s.laneId[i]>=0)ids[k++]=s.agentId[i];
+   if(s.active[i]&&s.phase[i]===PHASE.DRIVING&&s.laneId[i]>=0){const id=s.agentId[i];ids[k++]=id;const tech=techById.get(id);if(tech==='speed'||tech==='smart')fx.push([id,s.speed[i],s.changeFromLaneId[i]>=0]);}
+  msg.f1Fx=fx;
   const lab=parking.snapshot(msg,cache);
   lab.simSeconds=seconds;msg.roadIds=ids;msg.lab=lab;
   if(warpLandings.length)msg.warpLandings=warpLandings.splice(0);
