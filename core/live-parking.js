@@ -117,7 +117,7 @@ export function createLiveParking(intel,journeyResult=null){
   while(t.air.segment<points.length-1&&s>points[t.air.segment].s)t.air.segment++;
   const a=points[t.air.segment-1],b=points[t.air.segment]||a,k=(s-a.s)/(b.s-a.s||1);
   return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,angle:Math.atan2(b.y-a.y,b.x-a.x),agent:t.agent,
-   colorRGBA:t.colorRGBA,facility:t.from,air:warp?'warp':'fly',fraction,altitude:warp?0:Math.max(0,Math.min(1,(elapsed-start)/FLIGHT_LIFT,(start+duration-elapsed)/FLIGHT_LIFT))};
+   colorRGBA:t.colorRGBA,facility:t.from,air:warp?'warp':'fly',fraction,...(warp?{warpTargetX:points.at(-1).x,warpTargetY:points.at(-1).y}:{}),altitude:warp?0:Math.max(0,Math.min(1,(elapsed-start)/FLIGHT_LIFT,(start+duration-elapsed)/FLIGHT_LIFT))};
  }
  function land(t){
   const f=lots.get(t.to),s=t.destSlot,b=mgr.resBayIdx[s];
