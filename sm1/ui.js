@@ -21,7 +21,7 @@ export function cityPanel(send,onLand,canOpen=()=>true){
  let data=null,api=null,tool='hand',category='roads',selected=null,heat=false,tab='',focusId=null,activeModal='',cancelModal=null,landscapeSnap=false,currentTreeKind='shade';
  let hud,stopLesson=null,signalPointerUntil=0;
  let reportDay='current',pendingPerson=null;let touristSearch='',touristFilter='all',touristPage=0,touristDashboardAt=0,records={people:null,travel:null},lastRequest=0,lastToolKey='';
- let state={money:500000,time:360};
+ let state={money:2000000,time:360};
  const ready=()=>api?.ready&&canOpen();
  const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),3000);};
  const unsupported=label=>toast(label+' · ยังไม่ได้เชื่อมเครื่องยนต์ SM2');
