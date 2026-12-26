@@ -20,10 +20,10 @@ export const CITY_YAW=Math.PI/4;
 // New-city view: focus the island-side starter road endpoint at (195,55).
 export const CITY_START_CENTER=Object.freeze({x:195,y:48});
 export const MAX_CITY_SCALE=190;
-export const cityStartScale=(w,h)=>Math.min(76,Math.max(0,1.5*Math.min(w/73,h/100)));
+export const cityStartScale=(w,h)=>Math.min(76,Math.max(0,2.1*Math.min(w/73,h/100)));
 // Keep the original starting view and cap ordinary zoom-out by viewport size.
 // The explicit island overview is independent of interactive city navigation.
-export const minCityScale=(w,h)=>Math.min(cityStartScale(w,h),Math.max(w,h)/205);
+export const minCityScale=(w,h)=>Math.min(Math.min(76,Math.max(0,1.5*Math.min(w/73,h/100))),Math.max(w,h)/205);
 export function cityZoom(scale,w,h){
  return Math.min(MAX_CITY_SCALE,Math.max(minCityScale(w,h),scale));
 }
