@@ -83,6 +83,32 @@ function portal(g,c,project,f,time,landing=false){
  bloom(g,top.x,top.y,rx*1.2,'#72ffe0',fade*.72);
  g.restore();
 }
+function warpLink(g,c,project,time){
+ const a=c.air;
+ if(!Number.isFinite(a.warpTargetX)||!Number.isFinite(a.warpTargetY))return;
+ const dx=a.warpTargetX-c.x,dy=a.warpTargetY-c.y,dist=Math.hypot(dx,dy);
+ if(dist<.01)return;
+ const pts=[];
+ for(let i=0;i<=32;i++){
+  const t=i/32,q=project(c.x+dx*t,c.y+dy*t,.18+Math.sin(Math.PI*t)*Math.min(8,1.5+dist*.18));
+  if(!Number.isFinite(q.x)||!Number.isFinite(q.y)||q.depth<=0)return;
+  pts.push(q);
+ }
+ const start=pts[0],end=pts[32],span=Math.hypot(end.x-start.x,end.y-start.y);
+ if(span<2)return;
+ g.save();g.lineCap='round';g.lineJoin='round';
+ const trace=()=>{g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));};
+ const grad=g.createLinearGradient(start.x,start.y,end.x,end.y);
+ spectrum.forEach((col,i)=>grad.addColorStop(i/(spectrum.length-1),col));
+ trace();g.strokeStyle='#102436';g.globalAlpha=.5;g.lineWidth=8;g.stroke();
+ trace();g.strokeStyle=grad;g.globalAlpha=.24;g.lineWidth=12;g.stroke();
+ trace();g.globalAlpha=.9;g.lineWidth=4;g.stroke();
+ trace();g.strokeStyle='#ffffff';g.globalAlpha=.85;g.lineWidth=1.5;g.setLineDash([5,18]);g.lineDashOffset=-time*.035;g.stroke();g.setLineDash([]);
+ g.globalAlpha=.9;g.strokeStyle='#72ffe0';g.lineWidth=2;
+ g.beginPath();g.arc(end.x,end.y,7+2*Math.sin(time*.006),0,tau);g.stroke();
+ g.beginPath();g.arc(end.x,end.y,3,0,tau);g.stroke();
+ g.restore();
+}
 function raceLights(g,c,q,project,z,color,time){
  const dx=Math.cos(c.angle),dy=Math.sin(c.angle);
  const at=(x,y,h)=>project(c.x+dx*x-dy*y,c.y+dy*x+dx*y,z+h);
@@ -127,7 +153,7 @@ export function drawFleet(ctx,v,dpr,cars,tracked,landings,now){
   if(++n>90&&tracked?.air?.agent!==c.id)continue;
   const r=Math.max(5,Math.min(21,v.scale*.37));
   if(a.air==='warp'){
-   if(gates++<12||tracked?.air?.agent===c.id)portal(ctx,c,proj,a.fraction,now);
+   if(gates++<12||tracked?.air?.agent===c.id){warpLink(ctx,c,proj,now);portal(ctx,c,proj,a.fraction,now);}
    else ring(q,r,colors.warp,.7,a.fraction);
   }else if(a.air==='fly'){
    const ground=proj(c.x,c.y,0);
