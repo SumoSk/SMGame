@@ -1,5 +1,5 @@
-import {unpackCity} from '../play/cloud-codec.js?v=r44.19';
-import {stageCloudSave} from '../play/local-save.js?v=r44.19';
+import {unpackCity} from '../play/cloud-codec.js?v=r44.39-online-save';
+import {stageCloudSave} from '../play/local-save.js?v=r44.39-online-save';
 import {creatorAllowed,openCreator,creatorActivity,endActivity} from './creator.js?v=r44.19';
 export {creatorActivity};
 
@@ -28,14 +28,25 @@ async function account(token,action,fields={}){
 
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export async function verifyRoadLab(){
- const token=localStorage.getItem(sessionKey)||'';
- if(!token)return false;
- const result=await account(token,'me');
- if(localStorage.getItem(sessionKey)!==token)return false;
- const allowed=await creatorAllowed(result.user,token);
- return allowed&&localStorage.getItem(sessionKey)===token;
+// Local save access is fail-closed and is verified by the existing server-side
+// developer role, never by a display name, local flag, or cached UI state.
+export async function verifiedDeveloperToken(){
+ try{
+  const token=localStorage.getItem(sessionKey)||'';
+  if(!token)return null;
+  const result=await account(token,'me');
+  if(localStorage.getItem(sessionKey)!==token)return null;
+  const allowed=await creatorAllowed(result.user,token);
+  return allowed&&localStorage.getItem(sessionKey)===token?token:null;
+ }catch{return null;}
 }
+export function assertDeveloperSession(token){
+ if(!token||localStorage.getItem(sessionKey)!==token)throw Error('เฉพาะบัญชีผู้สร้างเท่านั้นที่บันทึกหรือโหลดจากเครื่องได้');
+}
+export async function requireDeveloperToken(){
+ const token=await verifiedDeveloperToken();assertDeveloperSession(token);return token;
+}
+export async function verifyRoadLab(){return !!(await verifiedDeveloperToken());}
 export function setupCloud(capture){
  const gate=$('memberGate'),form=$('memberForm'),note=$('memberNotice'),dialog=$('dialog'),content=$('dialogContent');
  let token='',user=null,busy=false,mode='account',revision=0;

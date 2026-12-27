@@ -255,21 +255,31 @@ export function writePlaySave(value){
 }
 
 // Open a cloud city once, leaving both the legacy and local city slots untouched.
-export async function stageCloudSave(value){
+export async function stageCloudSave(value,{developerOnly=false}={}){
  if(!decodePlaySave(value).management)throw Error('ต้องใช้เซฟ SM CITY II');
  const previous=sessionStorage.getItem('smcity2.incoming');
- const key='incoming-'+crypto.randomUUID();
+ const key='incoming-'+(developerOnly?'dev-':'')+crypto.randomUUID();
  await cityRecord('readwrite',value,key);
  try{sessionStorage.setItem('smcity2.incoming',key);}
  catch(e){await cityRecord('readwrite',undefined,key);throw e;}
  // Only discard the older staged import once the new one is safely registered.
  if(isIncomingKey(previous)&&previous!==key)await cityRecord('readwrite',undefined,previous).catch(()=>{});
 }
-const isIncomingKey=key=>/^incoming-[a-f0-9-]{36}$/.test(key||'');
-export async function takeCloudSave(){
+const isIncomingKey=key=>/^incoming-(?:dev-)?[a-f0-9-]{36}$/.test(key||'');
+export async function takeCloudSave({authorizeDeveloper}={}){
  let key;
  try{key=sessionStorage.getItem('smcity2.incoming');}catch{return null}
  if(!isIncomingKey(key))return null;
+ // A developer-imported file must be authorized again after reload; cloud
+ // loads use the original one-time staging path, independent of this gate.
+ if(key.startsWith('incoming-dev-')&&!await authorizeDeveloper?.()){
+  if(sessionStorage.getItem('smcity2.incoming')===key){
+   sessionStorage.removeItem('smcity2.incoming');
+   await cityRecord('readwrite',undefined,key).catch(()=>{});
+  }
+  throw Error('ไฟล์สำรองเปิดได้เฉพาะบัญชีผู้สร้าง');
+ }
+ if(sessionStorage.getItem('smcity2.incoming')!==key)return null;
  // Never delete an incoming snapshot before it has been read and validated.
  const value=decodePlaySave(await cityRecord('readonly',undefined,key));
  if(!value.management)throw Error('ต้องใช้เซฟ SM CITY II');

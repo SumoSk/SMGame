@@ -23,9 +23,9 @@ export async function packCity(data){
  const manifest=new TextEncoder().encode(JSON.stringify([magic,nodes]));
  const size=new DataView(new ArrayBuffer(4));size.setUint32(0,manifest.length);
  const raw=new Blob([size,manifest,...buffers]);
- if(raw.size>limit)throw Error('เมืองใหญ่เกินขนาดเซฟคลาวด์ กรุณาเซฟในเครื่อง');
+ if(raw.size>limit)throw Error('เมืองใหญ่เกินขนาดที่ระบบเซฟรองรับ');
  const compressed=await new Response(raw.stream().pipeThrough(new CompressionStream('gzip'))).blob();
- if(compressed.size>15000000)throw Error('เซฟเกิน 15 MB หลังบีบอัด กรุณาเซฟในเครื่อง');
+ if(compressed.size>15000000)throw Error('เซฟเกิน 15 MB หลังบีบอัด');
  return compressed;
 }
 export async function unpackCity(blob){

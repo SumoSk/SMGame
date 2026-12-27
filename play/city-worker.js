@@ -1,7 +1,7 @@
 import {ensureCityGates} from './city-gate.js?v=r44.19';
 import {sampleTrafficHeat} from './traffic-heat.js?v=r44.19';
 import {smartSignal,signalList,syncSignals,changeSignal,controlSM1Signal,signalTimingTick} from './upgrades.js?v=r44.31';
-import {packCity} from './cloud-codec.js?v=r44.19';
+import {packCity} from './cloud-codec.js?v=r44.39-online-save';
 // Play uses the same simulation as LAB. Only this entry point runs city management.
 import {createCoreRuntime} from '../core/worker-runtime.js?v=r44.27';
 import {createLiveIntelligence} from '../core/live-intelligence.js?v=r44.34';
@@ -9,7 +9,7 @@ import {createLiveParking} from '../core/live-parking.js?v=r44.36';
 import {PHASE,PATH_STATE,alignSavedQueues} from '../core/traffic-kernel.js?v=r44.27';
 import {removeBuildingPortal} from '../core/road-network.js?v=r44.26';
 import {repairFrontages,repairRoutes,relocateLot} from './frontage-repair.js?v=r44.27';
-import {writePlaySave,backupFrontages} from './local-save.js?v=r44.26';
+import {backupFrontages} from './local-save.js?v=r44.39-online-save';
 import {createManagement} from './management.js?v=f1pay1';
 import {zoningError} from './buildings.js?v=r44.27';
 import {quote,purchase} from './city-rules.js?v=r44.19';
@@ -182,7 +182,7 @@ self.onmessage=async({data:m})=>{
        parking:parking.capture(),intelligence:intel.capture(),management:city.data};
      if(m.cloud){post({type:'cloudReady',requestId:m.requestId,blob:await packCity(data)});return;}
      if(m.viaPage){post({type:"storeCity",data});return;}
-     await writePlaySave(structuredClone(data));post({type:'playSaved'});
+     throw Error('กรุณาบันทึกออนไลน์ หรือใช้เมนูไฟล์สำรองของบัญชีผู้สร้าง');
     }catch(e){post({type:m.cloud?'cloudError':'playSaveError',requestId:m.requestId,message:e.message});}
     return;
    }

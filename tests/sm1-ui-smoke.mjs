@@ -8,8 +8,8 @@ class E{
 }
 const els={};for(const [i,d] of Object.entries(ids))els[i]=new E(i,d);
 Object.assign(globalThis,{document:{getElementById:i=>els[i]||null,querySelectorAll:()=>[],activeElement:null},window:{addEventListener(){}},innerWidth:1280,innerHeight:800});
-const tracked=[];const msgs=[],p=cityPanel(x=>msgs.push(x),()=>{}), selected=[];
-p.connect({followF1:id=>tracked.push(id),ready:true,map:{lots:[]},select:t=>{selected.push(t);return true},account(){},nudge(){}});
+const tracked=[];const msgs=[],p=cityPanel(x=>msgs.push(x),()=>{}), selected=[];let developer=false;
+p.connect({followF1:id=>tracked.push(id),ready:true,map:{lots:[]},select:t=>{selected.push(t);return true},account(){},nudge(){},canUseLocalBackup:async()=>developer});
 console.log('tools',els.tools.innerHTML.slice(0,250));
 const click=(key,ds)=>els[key].onclick({target:{closest:()=>({dataset:ds})}});
 p.update({money:500000,now:360,pop:0,visitors:0,level:1,peak:0,gifts:0,ai:0,unemployed:0,jobs:0,quota:{},freeTower:0,current:{day:0,ontime:0,total:0},todayRating:null,demand:{},performance:{}});
@@ -44,7 +44,9 @@ console.log('R8 original main menu and AI checkout assertions passed');
 // R9: the AI checkout is one-shot even if the previous click handler survives.
 p.show('signals',7);els.inspectContent.onclick({target:{closest:()=>({dataset:{action:'signal-cash',value:'7'}})}});
 const payOnce=els.confirmAiCredit.onclick,n=msgs.length;payOnce();payOnce();assert.equal(msgs.length,n+1);
-els.menu.onclick();els.saveMenu.onclick();assert.match(els.dialogContent.innerHTML,/id="backupExport"/);assert.match(els.dialogContent.innerHTML,/id="backupImport"/);
+els.menu.onclick();await els.saveMenu.onclick();assert.match(els.dialogContent.innerHTML,/id="cloudNative"/);assert.doesNotMatch(els.dialogContent.innerHTML,/id="backup(?:Export|Import|File)"/);
+developer=true;els.menu.onclick();await els.saveMenu.onclick();assert.match(els.dialogContent.innerHTML,/id="backupExport"/);assert.match(els.dialogContent.innerHTML,/id="backupImport"/);
+developer=false;els.menu.onclick();await els.saveMenu.onclick();assert.doesNotMatch(els.dialogContent.innerHTML,/id="backup(?:Export|Import|File)"/);
 console.log('R9 AI double submit and backup menu assertions passed');
 // R10 signal selection from the city list remains available with pins switched off.
 p.show('signals');assert.match(els.inspectContent.innerHTML,/data-action="signal-open"/);els.inspectContent.onclick({target:{closest:()=>({dataset:{action:'signal-open',value:'7'}})}});assert.match(els.inspectContent.innerHTML,/data-node="7"/);assert.match(els.inspectContent.innerHTML,/data-action="signal-cash"/);assert.equal(els.cameraJoystick,undefined);

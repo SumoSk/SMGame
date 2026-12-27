@@ -9,10 +9,10 @@ import {floatPlacement} from './ui-layout.js?v=r44.19';
 import {focusPoint,followCenter,drawFleet} from './f1-view.js?v=r44.36-f1fx';
 import {createMoodOverlay} from './mood-overlay.js?v=r44.19';
 import {createEffects} from '../sm1/effects.js?v=r44.19';
-import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.19';
-import {verifyRoadLab} from '../sm1/account.js?v=r44.19';
-import {downloadBackup,openBackup} from '../sm1/backup.js?v=r44.19';
-import {cityPanel} from '../sm1/ui.js?v=r44.31-73cd85c4';
+import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.39-online-save';
+import {verifyRoadLab,verifiedDeveloperToken,requireDeveloperToken,assertDeveloperSession} from '../sm1/account.js?v=r44.39-online-save';
+import {downloadBackup,openBackup} from '../sm1/backup.js?v=r44.39-online-save';
+import {cityPanel} from '../sm1/ui.js?v=r44.39-online-save';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r44.19';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r44.19';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveUnprojectHeight,perspectiveSource} from '../render/camera.js?v=r44.19';
@@ -32,8 +32,8 @@ import {CATALOG,lotSlots} from '../core/catalog.js?v=r44.19';
 import {point} from '../core/plots.js?v=r44.26';
 import {roadFootprints} from './grid.js?v=r44.19';
 import {planBuilding,lotPortal} from './buildings.js?v=r44.27';
-import {takeCloudSave} from './local-save.js?v=r44.26';
-import {unpackCity} from './cloud-codec.js?v=r44.19';
+import {takeCloudSave,stageCloudSave} from './local-save.js?v=r44.39-online-save';
+import {unpackCity} from './cloud-codec.js?v=r44.39-online-save';
 function labStorage(mode,blob){
  return new Promise((resolve,reject)=>{
   const request=indexedDB.open('smcity-creator-roadlab-v1',1);
@@ -100,7 +100,7 @@ globalThis[gameBootKey]=true;
 let savedCity,loadProblem='';
 let incoming=null,freshCity=false;
 try{if(!roadLab){freshCity=sessionStorage.getItem('smcity2.fresh-once')==='1';sessionStorage.removeItem('smcity2.fresh-once');}}catch{}
-try{if(!roadLab&&!freshCity)incoming=await takeCloudSave();}catch(e){loadProblem='เปิดเมืองออนไลน์ไม่ได้ · '+e.message;}
+try{if(!roadLab&&!freshCity)incoming=await takeCloudSave({authorizeDeveloper:verifyRoadLab});}catch(e){loadProblem='เปิดเมืองออนไลน์ไม่ได้ · '+e.message;}
 // Only restore a save explicitly staged by the online menu or backup importer.
 // Leave any legacy local snapshots untouched; do not automatically load them.
 if(roadLab){try{const blob=await labStorage('get');if(blob){const data=await unpackCity(blob);if(data.version!==2||data.map?.roadLab!==true||data.management?.roadLab!==true)throw Error('เซฟไม่ใช่ของห้องทดลอง');incoming=data;}}catch(e){loadProblem='เปิดเซฟห้องทดลองไม่ได้ · '+e.message;}}
@@ -508,7 +508,7 @@ const captureBackup=()=>new Promise((resolve,reject)=>{
   cloudRequest={resolve,reject,timer,requestId};
   engine.send({type:'savePlay',cloud:true,requestId,city:{map:deferredRoads?.map??map,camera:{center,scale,yaw,tilt},speed:simulationSpeed}});
 });
-const openCloud=roadLab?async()=>{try{await labStorage('put',await captureBackup());notifySave('บันทึกห้องทดลองในเครื่องแล้ว');}catch(e){notifySave(e.message);}}:setupCloud(captureBackup);
+const openCloud=roadLab?async()=>{try{const token=await requireDeveloperToken(),blob=await captureBackup();assertDeveloperSession(token);await labStorage('put',blob);notifySave('บันทึกห้องทดลองในเครื่องแล้ว');}catch(e){notifySave(e.message);}}:setupCloud(captureBackup);
 function openCloudMenu(mode='saves'){
  if(!ready||staged||skipping)return notifySave('รอให้เกมพร้อมก่อน');
  if(cloud.open)return;
@@ -619,7 +619,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=r44.36-f1fx', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r44.39-online-save', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -1513,8 +1513,19 @@ office.connect({
  moveBuilding(id){const l=map.lots.find(b=>b.id===id);if(!l||retiredKind(CATALOG[l.key]?.kind)||!ready||staged||skipping)return;showQuick({lots:[l]}, {x:l.x,y:l.y});quickMove.click();get('inspector').classList.add('hidden');},
  demolishBuilding(id){const l=map.lots.find(b=>b.id===id);if(!l||!ready||staged||skipping)return;get('inspector').classList.add('hidden');setMode('erase');requestDemolition({x:l.x,y:l.y});},
  newCity(){if(roadLab){if(confirm('ลบเซฟห้องทดลองและเริ่มใหม่?'))labStorage('delete').then(()=>location.reload()).catch(e=>notifySave(e.message));return;}try{sessionStorage.setItem('smcity2.fresh-once','1');location.reload();}catch{notifySave('เริ่มเมืองใหม่ไม่ได้ในเบราว์เซอร์นี้');}},
- async exportBackup(){if(roadLab){await openCloud();return;}downloadBackup(await captureBackup());},
- async importBackup(file){if(roadLab)throw Error('ห้องทดลองไม่โหลดเซฟเมืองจริง');if(!ready||staged||skipping||cloudRequest)throw Error('รอให้เกมพร้อมก่อน');await openBackup(file);location.reload();},
+ canUseLocalBackup:async()=>!!(await verifiedDeveloperToken()),
+ async exportBackup(){
+  if(roadLab){await openCloud();return;}
+  const token=await requireDeveloperToken(),blob=await captureBackup();
+  assertDeveloperSession(token);downloadBackup(blob);
+ },
+ async importBackup(file){
+  if(roadLab)throw Error('ห้องทดลองไม่โหลดเซฟเมืองจริง');
+  const token=await requireDeveloperToken();
+  if(!ready||staged||skipping||cloudRequest)throw Error('รอให้เกมพร้อมก่อน');
+  await openBackup(file,data=>{assertDeveloperSession(token);return stageCloudSave(data,{developerOnly:true});});
+  assertDeveloperSession(token);location.reload();
+ },
  account:()=>openCloudMenu('account'),cloud:()=>openCloudMenu('saves'),land:()=>setMode(landMode?'':'land'),
  nudge(dir){if(dir==='left')yaw+=.10;else if(dir==='right')yaw-=.10;else if(dir==='up')tilt=clampElevation(Math.asin(tilt)+.06);else if(dir==='down')tilt=clampElevation(Math.asin(tilt)-.06);else{yaw=CITY_YAW;tilt=CITY_TILT;}},
  reducedLights:()=>reduceLights,

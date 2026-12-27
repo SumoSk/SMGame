@@ -37,8 +37,15 @@ test('staged cloud/import saves never use or delete the local save; invalid inpu
   await stageCloudSave(valid);const second=session.get('smcity2.incoming');assert.notEqual(second,first);assert.ok(!records.has(first));
   assert.equal((await takeCloudSave()).version,2);assert.ok(!records.has(second));assert.equal(session.size,0);assert.equal((await readPlaySave()).version,2);
   await stageCloudSave(valid);const third=session.get('smcity2.incoming');records.delete(third);
-  await assert.rejects(takeCloudSave(),/ข้อมูล/);assert.equal(session.get('smcity2.incoming'),third);assert.ok(records.has('latest'));
-  records.set(third,{version:2});await assert.rejects(takeCloudSave(),/ข้อมูล/);assert.ok(records.has(third));
+  await assert.rejects(takeCloudSave(),/โหลดเซฟไม่ได้|ข้อมูล/);assert.equal(session.get('smcity2.incoming'),third);assert.ok(records.has('latest'));
+  records.set(third,{version:2});await assert.rejects(takeCloudSave(),/โหลดเซฟไม่ได้|ข้อมูล/);assert.ok(records.has(third));
   await stageCloudSave(valid);assert.ok(!records.has(third));assert.ok(records.has('latest'));
+  await stageCloudSave(valid,{developerOnly:true});const dev=session.get('smcity2.incoming');assert.match(dev,/^incoming-dev-/);
+  await assert.rejects(takeCloudSave({authorizeDeveloper:async()=>false}),/เฉพาะบัญชีผู้สร้าง/);
+  assert.equal(session.size,0);assert.ok(!records.has(dev));assert.ok(records.has('latest'));
+  await stageCloudSave(valid,{developerOnly:true});assert.equal((await takeCloudSave({authorizeDeveloper:async()=>true})).version,2);
+  assert.equal(session.size,0);assert.ok(records.has('latest'));
+  await self.onmessage({data:{type:'savePlay',city:{map,speed:1,camera:{center:{x:195,y:34},scale:16,yaw:0,tilt:.7}}}});
+  assert.equal(messages.at(-1).type,'playSaveError');assert.ok(!records.has('managed-v1'));
  }finally{for(const [k,v] of Object.entries(old)){if(v===undefined)delete globalThis[k];else globalThis[k]=v;}}
 });

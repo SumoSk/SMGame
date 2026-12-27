@@ -1,0 +1,10 @@
+// The cloud menu is available immediately; local options only appear once
+// the current account's server-side developer role has been verified.
+export async function showSaveMenu({api,modal,closeModal,$}){
+ const render=(local)=>{modal('<div class="menu-heading"><span class="menu-logo">▣</span><div><span class="eyebrow">SMCITY</span><h2>บันทึก/โหลด</h2></div></div><div class="smcity-menu-list"><button id="cloudNative"><span class="menu-symbol">☁</span><b>เซฟออนไลน์</b><span class="menu-chevron">›</span></button>'+(local?'<button id="backupExport"><span class="menu-symbol">↓</span><b>ดาวน์โหลดเมืองปัจจุบัน</b><span class="menu-chevron">›</span></button><button id="backupImport"><span class="menu-symbol">↑</span><b>เปิดเมืองจากไฟล์สำรอง</b><span class="menu-chevron">›</span></button><input type="file" id="backupFile" accept=".gz,application/gzip" hidden><p id="backupStatus" role="status" aria-live="polite"></p>':'')+'</div><button class="primary menu-resume" id="menuClose">กลับไปเล่น</button>');$('cloudNative').onclick=()=>{closeModal();api.cloud()};$('menuClose').onclick=closeModal;if(!local)return;
+ const input=$('backupFile'),status=$('backupStatus'),exp=$('backupExport'),imp=$('backupImport');let busy=false;
+ async function backupRun(fn){if(busy)return;busy=true;exp.disabled=imp.disabled=true;status.textContent='กำลังอ่านข้อมูลเซฟ…';try{await fn();status.textContent='ดำเนินการสำเร็จ';}catch(e){status.textContent=e.message;}finally{busy=false;exp.disabled=imp.disabled=false;}}
+ exp.onclick=()=>backupRun(()=>api.exportBackup());imp.onclick=()=>{if(!busy)input.click();};input.onchange=()=>{const f=input.files?.[0];input.value='';if(f&&confirm('เปิดเมืองจากไฟล์สำรอง? เมืองที่กำลังเล่นและยังไม่บันทึกจะถูกแทนที่ เซฟเดิมไม่เปลี่ยนแปลง'))backupRun(()=>api.importBackup(f));};};
+ render(false);const cloudButton=$('cloudNative');
+ try{if(await api.canUseLocalBackup?.()&&$('dialog').open&&$('cloudNative')===cloudButton)render(true);}catch{/* Keep the cloud-only menu when verification fails. */}
+}
