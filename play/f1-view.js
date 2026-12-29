@@ -1,4 +1,4 @@
-import {perspectiveProject,projectGround} from '../render/camera.js?v=r44.19';
+import {focalLength,perspectiveProject,projectGround} from '../render/camera.js?v=r44.19';
 const colors={speed:'#ff335c',smart:'#42ceff',fly:'#ffe600',warp:'#00ff88'};
 
 // Render only real air packets. The worker owns takeoff, warp time and landing.
@@ -21,92 +21,68 @@ function bloom(g,x,y,r,col,alpha){
  a.addColorStop(0,'#ffffff');a.addColorStop(.23,col);a.addColorStop(1,col+'00');
  g.globalAlpha=alpha;g.fillStyle=a;g.fillRect(x-r,y-r,r*2,r*2);
 }
-function portal(g,c,project,f,time,landing=false){
- const progress=landing?1:Math.max(0,Math.min(1,f));
- const charge=landing?1:progress;
- const fade=landing?(1-f)**1.35:.72+.28*Math.min(1,progress*5);
- const surge=landing?1:Math.sin(progress*Math.PI*.5);
- const phase=time*.0017+progress*9;
- const base=project(c.x,c.y,.06);
- const top=project(c.x,c.y,2.2+surge*3.1);
- const dx=top.x-base.x,dy=top.y-base.y;
- const span=Math.max(8,Math.hypot(dx,dy));
- const ground=project(c.x,c.y,0);
- const edge=project(c.x+.9+surge*.28,c.y,.06);
- const side=project(c.x,c.y+.9+surge*.28,.06);
- const rx=Math.max(7,Math.hypot(edge.x-base.x,edge.y-base.y));
- const ry=Math.max(4,Math.hypot(side.x-base.x,side.y-base.y));
- g.save();g.globalCompositeOperation='lighter';
- // Broad storm glow and a clearly visible vertical energy column from the very first frame.
- bloom(g,base.x,base.y,Math.max(rx,ry)*3.2,'#28ffc6',fade*.52);
- bloom(g,(base.x+top.x)*.5,(base.y+top.y)*.5,Math.max(rx,span*.32)*1.8,'#00ff9d',fade*.2);
+// Two independent shafts. Sample the local camera scale at each endpoint.
+function portal(g,q,view,f,time,incoming=false,landing=false,simple=false){
+ const p=landing?1:Math.max(0,Math.min(1,f||0));
+ const gain=landing?(1-f)**1.35:.54+.36*p+.1*p**12;
+ const scale=view.perspective===false?view.scale:focalLength(view.h)/q.depth;
+ const r=Math.max(2.4,scale*.19), ring=r*(1.78+(landing? .5*f:0));
+ const tilt=Math.max(.16,Math.min(1,view.tilt));
+ const h=Math.min(Math.max(45,scale*14),Math.max(45,q.y+36));
+ const phase=time*.001,dir=incoming?-1:1;
  g.save();
- g.lineCap='round';
- for(let band=0;band<5;band++){
-  const t=band/4,centerX=base.x+dx*t,centerY=base.y+dy*t;
-  const w=rx*(1.15+Math.sin(t*Math.PI)*.55)*(1+surge*.25);
-  const h=Math.max(3,ry*(1.05+Math.sin(t*Math.PI)*.22));
-  g.beginPath();g.ellipse(centerX,centerY,w,h,0,0,tau);
-  g.strokeStyle=band%2?'#b8ffe9':'#20ffad';
-  g.globalAlpha=fade*(.36+surge*.24);g.lineWidth=band===2?3:1.8;g.stroke();
- }
- // Three twisting storm ribbons form a continuous tornado-like warp tube.
- for(let strand=0;strand<3;strand++){
+ g.translate(q.x,q.y);
+ g.globalCompositeOperation='lighter';
+ g.save();g.scale(1,tilt);
+ bloom(g,0,0,ring*1.32,'#68eaff',gain*(incoming? .31:.12));
+ g.lineWidth=Math.min(1.5,Math.max(.8,r*.065));
+ g.strokeStyle='#ffdf99';
+ g.globalAlpha=.91*gain;
+ g.beginPath();g.arc(0,0,ring,0,tau);g.stroke();
+ if(!simple&&r>4){
+  g.rotate(phase*.32*dir);
+  g.globalAlpha=.68*gain;
   g.beginPath();
-  for(let i=0;i<=48;i++){
-   const t=i/48,a=phase+strand*tau/3+t* tau*2.35;
-   const taper=.72+.38*Math.sin(t*Math.PI);
-   const x=base.x+dx*t+Math.cos(a)*rx*taper;
-   const y=base.y+dy*t+Math.sin(a)*ry*taper;
-   if(i===0)g.moveTo(x,y);else g.lineTo(x,y);
+  for(let i=0;i<8;i++){
+   g.moveTo(ring*.89,0);g.lineTo(ring*1.1,0);
+   g.moveTo(ring*.93*Math.cos(.06),ring*.93*Math.sin(.06));
+   g.arc(0,0,ring*.93,.06,tau/8-.06);
+   g.rotate(tau/8);
   }
-  const grad=g.createLinearGradient(base.x,base.y,top.x,top.y);
-  grad.addColorStop(0,'#ffffff');grad.addColorStop(.22,'#36ffbd');grad.addColorStop(.58,'#00d9ff');grad.addColorStop(1,'#e6fff8');
-  g.strokeStyle=grad;g.globalAlpha=fade*(.68+surge*.25);g.lineWidth=2.2+surge*2.1;g.stroke();
+  g.stroke();
  }
- // Turbulent cross-current arcs and bright particles make the vortex read as a storm.
- for(let i=0;i<18;i++){
-  const t=(i/18+((time*.00022)%1))%1;
-  const a=phase+i*2.399;
-  const x=base.x+dx*t+Math.cos(a)*rx*(.8+.3*Math.sin(t*Math.PI));
-  const y=base.y+dy*t+Math.sin(a)*ry*(.8+.3*Math.sin(t*Math.PI));
-  g.beginPath();g.arc(x,y,2.1+surge*1.4,0,tau);
-  g.fillStyle=i%3?'#9affdf':'#ffffff';g.globalAlpha=fade*.9;g.fill();
- }
- // Bright spinning mouth at the ground and a pulsing crown at the top.
- g.beginPath();g.ellipse(base.x,base.y,rx*1.38,ry*1.38,0,0,tau);
- g.strokeStyle='#dffff6';g.lineWidth=3.2;g.globalAlpha=fade*.92;g.stroke();
- g.beginPath();g.ellipse(top.x,top.y,rx*.8,ry*.8,0,0,tau);
- g.strokeStyle='#ffffff';g.lineWidth=2.4;g.globalAlpha=fade*(.62+.3*surge);g.stroke();
  g.restore();
- bloom(g,base.x,base.y,rx*1.55,'#cffff1',fade*.82);
- bloom(g,top.x,top.y,rx*1.2,'#72ffe0',fade*.72);
- g.restore();
-}
-function warpLink(g,c,project,time){
- const a=c.air;
- if(!Number.isFinite(a.warpTargetX)||!Number.isFinite(a.warpTargetY))return;
- const dx=a.warpTargetX-c.x,dy=a.warpTargetY-c.y,dist=Math.hypot(dx,dy);
- if(dist<.01)return;
- const pts=[];
- for(let i=0;i<=32;i++){
-  const t=i/32,q=project(c.x+dx*t,c.y+dy*t,.18+Math.sin(Math.PI*t)*Math.min(8,1.5+dist*.18));
-  if(!Number.isFinite(q.x)||!Number.isFinite(q.y)||q.depth<=0)return;
-  pts.push(q);
+ // Feather both edges and leave the car readable at the foot.
+ const veil=g.createLinearGradient(-r,0,r,0);
+ veil.addColorStop(0,'#ff82ca00');
+ spectrum.forEach((col,i)=>veil.addColorStop(.08+.84*i/6,col));
+ veil.addColorStop(1,'#ac83ff00');
+ g.fillStyle=veil;g.globalAlpha=.16*gain;
+ g.fillRect(-r,-h,r*2,h);
+ const count=simple?3:Math.min(29,Math.max(7,Math.round(r*1.7)));
+ for(let i=0;i<count;i++){
+  const u=i/(count-1),k=i*2.4;
+  const x=r*(2*u-1+.038*Math.sin(k+phase));
+  const col=Math.abs(u-.5)<.12?'#affaff':spectrum[Math.round(u*6)];
+  const y=tilt*r*Math.sin(k);
+  const a=g.createLinearGradient(0,y,0,-h);
+  a.addColorStop(0,col+(incoming?'bb':'26'));
+  a.addColorStop(.13,col);a.addColorStop(.8,col);a.addColorStop(1,col+'00');
+  g.strokeStyle=a;g.lineWidth=Math.max(.6,r*(i%4? .036:.105));
+  g.globalAlpha=gain*(.48+.19*Math.sin(k+phase*2));
+  g.beginPath();g.moveTo(x,y);g.lineTo(x+.07*r*Math.sin(k+phase*.7),-h);g.stroke();
  }
- const start=pts[0],end=pts[32],span=Math.hypot(end.x-start.x,end.y-start.y);
- if(span<2)return;
- g.save();g.lineCap='round';g.lineJoin='round';
- const trace=()=>{g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));};
- const grad=g.createLinearGradient(start.x,start.y,end.x,end.y);
- spectrum.forEach((col,i)=>grad.addColorStop(i/(spectrum.length-1),col));
- trace();g.strokeStyle='#102436';g.globalAlpha=.5;g.lineWidth=8;g.stroke();
- trace();g.strokeStyle=grad;g.globalAlpha=.24;g.lineWidth=12;g.stroke();
- trace();g.globalAlpha=.9;g.lineWidth=4;g.stroke();
- trace();g.strokeStyle='#ffffff';g.globalAlpha=.85;g.lineWidth=1.5;g.setLineDash([5,18]);g.lineDashOffset=-time*.035;g.stroke();g.setLineDash([]);
- g.globalAlpha=.9;g.strokeStyle='#72ffe0';g.lineWidth=2;
- g.beginPath();g.arc(end.x,end.y,7+2*Math.sin(time*.006),0,tau);g.stroke();
- g.beginPath();g.arc(end.x,end.y,3,0,tau);g.stroke();
+ if(!simple){
+  for(let i=0;i<18;i++){
+   const t=(i*.618+phase*(.21+.04*(i%4)))%1;
+   const x=r*(1.16*Math.sin(i*17)+.06*Math.sin(phase+i));
+   const y=-h*(incoming?1-t:t);
+   g.globalAlpha=gain*Math.sin(t*Math.PI);
+   g.fillStyle=i%3?'#fff6cf':'#93faff';
+   g.fillRect(x-.55,y,1.1,i%3?1.6:Math.min(12,h*.04));
+  }
+ }
+ if(landing||p>.92)bloom(g,0,0,r*1.55,'#a2faff',landing?gain*.8:(p-.92)*7);
  g.restore();
 }
 function abilityFx(g,c,q,project,z,color,time){
@@ -168,24 +144,30 @@ export function drawFleet(ctx,v,dpr,cars,tracked,landings,now){
   perspectiveProject(x,y,z,v.w,v.h,v.ox,v.oy,v.scale,v.tilt,v.yaw);
  const inside=q=>q.depth>0&&q.x>=-35&&q.y>=-35&&q.x<v.w+35&&q.y<v.h+35;
  ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.lineCap='round';
- const ring=(q,r,color,alpha,end=1)=>{
-  ctx.beginPath();ctx.arc(q.x,q.y,r,-Math.PI/2,2*Math.PI*end-Math.PI/2);
-  ctx.globalAlpha=alpha*.65;ctx.strokeStyle='#102436';ctx.lineWidth=4;ctx.stroke();
-  ctx.globalAlpha=alpha;ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();
- };
  let n=0,lit=0,gates=0;
  for(const c of cars){
   const a=c.air,color=paint.get(c.color>>>0);
   if((c.roadHeight||0)<0||(!a&&!color))continue;
-  const z=(a?.altitude||0)*5+(c.roadHeight||0),q=proj(c.x,c.y,z+.08);if(!inside(q))continue;
+  const z=(a?.altitude||0)*5+(c.roadHeight||0),q=proj(c.x,c.y,z+.08);
+  if(a?.air==='warp'){
+   const x=a.warpTargetX,y=a.warpTargetY;
+   const dest=Number.isFinite(x)&&Number.isFinite(y)&&Math.hypot(x-c.x,y-c.y)>.01?proj(x,y,.08):null;
+   const sourceVisible=inside(q),targetVisible=dest&&inside(dest);
+   if(!sourceVisible&&!targetVisible)continue;
+   const simple=gates++>=12&&tracked?.air?.agent!==c.id;
+   if(sourceVisible){
+    if(color&&lit++<72)raceLights(ctx,c,q,proj,z,color,now);
+    portal(ctx,q,v,a.fraction,now,false,false,simple);
+   }
+   if(targetVisible)portal(ctx,dest,v,a.fraction,now,true,false,simple);
+   continue;
+  }
+  if(!inside(q))continue;
   if(color&&lit++<72){raceLights(ctx,c,q,proj,z,color,now);abilityFx(ctx,c,q,proj,z,color,now);}
   if(!a)continue;
   if(++n>90&&tracked?.air?.agent!==c.id)continue;
   const r=Math.max(5,Math.min(21,v.scale*.37));
-  if(a.air==='warp'){
-   if(gates++<12||tracked?.air?.agent===c.id){warpLink(ctx,c,proj,now);portal(ctx,c,proj,a.fraction,now);}
-   else ring(q,r,colors.warp,.7,a.fraction);
-  }else if(a.air==='fly'){
+  if(a.air==='fly'){
    const ground=proj(c.x,c.y,0);
    if(inside(ground)&&a.altitude>.2){
     ctx.globalAlpha=.38;ctx.fillStyle='#122335';ctx.beginPath();ctx.ellipse(ground.x,ground.y,r*.72,r*.34,0,0,Math.PI*2);ctx.fill();
@@ -202,7 +184,7 @@ export function drawFleet(ctx,v,dpr,cars,tracked,landings,now){
  }
  for(const p of landings){
   const t=(now-p.at)/640,q=proj(p.x,p.y,.1);
-  if(inside(q)&&t>=0&&t<1)portal(ctx,p,proj,t,now,true);
+  if(inside(q)&&t>=0&&t<1)portal(ctx,q,v,t,now,true,true);
  }
  if(tracked){
   const q=proj(tracked.x,tracked.y,tracked.z+.23);
