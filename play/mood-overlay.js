@@ -1,5 +1,5 @@
 // Use each active trip’s absolute arrival deadline, including trips crossing midnight.
-// Reuse car poses already collected by the renderer, and cache raster emojis.
+// Reuse car poses already collected by the renderer, and cache raster badges.
 import {perspectiveProject,projectGround,focalLength} from '../render/camera.js?v=r44.19';
 import {CATALOG} from '../core/catalog.js?v=r44.19';
 const icons={work:'💼',restaurant:'🍴',mall:'🛍️',park:'🌳',pub:'🎵'};
@@ -37,8 +37,31 @@ export function createMoodOverlay(){
   if(sprites.size>=64)sprites.delete(sprites.keys().next().value);
   sprites.set(key,c);return c;
  }
- function face(emoji){
-  return sprite(emoji,c=>{c.width=c.height=64;const x=c.getContext('2d');x.font='48px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(emoji,32,33);});
+ function trafficBadge(){
+  return sprite('traffic',c=>{
+   c.width=c.height=64;
+   const g=c.getContext('2d');
+   g.lineJoin='round';
+   g.beginPath();
+   g.moveTo(32,2);g.lineTo(58,17);g.lineTo(58,47);
+   g.lineTo(32,62);g.lineTo(6,47);g.lineTo(6,17);g.closePath();
+   g.fillStyle='#ffcc32';g.fill();
+   g.lineWidth=3;g.strokeStyle='#a96408';g.stroke();
+   function car(x,y,s,color){
+    g.save();g.translate(x,y);g.scale(s,s);
+    g.fillStyle='#123956';
+    g.fillRect(-14,5,6,9);g.fillRect(8,5,6,9);
+    g.beginPath();g.moveTo(-16,9);g.lineTo(-16,-2);
+    g.lineTo(-12,-5);g.lineTo(-9,-13);g.lineTo(9,-13);
+    g.lineTo(12,-5);g.lineTo(16,-2);g.lineTo(16,9);g.closePath();
+    g.fillStyle=color;g.fill();g.strokeStyle='#133d5c';g.lineWidth=2.4;g.stroke();
+    g.fillStyle='#e5fbff';g.fillRect(-8,-10,16,6);
+    g.fillRect(-13,0,6,4);g.fillRect(7,0,6,4);
+    g.restore();
+   }
+   car(21,24,.64,'#62c9ed');car(43,24,.64,'#62c9ed');
+   car(32,39,1,'#0989cb');
+  });
  }
  function badge(kind,n){
   return sprite(kind+':'+n,c=>{c.width=240;c.height=104;const x=c.getContext('2d');
@@ -73,16 +96,16 @@ export function createMoodOverlay(){
   const kept=[],fresh=[],ids=new Set(),next=new Set(),cells=new Map();
   for(const c of cars){
    if(!c.id||ids.has(c.id))continue;
-   const emoji=tripMood(tripStarts.get(c.id),now);if(!emoji)continue;
+   if(!tripMood(tripStarts.get(c.id),now))continue;
    const anchor=proj(c.x,c.y,.25+(c.air?.altitude||0)*.9);
    const q={...anchor,y:anchor.y-size*.65-3};
    if(q.depth<=0||!Number.isFinite(q.x)||!Number.isFinite(q.y)||q.x<-size||q.x>v.w+size||q.y<-size||q.y>v.h+size)continue;
-   ids.add(c.id);(visibleCars.has(c.id)?kept:fresh).push({id:c.id,q,anchor,emoji});
+   ids.add(c.id);(visibleCars.has(c.id)?kept:fresh).push({id:c.id,q,anchor});
   }
   const order=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0;
   kept.sort(order);fresh.sort(order);
   const place=(entry,threshold)=>{
-   const {id,q,anchor,emoji}=entry,x=Math.floor(q.x/size),y=Math.floor(q.y/size);
+   const {id,q,anchor}=entry,x=Math.floor(q.x/size),y=Math.floor(q.y/size);
    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
     const bucket=cells.get((x+i)+':'+(y+j));
     if(bucket?.some(p=>Math.abs(p.x-q.x)<threshold&&Math.abs(p.y-q.y)<threshold))return;
@@ -91,7 +114,7 @@ export function createMoodOverlay(){
    if(!bucket)cells.set(key,bucket=[]);
    bucket.push(q);next.add(id);
    hits.push({x:q.x,y:q.y,w:Math.max(24,size),h:Math.max(24,size),n:Math.max(1,Math.ceil(now-tripStarts.get(id)))});
-   const sprite=face(emoji);
+   const sprite=trafficBadge();
    if(options.drawCar)options.drawCar(sprite,q,anchor,size);
    else ctx.drawImage(sprite,q.x-size/2,q.y-size/2,size,size);
   };

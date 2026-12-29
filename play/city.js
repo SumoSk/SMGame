@@ -7,7 +7,7 @@ import {hasDecoration,decorationPoint,strokePoints,cellKey,MAX_DECORATIONS,MAX_H
 import {icon,labeled} from './legacy-icons.js?v=r44.19';
 import {floatPlacement} from './ui-layout.js?v=r44.19';
 import {focusPoint,followCenter,drawFleet} from './f1-view.js?v=r44.40-bifrost';
-import {createMoodOverlay} from './mood-overlay.js?v=r44.19';
+import {createMoodOverlay} from './mood-overlay.js?v=r44.41-traffic';
 import {createEffects} from '../sm1/effects.js?v=r44.19';
 import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.39-online-save';
 import {verifyRoadLab,verifiedDeveloperToken,requireDeveloperToken,assertDeveloperSession} from '../sm1/account.js?v=r44.39-online-save';
@@ -546,7 +546,7 @@ const moodBtn=get('toggleCarDiamonds'),themeBtn=get('toggleEyeComfort');
 let moodVisible=true;
 try{moodVisible=localStorage.getItem('smcity2-mood-visible')!=='off';}catch(_){}
 function syncMood(){
- moodBtn.setAttribute('aria-pressed',String(moodVisible));moodBtn.title=moodVisible?'ซ่อนสถานะรถและอาคาร · 😡 เมื่อเลยเวลาที่ควรถึง':'แสดงสถานะรถและอาคาร · 😡 เมื่อเลยเวลาที่ควรถึง';
+ moodBtn.setAttribute('aria-pressed',String(moodVisible));moodBtn.title=moodVisible?'ซ่อนสถานะรถและอาคาร · แจ้งรถติดเมื่อเดินทางเกิน 120 นาที':'แสดงสถานะรถและอาคาร · แจ้งรถติดเมื่อเดินทางเกิน 120 นาที';
  moodBtn.setAttribute('aria-label',moodBtn.title);get('toggleCarDiamondsText').textContent=moodVisible?'ซ่อนสถานะ':'สถานะอีโมจิ';
  if(!moodVisible){mood.clear();effects.clearMood();}
 }
