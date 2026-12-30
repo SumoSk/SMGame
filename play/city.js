@@ -403,7 +403,7 @@ function graphicsFailed(error){
   graphicsMessage.textContent=graphicsEnglish()?'Cannot start WebGL 2.':'Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2';
   graphicsRetry.hidden=false;graphicsStatus.hidden=false;
 }
-import('./andaman.js?v=r44.44-joins').then(({andaman})=>{
+import('./andaman.js?v=r44.47-trees').then(({andaman})=>{
   const surface=document.createElement('canvas');
   function rebuild(){
     // Restoring the context invalidates every GPU handle, including cached buffers.
@@ -777,7 +777,7 @@ function render(now) {
   const cars=collectCars({...v,w:needed.w,h:needed.h,ox:v.ox-needed.x,oy:v.oy-needed.y},now);
   try{
     islandView.frame(renderMap,planned?.curves??curves,v,center,dpr,cars,
-      building||deleting||lotMode,showGrid||(!map.freeRoads&&(building||deleting)),engine.getRenderViews().signals,planned?.sites??sites,office.data?.signals, !landMode,minute,now,paused||office.open||cloud.open||effects.open||!!staged,reduceLights,office.data?.flags,previewDecor());
+      building||deleting||lotMode,showGrid||(!map.freeRoads&&(building||deleting)),engine.getRenderViews().signals,planned?.sites??sites,office.data?.signals, !landMode,minute,now,paused||office.open||cloud.open||effects.open||!!staged,reduceLights,office.data?.flags,previewDecor(),office.data?.opened);
     ctx.resetTransform();ctx.clearRect(0,0,width,height);
     // Air and warp cars are already rendered by islandView; no oversized progress rings.
     if(moodVisible&&!landMode){

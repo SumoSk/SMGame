@@ -1,3 +1,4 @@
+import {visitGroveSites} from './urban-trees.js?v=r44.47-trees';
 import {landmarkShow} from './landmark-show.js?v=r44.30';
 import {parkingMedian} from '../render/parking-lot.js?v=r44.19';
 import {venues,drawVenue} from './city-venues.js?v=r44.19';
@@ -921,7 +922,7 @@ function islandDecor(m,d,detail){
  m.at(0,0);
 }
 
-export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instances=null,lod=venueLevel(radius,detail,edit),buildingDetail=detail){
+export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instances=null,lod=venueLevel(radius,detail,edit),buildingDetail=detail,opened=null){
  const m=new Mesh(),avoid=new Map(),nodes=new Map(map.nodes.map(n=>[n.id,n])),hidden=new Set(map.hiddenDecorCells||[]);
  const near=(x,y,pad)=>Math.abs(x-cx)<radius+pad&&Math.abs(y-cy)<radius+pad;
  const id=(x,y)=>x+y*1048576;
@@ -1102,8 +1103,8 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
   const size=item.kind==='coast_beacon'?.75:item.kind==='coast_sorting'?1.6:2.45;
   reserve(item.x,item.y,size,size);
  }
+ const occupied=new Set(),tile=(x,y)=>id(Math.floor(x/1.6),Math.floor(y/1.6));
  if(naturalTrees&&!edit&&radius<235){
-   const occupied=new Set(),tile=(x,y)=>id(Math.floor(x/1.6),Math.floor(y/1.6));
    const stride=detail?5:8;
    for(let i=Math.floor((cx-radius)/stride);i<=(cx+radius)/stride;i++)for(let j=Math.floor((cy-radius)/stride);j<=(cy+radius)/stride;j++){
      const r=random(seedAt(i,j)^1347);r();r();
@@ -1158,6 +1159,7 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
       const s=.5+r()*.55,pad=.83*s+.18;
       if(r()>(detail?.87:.48)||blocked(x,y,pad)||inOpening(x,y)||map.roadBlocked?.(x,y,pad)||!land(x,y))continue;
       if(Math.abs(Math.abs(x-195)-3.26)<1&&y<55)continue;
+      occupied.add(tile(x,y));
       tree(m,x,y,0,s,r,detail&&radius<65?1:0);
      }
    }
@@ -1165,6 +1167,19 @@ export function landscape(map,cx,cy,radius,detail,edit,naturalTrees=true,instanc
      const x=195+j*3.26,y=22+i*2.95;
      if(!hidden.has(cellKey(x,y))&&y>=21&&y<=53&&land(x,y)&&!blocked(x,y,.83)&&near(x,y,1))palm(m,x,y,0,1.14,random(i+84));
    }
+ }
+ // Additional greenery uses only owned land. Keep plots buildable and
+ // preserve the normal erase tool without adding any saved decorations.
+ if(!edit&&!map.naturalOnly&&!map.roadLab&&opened?.size&&radius<225){
+   const richTrees=naturalTrees&&detail&&radius<58;
+   visitGroveSites(opened,cx,cy,radius,!naturalTrees,random,(x,y,size,r)=>{
+     const pad=size*.88+.23,key=tile(x,y);
+     if(occupied.has(key)||hidden.has(cellKey(x,y))||inOpening(x,y)||
+        blocked(x,y,pad)||map.roadBlocked?.(x,y,pad)||!land(x,y))return;
+     occupied.add(key);
+     if(richTrees&&r()<.12)palm(m,x,y,0,size*.84,r);
+     else tree(m,x,y,0,size,r,richTrees?1:0);
+   });
  }
  for(const d of decor)islandDecor(m,d.item,d.detail);
  return {...m.end(),lights:m.lights};

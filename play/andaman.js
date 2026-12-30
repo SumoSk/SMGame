@@ -8,7 +8,7 @@ import {fleetBatch,modelForColor} from '../render/fleet-selection.js?v=r44.19';
 // Real-play graphics only. The CPU simulation and 2D HUD keep their own clocks.
 import {renderDistrict,markDirty} from '../render/district.js?v=r44.44-joins';
 import {perspectiveUnproject,focalLength} from '../render/camera.js?v=r44.19';
-import {random,landscape,decorationPreviewMesh,campusMesh,buildingLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r44.44-joins';
+import {random,landscape,decorationPreviewMesh,campusMesh,buildingLevel,vehicle,trafficSignal,leaves,coastline} from './andaman-world.js?v=r44.47-trees';
 import {signalVisualGroups} from './signal-visuals.js?v=r44.22';
 import {vertex,shadow,fragment,DEPTH_NEAR_RATIO} from './andaman-shaders.js?v=f1aura1';
 
@@ -294,7 +294,7 @@ export function andaman(target,canvas=document.createElement('canvas')){
  }
  let quality='medium';
  let first=true,atlas=null,cached='',moving=false;
- function update(map,curves,v,edit){
+ function update(map,curves,v,edit,opened){
    const {w,h,scale,tilt,yaw,ox,oy}=v;
    const corners=[[0,0],[w,0],[w,h],[0,h]].map(([x,y])=>perspectiveUnproject(x,y,w,h,ox,oy,scale,tilt,yaw));
    const X=corners.map(c=>c.x),Y=corners.map(c=>c.y);
@@ -325,18 +325,22 @@ export function andaman(target,canvas=document.createElement('canvas')){
        upload(4,layer);
      }
    }
-   const sameWorld=covered&&atlas.map===map&&atlas.edit===edit;
-   if(sameWorld)return;
+   // Purchases update the ledger without replacing the street map. Avoid
+   // rebuilding for identical sets cloned in subsequent worker snapshots.
+   const sameWorld=covered&&atlas.map===map&&atlas.edit===edit&&
+     atlas.openedCount===(opened?.size??0)&&
+     (atlas.opened===opened||!opened?.size||Array.from(opened).every(id=>atlas.opened.has(id)));
+   if(sameWorld){atlas.opened=opened;return;}
    if(!sameWorld){
    if(!covered){
      const d=Math.max(19,span*1.55),x=(x0+x1)/2,y=(y0+y1)/2;
      atlas={x,y,d,detail,level,buildingDetail};
      upload(3,coastline(x,y,d));
    }
-   atlas.map=map;atlas.edit=edit;cached='';
+   atlas.map=map;atlas.edit=edit;atlas.opened=opened;atlas.openedCount=opened?.size??0;cached='';
    const {x,y,d}=atlas;
    const groups=new Map();
-   const geometry=landscape(map,x,y,d*.5,detail,edit,quality!=='low',groups,level,buildingDetail);
+   const geometry=landscape(map,x,y,d*.5,detail,edit,quality!=='low',groups,level,buildingDetail,opened);
    world.load(geometry);
    loadCampuses(groups,level);
    upload(10,paintLights(geometry.lights,x,y,d));
@@ -348,7 +352,7 @@ export function andaman(target,canvas=document.createElement('canvas')){
    G.drawElements(G.TRIANGLES,world.count,G.UNSIGNED_INT,0);
    drawCampuses(sun,6);
  }
- function frame(map,curves,v,center,pixelRatio,cars,edit,showGrid,signals,sites,details,showAI=true,minute=720,now=performance.now(),paused=false,reduceLights=false,flags=[],preview=[]){
+ function frame(map,curves,v,center,pixelRatio,cars,edit,showGrid,signals,sites,details,showAI=true,minute=720,now=performance.now(),paused=false,reduceLights=false,flags=[],preview=[],opened=null){
    if(G.isContextLost())return;
    const {w,h,scale,tilt,yaw}=v;
    const ratio=Math.min(pixelRatio,Math.sqrt(3550000/(w*h)),limit/w,limit/h);
@@ -362,7 +366,7 @@ export function andaman(target,canvas=document.createElement('canvas')){
      G.framebufferRenderbuffer(fb,G.DEPTH_ATTACHMENT,G.RENDERBUFFER,finalDepth);check();
      G.bindRenderbuffer(G.RENDERBUFFER,null);cached='';
    }
-   update(map,curves,v,edit);
+   update(map,curves,v,edit,opened);
    paintOutages(flags);const cycle=cityDay(minute);
    const key=[center.x,center.y,yaw,tilt,scale,w,h,showGrid,v.perspective,...cycle].join('/');
    const signalsChanged=updateSignals(signals,sites,details);
