@@ -241,7 +241,7 @@ function editGraph(map){
     parts.push({edge,original});
   }
   const keep=e=>part(nodes.get(e.startNodeId),nodes.get(e.endNodeId),e.roadType,e);
-  function finish(){
+  function finish(splitInPlace=false){
     const arms=new Map(),live=new Set(),edges=[],changed=[],retained=new Set(),hosts=new Map();
     for(const part of parts){
       for(const id of [part.edge.startNodeId,part.edge.endNodeId]){
@@ -260,6 +260,8 @@ function editGraph(map){
       if((p.x===j.x&&q.x===j.x&&(p.y-j.y)*(q.y-j.y)<0)||
          (p.y===j.y&&q.y===j.y&&(p.x-j.x)*(q.x-j.x)<0))seams.add(id);
     }
+    // Only planLabPath can guarantee an original part is an exact subdivision.
+    const inherited=new Set();
     for(const first of parts){
       if(first.seen)continue;
       const chain=[first];first.seen=true;
@@ -275,6 +277,7 @@ function editGraph(map){
       const edge=chain.length===1?e:{id:nextEdge++,startNodeId:start,endNodeId:end,roadType:e.roadType};
       live.add(start);live.add(end);edges.push(edge);
       if(edge===first.original){retained.add(edge.id);continue;}
+      if(splitInPlace&&chain.length===1&&first.original)inherited.add(edge);
       changed.push(edge);
       for(const {original} of chain)if(original){
         if(!hosts.has(original.id))hosts.set(original.id,[]);
@@ -337,7 +340,12 @@ function editGraph(map){
       if(!touched.has(e.startNodeId)&&!touched.has(e.endNodeId))continue;
       const len=(map.roadLab||map.freeRoads)?edgeCurve(e,nodes.get(e.startNodeId),nodes.get(e.endNodeId)).length:distance(nodes.get(e.startNodeId),nodes.get(e.endNodeId));
       if(len<3)return {error:'ช่วงถนนระหว่างจุดเชื่อมจริงต้องยาวอย่างน้อย 3 ช่อง'};
-      if(len<need(e.startNodeId)+need(e.endNodeId)+.10-1e-7)
+      // Short straight links between two junctions may share the setback
+      // margin. Keep both .14 curbs and check the actual ports below.
+      const compact=map.freeRoads&&!map.roadLab&&map.roadStyle==='smcity'&&!e.controlPoints&&
+        arms.get(e.startNodeId).length>=3&&arms.get(e.endNodeId).length>=3;
+      const required=need(e.startNodeId)+need(e.endNodeId)+(compact?2*(.14-.18):.10);
+      if(len<required-1e-7)
         return {error:'ช่วงถนนสั้นเกินไปสำหรับมุมโค้งหรือทางแยก · เว้นระยะเพิ่ม'};
     }
     if(changed.length&&(map.freeRoads||map.roadLab)&&map.roadStyle==='smcity'&&foldedJunction(map,nodes,edges,touched))
@@ -350,6 +358,10 @@ function editGraph(map){
       const top=Math.min(a.y,b.y)-pad,bottom=Math.max(a.y,b.y)+pad;
       for(const other of edges){
         if(e===other)continue;
+        // Splitting a roundabout approach changes the sample interval in
+        // curvedConflict, even though the old pavement did not move.
+        // Every new or extended road still runs the full collision check.
+        if(inherited.has(e)&&(retained.has(other.id)||inherited.has(other)))continue;
         const c=nodes.get(other.startNodeId),d=nodes.get(other.endNodeId);
         if(!e.controlPoints&&!other.controlPoints&&(Math.max(c.x,d.x)<left||Math.min(c.x,d.x)>right||Math.max(c.y,d.y)<top||Math.min(c.y,d.y)>bottom))continue;
         if(roadConflict(nodes,e,other))return {error:'ถนนซ้อนพื้นที่ถนนเดิม · ลากให้เชื่อมตรงกลางหรือเว้นระยะ'};
@@ -652,7 +664,7 @@ function planLabPath(map,a,b,type,cp=null){
   if(host.length===2)g.keep(e);else parts(host,q,e.roadType,e,!!e.controlPoints);
  }
  parts(cuts,p,type,null,!!cp);
- const result=g.finish();return result.error?result:{...result,start:a,end:b,addedLength:len};
+ const result=g.finish(map.freeRoads&&!map.roadLab);return result.error?result:{...result,start:a,end:b,addedLength:len};
 }
 export function planLabRoad(map,a,b,type='small'){return planLabPath(map,a,b,type);}
 export function labCurveControls(a,b,bend=.25){

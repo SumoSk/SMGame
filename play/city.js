@@ -1,4 +1,4 @@
-import {snapStreet,planStreet,previewAngles} from './road-drag.js?v=r44.22';
+import {snapStreet,planStreet,previewAngles} from './road-drag.js?v=r44.42-road-joins';
 import {sound,soundscape} from '../sm1/city-sound.js?v=r44.19';
 import {F1_COLORS,TOURIST_TAXI_COLOR,vehicleMotionKind,vehicleDisplayColor} from '../core/vehicle-visuals.js?v=r44.19';
 import {pickSignal,signalOutline,junctionBounds} from './signal-hit.js?v=r44.22';
@@ -21,7 +21,7 @@ import { createCoreBridge } from '../core/core-bridge.js?v=r44.19';
 import { mapOps } from '../render/scenarios.js?v=r44.19';
 import { markDirty } from '../render/district.js?v=r44.23';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=r44.27';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=r44.42-road-joins';
 import {demolitionTarget,planDemolition} from './demolition.js?v=r44.19';
 import {lotRect,lotCorners} from './lot-access.js?v=r44.26';
 import {halfRoad} from '../core/plots.js?v=r44.26';
@@ -136,6 +136,13 @@ get('hudDeck').prepend(guide);
 const rotateButton=guide.querySelector('#rotateDecor');
 rotateButton.onclick=decorRotate;
 guide.lastChild.onclick=()=>office.resetTool();
+let lastRoadError='',roadErrorUntil=0;
+function roadGuideMessage(){
+ const error=anchor&&hover?(preview?.plan.error||preview?.quoteError):
+   !anchor&&performance.now()<roadErrorUntil?lastRoadError:'';
+ if(error)return window.SMCityLanguage?.text(error)??error;
+ return anchor?textFor('แตะปลายถนน','Tap the end of the road'):textFor('ลากถนน หรือแตะจุดเริ่มและปลาย','Drag or tap the start and end');
+}
 function updateEditGuide(){
  const active=!roadLab&&!office.open&&!landMode&&document.documentElement.dataset.hud!=='view'&&(movePick||movingLot||deleting||decorTool||building||lotMode);
  if(guide.hidden===!!active)guide.hidden=!active;
@@ -154,7 +161,7 @@ function updateEditGuide(){
   decorTool.startsWith('tree:')?(decorSelection>=0?textFor('หมุนชิ้นล่าสุด หรือแตะวางเพิ่ม','Rotate last or tap to add'):textFor('แตะเพื่อวาง','Tap to place')):
   decorTool==='eraseTree'?textFor('แตะของตกแต่งหรือต้นไม้ที่จะลบ','Tap a decoration or tree to remove'):
   decorTool?textFor('ลากเพื่อวางเป็นแนวหรือกลุ่ม','Drag to place a row or cluster'):
-  building?(anchor?textFor('แตะปลายถนน','Tap the end of the road'):textFor('ลากถนน หรือแตะจุดเริ่มและปลาย','Drag or tap the start and end')):
+  building?roadGuideMessage():
   lotPreview?.error||textFor('แตะหรือลากเพื่อวางอาคารริมถนน','Tap or drag to place along a road');
  if(guide.firstChild.textContent!==msg)guide.firstChild.textContent=msg;
  const label=textFor('ยกเลิก','Cancel');
@@ -1093,6 +1100,7 @@ function setMode(mode) {
    scale=cityZoom(Math.min(scale,Math.min(canvas.clientWidth,canvas.clientHeight)/106),canvas.clientWidth,canvas.clientHeight);
   }
   lotMode=mode==='lot';catalog.hidden=!lotMode;lotButton.setAttribute('aria-pressed',String(lotMode));
+  roadErrorUntil=0;
   building=mode==='build';deleting=mode==='erase';anchor=hover=preview=null;
   if(labTools){labTools.hidden=!(building||roadLab&&deleting);labTools.style.display=building||roadLab&&deleting?'flex':'none';for(const b of labTools.querySelectorAll('button'))b.disabled=!building;
     if(roadLab)labTools.querySelector('#lab-level-end').disabled=deleting;
@@ -1337,6 +1345,7 @@ canvas.onpointerdown=e=>{
     const raw=world(e.clientX,e.clientY,labStartLevel*5);
     const start=labBend===2?{x:Math.round(raw.x*64)/64,y:Math.round(raw.y*64)/64,elevation:labStartLevel*5}:roadLab?snapLabRoad(map,raw,labStartLevel*5):pickStreet(raw,e.clientX,e.clientY),origin=anchor||start;
     if(!onIsland(origin)){notifySave('เลือกจุดเริ่มถนนบนเกาะ');return;}
+    roadErrorUntil=0;
     sound('penDown');roadDrag={id:e.pointerId,start,previous:anchor};anchor=origin;hover=roadDrag.previous?target(e.clientX,e.clientY):null;preview=null;
   }
 };
@@ -1402,7 +1411,11 @@ canvas.onpointerup=e=>{
     const moved=dragged||Math.hypot(e.clientX-p.startX,e.clientY-p.startY)>=5;
     if(moved&&d.previous&&onIsland(d.start)){anchor=d.start;d.previous=null;preview=null;}
      if(moved||d.previous){
-      if(!requestConstruction(target(e.clientX,e.clientY))&&!d.previous&&!preview?.plan.folded){anchor=hover=preview=null;}
+      if(!requestConstruction(target(e.clientX,e.clientY))&&!d.previous&&!preview?.plan.folded){
+        lastRoadError=preview?.plan.error||preview?.quoteError||hint.textContent;
+        roadErrorUntil=performance.now()+3500;
+        anchor=hover=preview=null;
+      }
     }else{hover=null;hint.textContent='แตะปลายถนน หรือลากจากจุดนี้';}
     return;
   }
