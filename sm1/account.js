@@ -1,5 +1,5 @@
 import {unpackCity} from '../play/cloud-codec.js?v=r44.39-online-save';
-import {stageCloudSave} from '../play/local-save.js?v=r44.39-online-save';
+import {stageCloudSave} from '../play/local-save.js?v=r44.43-frontage';
 import {creatorAllowed,openCreator,creatorActivity,endActivity} from './creator.js?v=r44.19';
 export {creatorActivity};
 

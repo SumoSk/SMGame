@@ -1,4 +1,4 @@
-import {frontageRuns,homeAccess} from './home-frontage.js?v=r44.19';
+import {frontageRuns,homeAccess} from './home-frontage.js?v=r44.43-frontage';
 import {validGateSave} from './city-gate.js?v=r44.19';
 import {validDecorationState} from '../sm1/decoration.js?v=r44.19';
 import {createVehiclesSoA,createOccupancyPool,MAX_VEHICLES} from '../core/traffic-kernel.js?v=r44.19';
@@ -83,7 +83,10 @@ export function validateCitySave(v,report=()=>{}){
       l[along]+sign*u>=lo&&l[along]+sign*u<=hi)||l.curbExit-l.curbEntry<.9)return reject("ตำแหน่งประตูอาคาร");
   }
   if(l[along]-half<lo||l[along]+half>hi){
-   if(l.curbEntry===undefined||l[along]<lo||l[along]>hi)return reject("ขอบเขตอาคาร");
+   if(l.curbEntry===undefined)return reject("ขอบเขตอาคาร");
+   // A split can put the centre on the next edge. Both curb points must
+   // still be on the saved host (checked above) and inside the frontage.
+   if((l[along]<lo||l[along]>hi)&&(!free||l.curbEntry< -half||l.curbExit>half))return reject("ขอบเขตอาคาร");
    runs??=frontageRuns(m.edges,nodes);
    const run=runs.get(l.edge);
    if(l[along]-half<run.start||l[along]+half>run.end)return reject("ช่วงถนนรองรับอาคาร");

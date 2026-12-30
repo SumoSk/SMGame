@@ -1,11 +1,11 @@
 import {junctionArt} from '../render/road-art.js?v=r44.27';
 import {buildArcTable,buildStraightCurve,evalCurve,projectPointOnCurve,segmentsDistance2D} from '../core/math-curves.js?v=r44.19';
-import {frontageRuns} from './home-frontage.js?v=r44.19';
+import {frontageRuns} from './home-frontage.js?v=r44.43-frontage';
 import {gridPoint,roadEnd,roadFootprints} from './grid.js?v=r44.19';
 import {halfRoad} from '../core/plots.js?v=r44.26';
 import {coast} from './phuket-coast.js?v=r44.19';
 
-import {rebindFrontages,roadEditLotError,lotRect,lotPortal} from './lot-access.js?v=r44.26';
+import {rebindFrontages,roadEditLotError,lotRect,lotPortal} from './lot-access.js?v=r44.43-frontage';
 
 // The coast reaches the bridge at y=19.6. Keep a short dry landing
 // (including the widest road's curb), not the entire starter avenue.
@@ -299,14 +299,17 @@ function editGraph(map){
     const runs=map.lots.length?frontageRuns(edges,nodes):null;
     // Recheck retained halves too: removing a neighbouring segment must
     // never leave a building spanning a gap or a save that cannot be loaded.
-    for(const e of edges)if(retained.has(e.id))hosts.set(e.id,[e]);
+    for(const e of changed){touched.add(e.startNodeId);touched.add(e.endNodeId);}
+    // Adding a street cannot move a distant driveway. Demolition still
+    // checks every retained frontage for gaps along its whole length.
+    for(const e of edges)if(retained.has(e.id)&&
+      (!splitInPlace||touched.has(e.startNodeId)||touched.has(e.endNodeId)))hosts.set(e.id,[e]);
     const access=rebindFrontages(map.lots,hosts,nodes,(id,e)=>{
       const f=footprintByEdge.get(e.id);return f?(id===e.startNodeId?f.startTrim:f.endTrim):need(id);
     },runs,retained);
     if(access.error)return access;
     for(const op of access.ops)ops.push(op);
     const next={...map,nodes:finalNodes,edges,lots:access.lots,...((map.roadLab||map.freeRoads)?{labNextNode:nextNode,labNextEdge:nextEdge}:{})};
-    for(const e of changed){touched.add(e.startNodeId);touched.add(e.endNodeId);}
     // Only validate junctions touched by the current lab edit. Existing cities
     // retain their topology. Tangents point outwards from the common node.
     if((map.roadLab||map.freeRoads)){

@@ -1,5 +1,5 @@
 // Main game only. Reuse the same geometry for picking, preview and confirmation.
-import {edgeCurve,planLabRoad,planLabCurve,labCurveControls} from './roads.js?v=r44.42-road-joins';
+import {edgeCurve,planLabRoad,planLabCurve,labCurveControls} from './roads.js?v=r44.43-frontage';
 import {halfRoad} from '../core/plots.js?v=r44.19';
 import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=r44.19';
 
