@@ -1,11 +1,12 @@
-import {junctionArt} from '../render/road-art.js?v=r44.27';
+import {minimumSpan,geometryKey} from './road-geometry.js?v=r44.44-joins';
+import {junctionArt} from '../render/road-art.js?v=r44.44-joins';
 import {buildArcTable,buildStraightCurve,evalCurve,projectPointOnCurve,segmentsDistance2D} from '../core/math-curves.js?v=r44.19';
-import {frontageRuns} from './home-frontage.js?v=r44.43-frontage';
-import {gridPoint,roadEnd,roadFootprints} from './grid.js?v=r44.19';
+import {frontageRuns} from './home-frontage.js?v=r44.44-joins';
+import {gridPoint,roadEnd,roadFootprints} from './grid.js?v=r44.44-joins';
 import {halfRoad} from '../core/plots.js?v=r44.26';
 import {coast} from './phuket-coast.js?v=r44.19';
 
-import {rebindFrontages,roadEditLotError,lotRect,lotPortal} from './lot-access.js?v=r44.43-frontage';
+import {rebindFrontages,roadEditLotError,lotRect,lotPortal} from './lot-access.js?v=r44.44-joins';
 
 // The coast reaches the bridge at y=19.6. Keep a short dry landing
 // (including the widest road's curb), not the entire starter avenue.
@@ -241,7 +242,7 @@ function editGraph(map){
     parts.push({edge,original});
   }
   const keep=e=>part(nodes.get(e.startNodeId),nodes.get(e.endNodeId),e.roadType,e);
-  function finish(splitInPlace=false){
+  function finish(splitInPlace=false,removedEnds=null){
     const arms=new Map(),live=new Set(),edges=[],changed=[],retained=new Set(),hosts=new Map();
     for(const part of parts){
       for(const id of [part.edge.startNodeId,part.edge.endNodeId]){
@@ -254,9 +255,17 @@ function editGraph(map){
     for(const [id,list] of arms){
       if(list.length!==2||id===1)continue;
       const a=list[0].edge,b=list[1].edge;
-      if(a.roadType!==b.roadType||a.roadType==='oneway'||a.controlPoints||b.controlPoints)continue;
+      if(a.roadType!==b.roadType||a.controlPoints||b.controlPoints)continue;
+      // A deleted arm can leave a construction seam. Never reverse a
+      // one-way segment or merge an unrelated old node elsewhere.
+      const restored=removedEnds?.has(id);
+      if(a.roadType==='oneway'&&(!restored||(a.startNodeId===id)===(b.startNodeId===id)))continue;
       const p=nodes.get(other(a,id)),q=nodes.get(other(b,id)),j=nodes.get(id);
       if(map.roadLab&&((p.elevation||0)!==(j.elevation||0)||(q.elevation||0)!==(j.elevation||0)))continue;
+      if(restored){
+        const ax=p.x-j.x,ay=p.y-j.y,bx=q.x-j.x,by=q.y-j.y;
+        if(ax*bx+ay*by<0&&Math.abs(ax*by-ay*bx)<1e-7)seams.add(id);
+      }
       if((p.x===j.x&&q.x===j.x&&(p.y-j.y)*(q.y-j.y)<0)||
          (p.y===j.y&&q.y===j.y&&(p.x-j.x)*(q.x-j.x)<0))seams.add(id);
     }
@@ -284,6 +293,14 @@ function editGraph(map){
         hosts.get(original.id).push(edge);
       }
     }
+    if(map.freeRoads&&!map.roadLab){
+      const seen=new Set();
+      for(const edge of edges){
+        const key=geometryKey(edge,nodes);
+        if(seen.has(key))return {error:'ถนนซ้อนแนวเดิม'};
+        seen.add(key);
+      }
+    }
     const finalNodes=[],ops=[];
     for(const n of nodes.values())if(live.has(n.id)){
       finalNodes.push(n);
@@ -304,6 +321,12 @@ function editGraph(map){
     // checks every retained frontage for gaps along its whole length.
     for(const e of edges)if(retained.has(e.id)&&
       (!splitInPlace||touched.has(e.startNodeId)||touched.has(e.endNodeId)))hosts.set(e.id,[e]);
+    // Revisit the entry side when an edit splits just the exit side.
+    if(runs&&map.lots.some(l=>l.labGates?.exitEdge!=null)){
+      const byEdge=new Map(edges.map(e=>[e.id,e]));
+      for(const l of map.lots)if(l.labGates?.exitEdge!=null&&hosts.has(l.labGates.exitEdge)&&retained.has(l.edge))
+        hosts.set(l.edge,[byEdge.get(l.edge)]);
+    }
     const access=rebindFrontages(map.lots,hosts,nodes,(id,e)=>{
       const f=footprintByEdge.get(e.id);return f?(id===e.startNodeId?f.startTrim:f.endTrim):need(id);
     },runs,retained);
@@ -347,7 +370,7 @@ function editGraph(map){
       // margin. Keep both .14 curbs and check the actual ports below.
       const compact=map.freeRoads&&!map.roadLab&&map.roadStyle==='smcity'&&!e.controlPoints&&
         arms.get(e.startNodeId).length>=3&&arms.get(e.endNodeId).length>=3;
-      const required=need(e.startNodeId)+need(e.endNodeId)+(compact?2*(.14-.18):.10);
+      const required=minimumSpan(need(e.startNodeId),need(e.endNodeId),compact);
       if(len<required-1e-7)
         return {error:'ช่วงถนนสั้นเกินไปสำหรับมุมโค้งหรือทางแยก · เว้นระยะเพิ่ม'};
     }
@@ -546,7 +569,7 @@ export function removalRange(map,e,p){
     }
   }
   if(a.id===1||b.id===1)return {a,b,error:'ไม่สามารถลบถนนทางเข้าเกาะ'};
-  if(map.lots.some(l=>l.edge===e.id||l.edgeId===e.id))return {a,b,error:'ถนนนี้เชื่อมกับอาคารอยู่'};
+  if(map.lots.some(l=>l.edge===e.id||l.edgeId===e.id||l.labGates?.exitEdge===e.id))return {a,b,error:'ถนนนี้เชื่อมกับอาคารอยู่'};
   return {a,b};
 }
 
@@ -558,7 +581,7 @@ export function planRemoveRoad(map,edgeId,p){
     if(e!==edge)g.keep(e);
     else if(range.bridge)g.part(g.nodes.get(range.keepFrom.id),g.at(range.a),e.roadType,e);
   }
-  return g.finish();
+  return g.finish(false,new Set([edge.startNodeId,edge.endNodeId]));
 }
 
  // Experimental free-angle road tool; production planner remains unchanged.
@@ -657,8 +680,8 @@ function planLabPath(map,a,b,type,cp=null){
   for(const h of hits){
    const point=atC(q,h.u),za=az+(bz-az)*h.t,zb=uz+(vz-uz)*h.u;
    if(Math.abs(za-zb)>1e-6)return {error:'ระดับถนนไม่ตรงกันหรือระยะลอดไม่พอ'};
-   if((az!==bz||uz!==vz)&&!(h.t<1e-6||h.t>1-1e-6))return {error:'ห้ามสร้างแยกกลางทางลาด'};
-   if((az!==bz||uz!==vz)&&!(h.u<1e-6||h.u>1-1e-6))return {error:'ห้ามสร้างแยกกลางทางลาด'};
+   if(az!==bz&&!(h.t<1e-6||h.t>1-1e-6))return {error:'ห้ามสร้างแยกกลางทางลาด'};
+   if(uz!==vz&&!(h.u<1e-6||h.u>1-1e-6))return {error:'ห้ามสร้างแยกกลางทางลาด'};
    const node=h.u<1e-6?u:h.u>1-1e-6?v:g.at({...point,elevation:zb});
    if(node.y<PROTECTED_LANDING_Y&&u.x===195&&v.x===195&&Math.min(u.y,v.y)<PROTECTED_LANDING_Y)return {error:'ห้ามแก้สะพานทางเข้า'};
    if(h.t<1e-6)cuts[0].n=node;else if(h.t>1-1e-6)cuts[1].n=node;else cuts.push({t:h.t,n:node});
@@ -684,6 +707,11 @@ export function planLabCurve(map,a,b,type='small',bend=.25){
 export function labRoundaboutArcs(center,rim){
  const radius=distance(center,rim);
  if(!Number.isFinite(radius)||radius<6||radius>60)return [];
+ return ringGeometry(center,rim);
+}
+export function ringGeometry(center,rim){
+ const radius=distance(center,rim);
+ if(!Number.isFinite(radius)||radius<1||radius>240)return [];
  const k=4*(Math.sqrt(2)-1)/3,angle=Math.atan2(rim.y-center.y,rim.x-center.x);
  const points=Array.from({length:4},(_,i)=>{const t=angle+i*Math.PI/2;return {x:center.x+radius*Math.cos(t),y:center.y+radius*Math.sin(t),tx:-Math.sin(t),ty:Math.cos(t)};});
  return points.map((a,i)=>{const b=points[(i+1)%4];return {a:{x:a.x,y:a.y},b:{x:b.x,y:b.y},controlPoints:{c1x:a.x+k*radius*a.tx,c1y:a.y+k*radius*a.ty,c2x:b.x-k*radius*b.tx,c2y:b.y-k*radius*b.ty}};});

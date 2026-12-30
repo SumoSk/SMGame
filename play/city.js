@@ -1,4 +1,5 @@
-import {snapStreet,planStreet,previewAngles} from './road-drag.js?v=r44.43-frontage';
+import {terminalArc} from '../render/road-art.js?v=r44.44-joins';
+import {blockedRoadPreview,snapStreet,planStreet,previewAngles} from './road-drag.js?v=r44.44-joins';
 import {sound,soundscape} from '../sm1/city-sound.js?v=r44.19';
 import {F1_COLORS,TOURIST_TAXI_COLOR,vehicleMotionKind,vehicleDisplayColor} from '../core/vehicle-visuals.js?v=r44.19';
 import {pickSignal,signalOutline,junctionBounds} from './signal-hit.js?v=r44.22';
@@ -9,9 +10,9 @@ import {floatPlacement} from './ui-layout.js?v=r44.19';
 import {focusPoint,followCenter,drawFleet} from './f1-view.js?v=r44.40-bifrost';
 import {createMoodOverlay} from './mood-overlay.js?v=r44.41-traffic';
 import {createEffects} from '../sm1/effects.js?v=r44.19';
-import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.43-frontage';
-import {verifyRoadLab,verifiedDeveloperToken,requireDeveloperToken,assertDeveloperSession} from '../sm1/account.js?v=r44.43-frontage';
-import {downloadBackup,openBackup} from '../sm1/backup.js?v=r44.43-frontage';
+import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.44-joins';
+import {verifyRoadLab,verifiedDeveloperToken,requireDeveloperToken,assertDeveloperSession} from '../sm1/account.js?v=r44.44-joins';
+import {downloadBackup,openBackup} from '../sm1/backup.js?v=r44.44-joins';
 import {cityPanel} from '../sm1/ui.js?v=r44.39-online-save';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r44.19';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r44.19';
@@ -19,20 +20,20 @@ import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,citySta
 import {coast} from './phuket-coast.js?v=r44.19';
 import { createCoreBridge } from '../core/core-bridge.js?v=r44.19';
 import { mapOps } from '../render/scenarios.js?v=r44.19';
-import { markDirty } from '../render/district.js?v=r44.23';
+import { markDirty } from '../render/district.js?v=r44.44-joins';
 
-import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=r44.43-frontage';
-import {demolitionTarget,planDemolition} from './demolition.js?v=r44.43-frontage';
-import {lotRect,lotCorners} from './lot-access.js?v=r44.43-frontage';
+import {starterCity, snap, snapRoadTarget, planSnappedRoad, snapLabRoad, planLabRoad, planLabCurve, planLabRoundabout, planLabElevatedRoad, labRoundaboutArcs, labCurveControls, edgeCurve, onIsland, compactRoads} from './roads.js?v=r44.44-joins';
+import {demolitionTarget,planDemolition} from './demolition.js?v=r44.44-joins';
+import {lotRect,lotCorners} from './lot-access.js?v=r44.44-joins';
 import {halfRoad} from '../core/plots.js?v=r44.26';
 import {buildStraightCurve,evalCurve} from '../core/math-curves.js?v=r44.19';
-import {signalSites,junctionArt} from '../render/intersection.js?v=r44.33';
+import {signalSites,junctionArt} from '../render/intersection.js?v=r44.44-joins';
 
 import {CATALOG,lotSlots} from '../core/catalog.js?v=r44.19';
 import {point} from '../core/plots.js?v=r44.26';
-import {roadFootprints} from './grid.js?v=r44.19';
-import {planBuilding,lotPortal} from './buildings.js?v=r44.43-frontage';
-import {takeCloudSave,stageCloudSave} from './local-save.js?v=r44.43-frontage';
+import {roadFootprints} from './grid.js?v=r44.44-joins';
+import {planBuilding,lotPortal} from './buildings.js?v=r44.44-joins';
+import {takeCloudSave,stageCloudSave} from './local-save.js?v=r44.44-joins';
 import {unpackCity} from './cloud-codec.js?v=r44.39-online-save';
 function labStorage(mode,blob){
  return new Promise((resolve,reject)=>{
@@ -402,7 +403,7 @@ function graphicsFailed(error){
   graphicsMessage.textContent=graphicsEnglish()?'Cannot start WebGL 2.':'Andaman เปิดกราฟิกไม่ได้ · ตรวจสอบ WebGL 2';
   graphicsRetry.hidden=false;graphicsStatus.hidden=false;
 }
-import('./andaman.js?v=r44.34').then(({andaman})=>{
+import('./andaman.js?v=r44.44-joins').then(({andaman})=>{
   const surface=document.createElement('canvas');
   function rebuild(){
     // Restoring the context invalidates every GPU handle, including cached buffers.
@@ -626,7 +627,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=r44.39-online-save', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r44.44-joins', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -769,14 +770,14 @@ function render(now) {
       if(window.SMCityLanguage?.setSourceText)window.SMCityLanguage.setSourceText(hint,message);else if(hint.textContent!==message)hint.textContent=message;
     }
   }
-  const planned=building&&anchor&&hover&&preview&&!preview.plan.error?preview:null;
+  const planned=building&&anchor&&hover&&preview?.surface?preview:null;
   const lotPlan=lotMode&&lotPreview?.map?lotPreview:null;
-  const renderMap=lotPlan?lotPlan.map:planned?planned.plan.map:rotationPreview();
+  const renderMap=lotPlan?lotPlan.map:planned?planned.surface:rotationPreview();
   const needed=topDown?{x:0,y:0,w,h}:perspectiveSource(w,h,tilt);
   const cars=collectCars({...v,w:needed.w,h:needed.h,ox:v.ox-needed.x,oy:v.oy-needed.y},now);
   try{
-    islandView.frame(renderMap,planned?planned.curves:curves,v,center,dpr,cars,
-      building||deleting||lotMode,showGrid||(!map.freeRoads&&(building||deleting)),engine.getRenderViews().signals,sites,office.data?.signals, !landMode,minute,now,paused||office.open||cloud.open||effects.open||!!staged,reduceLights,office.data?.flags,previewDecor());
+    islandView.frame(renderMap,planned?.curves??curves,v,center,dpr,cars,
+      building||deleting||lotMode,showGrid||(!map.freeRoads&&(building||deleting)),engine.getRenderViews().signals,planned?.sites??sites,office.data?.signals, !landMode,minute,now,paused||office.open||cloud.open||effects.open||!!staged,reduceLights,office.data?.flags,previewDecor());
     ctx.resetTransform();ctx.clearRect(0,0,width,height);
     // Air and warp cars are already rendered by islandView; no oversized progress rings.
     if(moodVisible&&!landMode){
@@ -894,44 +895,42 @@ function drawTrafficHeat(v,dpr){
  for(const e of heatGeometry){const color=heatEdges.get(e.id);if(color)worldPolygon(e.points,v,color);}
  ctx.restore();
 }
-function ghost(a,b,type,v,color,real=false){
+function ghost(a,b,type,v,color){
   const len=Math.hypot(b.x-a.x,b.y-a.y);if(len<.001)return;
   const dx=(b.x-a.x)/len,dy=(b.y-a.y)/len,r=halfRoad(type)+.19;
   const corners=[{x:a.x-dy*r,y:a.y+dx*r},{x:b.x-dy*r,y:b.y+dx*r},
     {x:b.x+dy*r,y:b.y-dx*r},{x:a.x+dy*r,y:a.y-dx*r}].map(p=>project(p,v));
   if(corners.some(p=>p.depth<=0||!Number.isFinite(p.x)||!Number.isFinite(p.y)))return;
-  if(real){
-    const normal=(p,o)=>({x:p.x-dy*o,y:p.y+dx*o});
-    const poly=r=>[normal(a,r),normal(b,r),normal(b,-r),normal(a,-r)];
-    const width=halfRoad(type),large=type==='large',lanes=large?4:type==='medium'?2:1;
-    worldPolygon(poly(r),v,'#c9c8b5',color);
-    worldPolygon(poly(width),v,large?'#555957':'#47565c');
-    for(const sign of [-1,1]){
-      worldLine(normal(a,.035*sign),normal(b,.035*sign),v,'#ead78c',1);
-      worldLine(normal(a,(width-.02)*sign),normal(b,(width-.02)*sign),v,'#dce3d8',1);
-      const stride=Math.max(1,len/180);
-      for(let k=1;k<lanes;k++)for(let d=0;d<len;d+=stride){
-        const start={x:a.x+dx*d,y:a.y+dy*d},end={x:a.x+dx*Math.min(len,d+.45),y:a.y+dy*Math.min(len,d+.45)};
-        worldLine(normal(start,width*k/lanes*sign),normal(end,width*k/lanes*sign),v,'#f0ede4',1);
-      }
-    }
-    return;
-  }
   ctx.beginPath();corners.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
   ctx.closePath();ctx.fillStyle=color+'66';ctx.strokeStyle=color;ctx.fill();ctx.stroke();
   const p=project(a,v),q=project(b,v);
   ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();ctx.setLineDash([]);
 }
-function labGhost(a,b,type,v,color){
-  if(labBend===2){for(const arc of labRoundaboutArcs(a,b))labGhostArc(arc.a,arc.b,arc.controlPoints,type,v,color);return;}
-  labGhostArc(a,b,labBend?labCurveControls(a,b,labBend):null,type,v,color);
+function labGhost(a,b,type,v,color,outline=false){
+  if(labBend===2){for(const arc of labRoundaboutArcs(a,b))labGhostArc(arc.a,arc.b,arc.controlPoints,type,v,color,outline);return;}
+  labGhostArc(a,b,labBend?labCurveControls(a,b,labBend):null,type,v,color,outline);
 }
-function labGhostArc(a,b,controlPoints,type,v,color){
+function labGhostArc(a,b,controlPoints,type,v,color,outline=false,caps=false){
   const c=edgeCurve({controlPoints},a,b);
   if(!Number.isFinite(c.length)||c.length<.001)return;
-  const r=halfRoad(type)+.19,n=Math.max(8,Math.min(96,Math.ceil(c.length))),left=[],right=[];
+  const r=halfRoad(type)+(outline?.14:.19),n=Math.max(8,Math.min(96,Math.ceil(c.length))),left=[],right=[];
   for(let i=0;i<=n;i++){const p=evalCurve(c,c.length*i/n,{}),elevation=(a.elevation||0)+((b.elevation||0)-(a.elevation||0))*i/n;left.push({x:p.x-p.dy*r,y:p.y+p.dx*r,elevation});right.push({x:p.x+p.dy*r,y:p.y-p.dx*r,elevation});}
-  worldPolygon(left.concat(right.reverse()),v,color+'66',color);
+  if(outline){
+    const lines=[left,right];
+    if(caps){
+      for(const [end,s,sign] of [[a,0,1],[b,c.length,-1]]){
+        const q=evalCurve(c,s,{});
+        const arc=terminalArc(end,{dx:q.dx*sign,dy:q.dy*sign},r);
+        lines.push(arc.map(([x,y])=>({x,y,elevation:end.elevation||0})));
+      }
+    }
+    for(const side of lines){
+      const pts=side.map(p=>project(p,v));
+      if(pts.some(p=>p.depth<=0||!Number.isFinite(p.x+p.y)))continue;
+      ctx.beginPath();for(const p of pts)ctx.lineTo(p.x,p.y);
+      ctx.lineWidth=2.5;ctx.strokeStyle=color;ctx.stroke();
+    }
+  }else worldPolygon(left.concat(right.reverse()),v,color+'66',color);
 }
 function drawGuide(v,dpr,cars) {
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.lineWidth=2;
@@ -987,18 +986,19 @@ function drawGuide(v,dpr,cars) {
       if(preview?.key!==key) preview=makePreview(key,anchor,hover,type);
       const plan=preview.plan;
       if(plan.error){
-         const start=hover.sourceJoin||anchor;
-         if(map.freeRoads)labGhost(start,hover,type,v,'#d84949');else{ghost(start,hover,type,v,'#d84949',true);ghost(start,hover,type,v,'#d84949');}
-         if(hover.sourceJoin){const e=map.edges.find(e=>e.id===hover.sourceJoin.edgeId);if(e)ghost(anchor,start,e.roadType,v,'#d84949',true);}
-         if(hover.terminalJoin){const n=map.nodes.find(n=>n.id===hover.terminalJoin.nodeId),e=map.edges.find(e=>e.id===hover.terminalJoin.edgeId);if(n&&e)ghost(n,hover,e.roadType,v,'#d84949',true);}
-       }
-      else {
-        // The actual planned topology is painted by the same renderer as the final map.
-         if(roadLab&&((anchor.elevation||0)<0||(hover.elevation||0)<0))labGhost(anchor,hover,type,v,'#57b8e6');
-         if(preview.quoteError){if(map.freeRoads)labGhost(anchor,hover,type,v,'#d84949');else ghost(hover.sourceJoin||anchor,hover,type,v,'#d84949');if(plan.extraRoad)ghost(plan.extraRoad.a,plan.extraRoad.b,plan.extraRoad.type,v,'#d84949');}
+        for(const piece of preview.outlines)
+          labGhostArc(piece.a,piece.b,piece.controlPoints,piece.type,v,'#ff5252',true,labBend!==2);
+      }else{
+        if(roadLab&&((anchor.elevation||0)<0||(hover.elevation||0)<0))labGhost(anchor,hover,type,v,'#57b8e6');
+        if(preview.quoteError){
+          const start=hover.sourceJoin||anchor;
+          if(map.freeRoads)labGhost(start,hover,type,v,'#ff5252',true);
+          else labGhostArc(start,hover,null,type,v,'#ff5252',true);
+          if(plan.extraRoad)labGhostArc(plan.extraRoad.a,plan.extraRoad.b,null,plan.extraRoad.type,v,'#ff5252',true);
+        }
         for(const end of [plan.start||anchor,plan.end||hover]){
           const p=project(end,v);if(p.depth<=0)continue;
-          ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fillStyle='#76d497';ctx.fill();
+          ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fillStyle=preview.quoteError?'#ff5252':'#76d497';ctx.fill();
           ctx.strokeStyle='#205749';ctx.lineWidth=1.5;ctx.stroke();
         }
       }
@@ -1031,14 +1031,14 @@ function makePreview(key,a,b,type){
   const elevated=roadLab&&((a.elevation||0)!==0||(b.elevation||0)!==0);
   const plan=map.freeRoads&&!roadLab&&labBend!==2?planStreet(map,a,b,type,labBend)
     :map.freeRoads?(labBend===2?(elevated?{error:'วงเวียนรองรับเฉพาะพื้นดิน'}:planLabRoundabout(map,a,b)):elevated?planLabElevatedRoad(map,a,b,type,(a.elevation||0)/5,(b.elevation||0)/5,8,labBend):labBend?planLabCurve(map,a,b,type,labBend):planLabRoad(map,a,b,type)):planSnappedRoad(map,a,b,type);
-  if(plan.error)return {key,plan};
+  if(plan.error)return {key,plan,...blockedRoadPreview(map,curves,a,b,type,map.freeRoads?labBend:0)};
   const nodes=new Map(plan.map.nodes.map(n=>[n.id,n])),cs=new Map();
   for(const e of plan.map.edges){
     const u=nodes.get(e.startNodeId),v=nodes.get(e.endNodeId);
     cs.set(e.id,curves.get(e.id)||edgeCurve(e,u,v));
   }
   const q=office.data?quote({road:roadAction(plan,a,b,type)},office.data):{};
-  return {key,plan,curves:cs,quoteError:q.error};
+  return {key,plan,surface:plan.map,curves:cs,sites:signalSites(plan.map,cs),quoteError:q.error};
 }
 function requestDemolition(p){
   const plan=planDemolition(map,p,Math.min(1,7/scale));
@@ -1190,7 +1190,7 @@ function pickStreet(raw,x,y){
     }
     if(best)return best;
   }
-  return snapStreet(map,raw,Math.min(.85,Math.max(.35,10/scale)));
+  return snapStreet(map,raw,Math.min(.85,Math.max(.35,10/scale)),laneType());
 }
 function target(x,y) {
   const p=world(x,y,roadLab?(anchor?labEndLevel:labStartLevel)*5:0),radius=Math.min(4,12/scale);
@@ -1386,7 +1386,7 @@ canvas.onpointermove=e=>{
   if(decorDrag?.id===e.pointerId){if(decorDrag.move)decorDestination=decorPosition(world(e.clientX,e.clientY));return;}
   if(lotDrag===e.pointerId){previewLot(e.clientX,e.clientY);return;}
   if(roadDrag?.id===e.pointerId){
-     if(roadDrag.previous&&onIsland(roadDrag.start)){anchor=roadDrag.start;roadDrag.previous=null;preview=null;}
+     // A second touch adjusts the destination even if the finger drifts.
      hover=target(e.clientX,e.clientY);return;
    }
   if(!confirmation)hover=null;
@@ -1409,7 +1409,6 @@ canvas.onpointerup=e=>{
   if(roadDrag?.id===e.pointerId){
     const d=roadDrag;roadDrag=null;
     const moved=dragged||Math.hypot(e.clientX-p.startX,e.clientY-p.startY)>=5;
-    if(moved&&d.previous&&onIsland(d.start)){anchor=d.start;d.previous=null;preview=null;}
      if(moved||d.previous){
       if(!requestConstruction(target(e.clientX,e.clientY))&&!d.previous&&!preview?.plan.folded){
         lastRoadError=preview?.plan.error||preview?.quoteError||hint.textContent;

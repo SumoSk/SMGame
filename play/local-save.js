@@ -1,5 +1,6 @@
-import {frontageRuns,homeAccess} from './home-frontage.js?v=r44.43-frontage';
-import {validGateSave} from './city-gate.js?v=r44.19';
+import {geometryKey} from './road-geometry.js?v=r44.44-joins';
+import {frontageRuns,homeAccess} from './home-frontage.js?v=r44.44-joins';
+import {validGateSave} from './city-gate.js?v=r44.44-joins';
 import {validDecorationState} from '../sm1/decoration.js?v=r44.19';
 import {createVehiclesSoA,createOccupancyPool,MAX_VEHICLES} from '../core/traffic-kernel.js?v=r44.19';
 import {createParkingManager} from '../core/parking-sim.js?v=r44.19';
@@ -46,7 +47,7 @@ export function validateCitySave(v,report=()=>{}){
    if(!free||a.id===1||b.id===1||![c1x,c1y,c2x,c2y].every(Number.isFinite)||
       Math.hypot(c1x-a.x,c1y-a.y)>241||Math.hypot(c2x-b.x,c2y-b.y)>241)return reject("เส้นโค้ง");
   }else if(Math.hypot(a.x-b.x,a.y-b.y)<3-1e-7)return reject("ความยาวถนน");
-  const pair=Math.min(a.id,b.id)+':'+Math.max(a.id,b.id);
+  const pair=geometryKey(e,nodes);
   if(pairs.has(pair))return reject("ถนนซ้ำ");
   pairs.add(pair);edges.set(e.id,e);used.add(a.id);used.add(b.id);
  }
@@ -64,6 +65,7 @@ export function validateCitySave(v,report=()=>{}){
    runs??=frontageRuns(m.edges,nodes);
    const bound=homeAccess(l,CATALOG[l.key],road,nodes,runs.get(l.edge),()=>0);
    if(!bound||![l.curbEntry,l.curbExit].every(Number.isFinite)||l.curbExit-l.curbEntry<.9)return reject("จุดเข้าออกอาคารบนถนนอิสระ");
+   if(l.labGates?.exitEdge!==bound.labGates?.exitEdge)return reject("ถนนทางออกอาคารบนทางโค้ง");
    if(road.controlPoints){
     for(const k of ['entry','exit']){
      const g=l.labGates?.[k],expected=bound.labGates[k];
@@ -197,7 +199,9 @@ function validPlayState(v){
  return v.map.lots.every(l=>{
   const f=p.lots.get(l.id),portal=net.portals.get(l.id);
   return f?.capacity===l.capacity&&f.plot?.key===l.key&&f.bayState?.length===l.capacity&&
-    p.mgr.facilities.get(l.id)===f&&portal?.access?.edge===l.edge;
+    p.mgr.facilities.get(l.id)===f&&portal?.access?.edge===l.edge&&
+    (l.labGates?.exitEdge==null||(portal.access.exitEdge===l.labGates.exitEdge&&
+     net.edgeGroups[portal.entryGroupId]?.edgeId===l.edge&&net.edgeGroups[portal.exitGroupId]?.edgeId===l.labGates.exitEdge));
  });
 }
 

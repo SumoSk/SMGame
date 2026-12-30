@@ -1,17 +1,17 @@
-import {ensureCityGates} from './city-gate.js?v=r44.19';
+import {ensureCityGates} from './city-gate.js?v=r44.44-joins';
 import {sampleTrafficHeat} from './traffic-heat.js?v=r44.19';
 import {smartSignal,signalList,syncSignals,changeSignal,controlSM1Signal,signalTimingTick} from './upgrades.js?v=r44.31';
 import {packCity} from './cloud-codec.js?v=r44.39-online-save';
 // Play uses the same simulation as LAB. Only this entry point runs city management.
-import {createCoreRuntime} from '../core/worker-runtime.js?v=r44.27';
+import {createCoreRuntime} from '../core/worker-runtime.js?v=r44.44-joins';
 import {createLiveIntelligence} from '../core/live-intelligence.js?v=r44.34';
 import {createLiveParking} from '../core/live-parking.js?v=r44.36';
 import {PHASE,PATH_STATE,alignSavedQueues} from '../core/traffic-kernel.js?v=r44.27';
-import {removeBuildingPortal} from '../core/road-network.js?v=r44.26';
-import {repairFrontages,repairRoutes,relocateLot} from './frontage-repair.js?v=r44.27';
-import {backupFrontages} from './local-save.js?v=r44.39-online-save';
+import {removeBuildingPortal} from '../core/road-network.js?v=r44.44-joins';
+import {repairFrontages,repairRoutes,relocateLot} from './frontage-repair.js?v=r44.44-joins';
+import {backupFrontages,decodePlaySave} from './local-save.js?v=r44.44-joins';
 import {createManagement} from './management.js?v=f1pay1';
-import {zoningError} from './buildings.js?v=r44.27';
+import {zoningError} from './buildings.js?v=r44.44-joins';
 import {quote,purchase} from './city-rules.js?v=r44.19';
 
 let city,seconds=0,lastView=-Infinity,lastLevel=0,lastLedgerHour=-1;
@@ -180,6 +180,8 @@ self.onmessage=async({data:m})=>{
      // One clone keeps all queue identities and the cash ledger on the same tick.
      const data={...m.city,version:2,traffic,savedAt:Date.now(),seconds:traffic.nowSeconds,
        parking:parking.capture(),intelligence:intel.capture(),management:city.data};
+     // Check the same captured state the loader will see before replacing a slot.
+     if(!data.map.roadLab)decodePlaySave(data);
      if(m.cloud){post({type:'cloudReady',requestId:m.requestId,blob:await packCity(data)});return;}
      if(m.viaPage){post({type:"storeCity",data});return;}
      throw Error('กรุณาบันทึกออนไลน์ หรือใช้เมนูไฟล์สำรองของบัญชีผู้สร้าง');

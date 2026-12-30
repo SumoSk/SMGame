@@ -160,10 +160,26 @@ export function removeBuildingPortal(net, portalId) {
 
 // คำนวณระยะถอยหัวถนนที่แต่ละโหนด (รองรับทั้งมุมตัดและทางตรงต่างขนาดไม่แหว่ง)
 // Measured along the approach, from the shared node to the connector.
-export function armSetback(radius,other,dot){
+export function armSetback(radius,other,dot,bend=false){
   if(dot<-.5)return Math.abs(radius-other)*1.2+.3;
   const sin=Math.max(.28,Math.sqrt(Math.max(0,1-dot*dot)));
-  return (other+radius*Math.max(0,dot))/sin+NET_CONST.CORNER_PAD;
+  const base=(other+radius*Math.max(0,dot))/sin+NET_CONST.CORNER_PAD;
+  // Acute turns need space for both curbs, measured along the approach.
+  if(dot<=0)return base;
+  const clear=(other+.14+(radius+.14)*dot)/sin+.04;
+  // A bend can use all available space. At a multi-arm junction cap the
+  // extra margin at two curbs so sharp merges still fail the fold test.
+  return Math.max(base,bend?clear:Math.min(clear,base+2*.14-NET_CONST.CORNER_PAD));
+}
+// At a right angle the opposite curb may bend toward this approach.
+// Measure the inward displacement at the corner in world coordinates.
+export function curveSetback(radius,other,dx,dy,curve,start){
+  if(curve.kind!=='bezier')return 0;
+  const d=Math.min(curve.length,radius+.22);
+  const origin=evalCurve(curve,start?0:curve.length,{});
+  const p=evalCurve(curve,start?d:curve.length-d,{});
+  const inward=(p.x-origin.x)*dx+(p.y-origin.y)*dy;
+  return inward>0?other+.22+inward:0;
 }
 export const STOP_BAR_END=.515;
 export function computeNodeSetbacks(net) {
@@ -208,7 +224,9 @@ export function computeNodeSetbacks(net) {
         const b = arms[j];
         const dot = a.outDx * b.outDx + a.outDy * b.outDy;
 
-        const needed=armSetback(a.halfWidth,b.halfWidth,dot);
+        let needed=armSetback(a.halfWidth,b.halfWidth,dot,arms.length===2);
+        if(arms.length>=3&&Math.abs(dot)<1e-7)
+          needed=Math.max(needed,curveSetback(a.halfWidth,b.halfWidth,a.outDx,a.outDy,net.edges.get(b.edgeId).centerCurve,b.isStart));
         if (needed > trim) trim = needed;
       }
 
@@ -317,8 +335,36 @@ export function bindDriveways(net,p){
   return true;
 }
 
+// The entrance and exit can lie on opposite sides of the same curved T.
+// Match the directed through movement, never the arm crossing the frontage.
+function bindSplitCurve(net,p){
+  const first=net.edges.get(p.access.edge),second=net.edges.get(p.access.exitEdge);
+  if(!first?.controlPoints||!second?.controlPoints||first.roadType!==second.roadType)return false;
+  for(const id of [first.forwardGroupId,first.backwardGroupId]){
+    const incoming=net.edgeGroups[id];
+    if(!incoming)continue;
+    const outgoing=incoming.outgoingGroups.map(a=>net.edgeGroups[a.targetGroupId]).find(g=>g.edgeId===second.id);
+    if(!outgoing)continue;
+    const lane=net.lanes[incoming.lanes.at(-1)],out=net.lanes[outgoing.lanes.at(-1)];
+    if(lane.length<1.8||out.length<2.17)continue;
+    const at=(edge,pt,lo)=>{
+      const q=projectPointOnCurve(edge.curve,pt.x,pt.y,64);
+      if((pt.x-q.x)*q.dy-(pt.y-q.y)*q.dx<-.15||q.dist>5)return null;
+      return Math.max(lo,Math.min(edge.length-.90,q.s));
+    };
+    const entryS=at(lane,p,.90),exitS=at(out,p.access.exit,1.27);
+    if(entryS==null||exitS==null)continue;
+    Object.assign(p,{entryGroupId:id,entryLaneId:lane.id,entryS,exitGroupId:outgoing.id,exitLaneId:out.id,exitS});
+    return true;
+  }
+  return false;
+}
 export function bindPortalsToCurbLanes(net) {
   for (const portal of net.portals.values()) {
+    if(portal.access?.exitEdge!=null){
+      if(!bindSplitCurve(net,portal))portal.entryGroupId=portal.entryLaneId=portal.exitGroupId=portal.exitLaneId=-1;
+      continue;
+    }
     let bestGroup = null;
     let bestLane = null;
     let bestS = 0;

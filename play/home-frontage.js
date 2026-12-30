@@ -3,11 +3,17 @@ import {halfRoad} from '../core/plots.js?v=r44.19';
 // Straight, continuous frontage can cross a T node. Only the two curb
 // connections need to be on the same usable lane, not the entire plot.
 export function frontageRuns(edges,nodes){
- const runs=new Map(),byStart=new Map(),incident=new Map();
+ const runs=new Map(),byStart=new Map(),incident=new Map(),curvesAt=new Map();
  for(const edge of edges){
   const a=nodes.get(edge.startNodeId),b=nodes.get(edge.endNodeId);
   if((a.elevation||0)!==0||(b.elevation||0)!==0)continue;
-  if(edge.controlPoints){runs.set(edge.id,{diagonal:true,curved:true});continue;}
+  if(edge.controlPoints){
+   for(const id of [a.id,b.id]){
+    if(!curvesAt.has(id))curvesAt.set(id,[]);
+    curvesAt.get(id).push(edge);
+   }
+   runs.set(edge.id,{diagonal:true,curved:true,curvesAt});continue;
+  }
   if(a.x!==b.x&&a.y!==b.y){
    // A split changes edge IDs but the straight curb continues through the T.
    for(const id of [a.id,b.id]){
@@ -50,6 +56,44 @@ function covers(run,nodes,edge,node,ux,uy,required){
   current=next;
  }
 }
+// A junction can split a curved frontage between the painted openings.
+// Only use a tangent-continuous neighbour on the same side of the street.
+// Store the physical curb positions; lane binding moves the merge clear of the stop line.
+function splitCurve(lot,t,e,nodes,run,extent,c,entry,exit){
+ const ux=Math.cos(lot.angle),uy=Math.sin(lot.angle),r=halfRoad(e.roadType)+.35;
+ function project(curve,u){
+  const x=lot.x+ux*u-uy*t.plotHeight/2,y=lot.y+uy*u+ux*t.plotHeight/2;
+  const p=projectPointOnCurve(curve,x,y,96),side=Math.sign((x-p.x)*p.dy-(y-p.y)*p.dx);
+  if(!side||Math.abs(p.dist-r)>1.2||side*(p.dx*ux+p.dy*uy)<.9)return null;
+  if(side<0&&e.roadType==='oneway')return null;
+  // Projection clamped beyond a piece's endpoint is not on its curb.
+  if(Math.abs((x-p.x)*p.dx+(y-p.y)*p.dy)>.04)return null;
+  return {s:p.s,side,point:{x:p.x+p.dy*side*r,y:p.y-p.dx*side*r}};
+ }
+ const g=project(c,entry);
+ if(!g)return null;
+ const forward=g.side>0,node=forward?e.endNodeId:e.startNodeId;
+ const incoming=evalCurve(c,forward?c.length:0,{});
+ const usable=(road,len)=>len-extent(road.startNodeId,road)-extent(road.endNodeId,road);
+ if(usable(e,c.length)<2.2)return null;
+ for(const other of run.curvesAt.get(node)||[]){
+  if(other.id===e.id||other.roadType!==e.roadType||
+    (forward?other.startNodeId:other.endNodeId)!==node)continue;
+  const a=nodes.get(other.startNodeId),b=nodes.get(other.endNodeId),cp=other.controlPoints;
+  const next=buildArcTable(a.x,a.y,cp.c1x,cp.c1y,cp.c2x,cp.c2y,b.x,b.y,64);
+  if(usable(other,next.length)<2.2)continue;
+  const outgoing=evalCurve(next,forward?0:next.length,{});
+  if(incoming.dx*outgoing.dx+incoming.dy*outgoing.dy<.9999)continue;
+  const h=project(next,exit);
+  if(!h||h.side!==g.side)continue;
+  const before=forward?c.length-g.s:g.s,after=forward?h.s:next.length-h.s;
+  if(before+after<1||before+after>t.plotWidth+1)continue;
+  if(extent(node,e)-before>4||extent(node,other)-after>4)continue;
+  return {...lot,edge:e.id,curbEntry:entry,curbExit:exit,
+    labGates:{entry:g.point,exit:h.point,exitEdge:other.id}};
+ }
+ return null;
+}
 export function homeAccess(lot,t,e,nodes,run,extent){
  const a=nodes.get(e.startNodeId),b=nodes.get(e.endNodeId);if(!run)return null;
  if((a.elevation||0)!==0||(b.elevation||0)!==0)return null;
@@ -61,7 +105,9 @@ export function homeAccess(lot,t,e,nodes,run,extent){
   const gate=u=>{const x=lot.x+ux*u+nx*t.plotHeight/2,y=lot.y+uy*u+ny*t.plotHeight/2,p=projectPointOnCurve(c,x,y,96);const side=Math.sign((x-p.x)*p.dy-(y-p.y)*p.dx),r=halfRoad(e.roadType)+.35;
    if(!side||p.s<extent(a.id,e)+.36||p.s>c.length-extent(b.id,e)-.36||Math.abs(p.dist-r)>1.2)return null;
    return {s:p.s,side,x:p.x+p.dy*side*r,y:p.y-p.dx*side*r};};
-  const g=gate(entry),h=gate(exit);if(!g||!h||g.side!==h.side||Math.abs(g.s-h.s)<1||e.roadType==='oneway'&&g.side<0)return null;
+  const g=gate(entry),h=gate(exit);
+  if(!g||!h||g.side!==h.side||Math.abs(g.s-h.s)<1||e.roadType==='oneway'&&g.side<0)
+   return lot.labGates&&run.curvesAt?splitCurve(lot,t,e,nodes,run,extent,c,entry,exit):null;
   return {...lot,edge:e.id,curbEntry:entry,curbExit:exit,labGates:{entry:{x:g.x,y:g.y},exit:{x:h.x,y:h.y}}};
  }
  if(run.diagonal){const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),ux=dx/len,uy=dy/len,center=(lot.x-a.x)*ux+(lot.y-a.y)*uy,half=t.plotWidth/2;

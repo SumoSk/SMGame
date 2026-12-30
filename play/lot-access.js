@@ -1,7 +1,7 @@
-import {homeAccess} from './home-frontage.js?v=r44.43-frontage';
+import {homeAccess} from './home-frontage.js?v=r44.44-joins';
 import {CATALOG} from '../core/catalog.js?v=r44.19';
 import {gates} from '../core/plots.js?v=r44.26';
-import {roadFootprints,plotTouchesRoad} from './grid.js?v=r44.19';
+import {roadFootprints,plotTouchesRoad} from './grid.js?v=r44.44-joins';
 
 export function lotCorners(l){
  const t=CATALOG[l.key],c=Math.cos(l.angle),s=Math.sin(l.angle),w=t.plotWidth/2,h=t.plotHeight/2;
@@ -37,7 +37,7 @@ function curbGates(l){
  return {entry:at(l.curbEntry),exit:at(l.curbExit)};
 }
 export function lotPortal(l){
- if(l.labGates)return {op:'addPortal',id:l.id,buildingId:l.id,x:l.labGates.entry.x,y:l.labGates.entry.y,access:{exit:l.labGates.exit,edge:l.edge}};
+ if(l.labGates)return {op:'addPortal',id:l.id,buildingId:l.id,x:l.labGates.entry.x,y:l.labGates.entry.y,access:{exit:l.labGates.exit,edge:l.edge,...(l.labGates.exitEdge!=null?{exitEdge:l.labGates.exitEdge}:{})}};
  const g=curbGates(l),d=l.frontageGap-l.portalGap,dx=-Math.sin(l.angle)*d,dy=Math.cos(l.angle)*d;
  const shift=p=>({x:p.x+dx,y:p.y+dy});
  const entry=shift(g.entry),model=gates(l);
@@ -48,7 +48,7 @@ export function roadEditLotError(before,after,geometry=null){
  if(!before.lots.length)return '';
  const ids=new Set(after.edges.map(e=>e.id)),fp=geometry??roadFootprints(after);
  for(const l of after.lots){
-  if(!ids.has(l.edge))return 'ถนนนี้เชื่อมกับอาคารอยู่ · เว้นจุดเชื่อมหน้าอาคาร';
+  if(!ids.has(l.edge)||(l.labGates?.exitEdge!=null&&!ids.has(l.labGates.exitEdge)))return 'ถนนนี้เชื่อมกับอาคารอยู่ · เว้นจุดเชื่อมหน้าอาคาร';
   const r=lotRect(l);
   if((after.roadLab||after.freeRoads)?lotRoadOverlap(l,fp):plotTouchesRoad(r.x,r.y,r.width,r.height,fp))return 'ถนนทับพื้นที่อาคาร';
   // Only Road Lab reserves driveway buffers. In the main game the
@@ -57,13 +57,13 @@ export function roadEditLotError(before,after,geometry=null){
   const g=curbGates(l),n={x:-Math.sin(l.angle),y:Math.cos(l.angle)};
   for(const [key,p] of Object.entries(g)){
    const q=l.labGates?.[key]??{x:p.x+n.x*l.frontageGap,y:p.y+n.y*l.frontageGap};
-   if(plotTouchesRoad(Math.min(p.x,q.x)-.30,Math.min(p.y,q.y)-.30,Math.abs(p.x-q.x)+.60,Math.abs(p.y-q.y)+.60,fp,l.edge))return 'ถนนทับทางเข้าออกอาคาร';
+   if(plotTouchesRoad(Math.min(p.x,q.x)-.30,Math.min(p.y,q.y)-.30,Math.abs(p.x-q.x)+.60,Math.abs(p.y-q.y)+.60,fp,key==='exit'?(l.labGates?.exitEdge??l.edge):l.edge))return 'ถนนทับทางเข้าออกอาคาร';
   }
  }
  return '';
 }
 
-// Rebind both gates to the same final edge, including joins drawn in
+// Rebind gates to the final frontage, including joins drawn in
 // reverse. Leave .30 for the driveway and .04 beyond the painted trim.
 export function rebindFrontages(lots,splits,nodes,extent=()=>2.26,runs=null,retained=null){
  const updated=[],ops=[];

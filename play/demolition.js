@@ -1,6 +1,6 @@
 import {CATALOG} from '../core/catalog.js?v=r44.19';
-import {roadAt,removalRange,planRemoveRoad} from './roads.js?v=r44.43-frontage';
-import {lotRect} from './lot-access.js?v=r44.43-frontage';
+import {roadAt,removalRange,planRemoveRoad} from './roads.js?v=r44.44-joins';
+import {lotRect} from './lot-access.js?v=r44.44-joins';
 
 // Use the ground footprint before the road's extra touch tolerance.
 export function demolitionTarget(map,p,radius=.2){
@@ -19,7 +19,7 @@ export function demolitionTarget(map,p,radius=.2){
   const range=removalRange({...map,lots:[]},edge,p);
   if(range.error)return {edge,range,error:'รื้อถอนทางเข้าหลักของเกาะไม่ได้'};
   const lots=map.lots.filter(l=>{
-    if(l.edge!==edge.id&&l.edgeId!==edge.id)return false;
+    if(l.edge!==edge.id&&l.edgeId!==edge.id&&l.labGates?.exitEdge!==edge.id)return false;
     if(!range.bridge)return true;
     const r=lotRect(l);
     return r.y+r.height+.34>range.a.y;

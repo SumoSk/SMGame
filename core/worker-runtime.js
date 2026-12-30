@@ -10,7 +10,7 @@ import {
   addBuildingPortal,
   removeBuildingPortal,
   rebuildNetwork
-} from './road-network.js?v=r44.26';
+} from './road-network.js?v=r44.44-joins';
 
 import {
   createAsyncPathQueue,

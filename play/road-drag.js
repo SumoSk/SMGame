@@ -1,5 +1,6 @@
 // Main game only. Reuse the same geometry for picking, preview and confirmation.
-import {edgeCurve,planLabRoad,planLabCurve,labCurveControls} from './roads.js?v=r44.43-frontage';
+import {minimumSpan} from './road-geometry.js?v=r44.44-joins';
+import {edgeCurve,ringGeometry,planLabRoad,planLabCurve,labCurveControls} from './roads.js?v=r44.44-joins';
 import {halfRoad} from '../core/plots.js?v=r44.19';
 import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=r44.19';
 
@@ -13,7 +14,7 @@ function geometry(map){
   const curve=edgeCurve(edge,a,b),r=halfRoad(edge.roadType);
   const cp=edge.controlPoints,x=[a.x,b.x],y=[a.y,b.y];
   if(cp){x.push(cp.c1x,cp.c2x);y.push(cp.c1y,cp.c2y);}
-  const span={a,b,curve,r,left:Math.min(...x),right:Math.max(...x),top:Math.min(...y),bottom:Math.max(...y)};
+  const span={a,b,curve,r,straight:!cp,left:Math.min(...x),right:Math.max(...x),top:Math.min(...y),bottom:Math.max(...y)};
   spans.push(span);
   for(const n of [a,b]){
    if(!arms.has(n.id))arms.set(n.id,[]);
@@ -24,13 +25,12 @@ function geometry(map){
  return cached;
 }
 const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
-const point=(curve,s)=>{const {x,y}=evalCurve(curve,s,{});return {x,y};};
 
-export function snapStreet(map,p,pad=.45){
+export function snapStreet(map,p,pad=.45,type=null){
  const {spans,arms}=geometry(map);
  let best=null,score=Infinity,junction=null,jointScore=Infinity;
  const extra=Math.min(.85,Math.max(.25,pad));
- for(const {a,b,curve,r,left,right,top,bottom} of spans){
+ for(const {a,b,curve,r,straight,left,right,top,bottom} of spans){
   const limit=r+extra;
   if(p.x<left-limit||p.x>right+limit||p.y<top-limit||p.y>bottom+limit)continue;
   const da=distance(p,a),db=distance(p,b);
@@ -47,32 +47,16 @@ export function snapStreet(map,p,pad=.45){
   const end=nearStart?a:b,remaining=nearStart?q.s:curve.length-q.s;
   const neighbours=arms.get(end.id);
   const radius=neighbours.length>1?Math.max(...neighbours.map(v=>v.r))+.18:0;
-  const minimum=Math.max(3,r+.18+radius+.1);
-  best=remaining<minimum+1e-6?end:{x:q.x,y:q.y};
+  const compact=straight&&map.freeRoads&&!map.roadLab&&map.roadStyle==='smcity'&&neighbours.length>=3;
+  const minimum=minimumSpan(Math.max(r,type?halfRoad(type):0)+.18,radius,compact);
+  best=remaining<minimum-1e-7?end:{x:q.x,y:q.y};
  }
- return junction||best||{x:Math.round(p.x*64)/64,y:Math.round(p.y*64)/64};
+ return junction||best||{x:Math.round(p.x*1e6)/1e6,y:Math.round(p.y*1e6)/1e6};
 }
 
-// If an angled turn at a dead end folds its kerbs, try a nearby T instead.
-// Every alternative goes through the full planner, including bridge and lot checks.
+// Never silently replace a selected endpoint with a different T junction.
 export function planStreet(map,a,b,type,bend=0){
- const plan=(p,q)=>bend?planLabCurve(map,p,q,type,bend):planLabRoad(map,p,q,type);
- const first=plan(a,b);
- if(!first.folded||bend)return first;
- const {arms}=geometry(map);
- for(const [end,other,reverse] of [[a,b,false],[b,a,true]]){
-  const list=arms.get(end.id);
-  if(list?.length!==1||end.id===1)continue;
-  const span=list[0],c=span.curve;
-  if(c.length<6.25)continue;
-  const offset=point(c,span.a.id===end.id?3.25:c.length-3.25);
-  const dx=other.x-end.x,dy=other.y-end.y;
-  const along=(dx*(offset.x-end.x)+dy*(offset.y-end.y))/(distance(end,offset)*Math.hypot(dx,dy));
-  if(!(along>0&&along<.5))continue;
-  const adjusted=reverse?plan(other,offset):plan(offset,other);
-  if(!adjusted.error)return adjusted;
- }
- return first;
+ return bend?planLabCurve(map,a,b,type,bend):planLabRoad(map,a,b,type);
 }
 
 // Measure in world space. At a terminal, straight ahead is zero.
@@ -110,4 +94,40 @@ export function previewAngles(map,a,b,bend){
  const start=cp?{x:cp.c1x,y:cp.c1y}:b,end=cp?{x:cp.c2x,y:cp.c2y}:a;
  const from=joinAngle(map,a,start),to=joinAngle(map,b,end);
  return [from??heading(a,start),to??(cp?heading(end,b):null)];
+}
+
+// Render a rejected drag with native pavement and markings. Isolated draft
+// nodes cannot alter existing intersections, lot access, or simulation IDs.
+// The caller keeps this surface separate from the construction plan.
+export function blockedRoadPreview(map,curves,anchor,end,type,bend){
+ const a=end.sourceJoin||anchor;
+ const pieces=bend===2?ringGeometry(a,end).map(arc=>({...arc,type:'oneway'})):
+   [{a,b:end,type,controlPoints:bend?labCurveControls(a,end,bend):null}];
+ for(const [join,from] of [[end.sourceJoin,anchor],[end.terminalJoin,null]]){
+  if(!join)continue;
+  const edge=map.edges.find(e=>e.id===join.edgeId);
+  const start=from||map.nodes.find(n=>n.id===join.nodeId);
+  if(edge&&start)pieces.push({a:start,b:from?a:end,type:edge.roadType});
+ }
+ const nodes=map.nodes.slice(),edges=map.edges.slice(),cs=new Map(curves),draft=new Map(),outlines=[];
+ function node(p){
+  const key=[p.x,p.y,p.elevation||0].join('/');
+  if(!draft.has(key)){
+   const id=-1-draft.size;
+   nodes.push({id,x:p.x,y:p.y,elevation:p.elevation||0});
+   draft.set(key,id);
+  }
+  return draft.get(key);
+ }
+ for(const piece of pieces){
+  const {a,b,type:roadType,controlPoints}=piece;
+  const length=distance(a,b);
+  if(!Number.isFinite(length)||length<.01||length>480)continue;
+  const id=-1-outlines.length;
+  const edge={id,startNodeId:node(a),endNodeId:node(b),roadType,controlPoints};
+  edges.push(edge);
+  cs.set(id,edgeCurve(edge,a,b));
+  outlines.push(piece);
+ }
+ return {surface:outlines.length?{...map,nodes,edges}:map,curves:cs,outlines};
 }

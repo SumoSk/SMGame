@@ -1,11 +1,11 @@
-import {junctionArt} from './intersection.js?v=r44.23';
+import {junctionArt} from './intersection.js?v=r44.44-joins';
 import {paintParkingLot,parkingLayout} from './parking-lot.js?v=r44.19';
 import {CATALOG,lotSlots} from '../core/catalog.js?v=r44.19';
 import {point,halfRoad,inside} from '../core/plots.js?v=r44.19';
 import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=r44.19';
 import {architecture} from './architecture.js?v=r44.19';
 import {FIXED_LIGHT} from './light-clock.js?v=r44.19';
-import {curvedAprons,bendGuide,laneMarkOffsets,terminalArc,junctionBorders,bendLaneMarks} from './road-art.js?v=r44.19';
+import {curvedAprons,bendGuide,laneMarkOffsets,terminalArc,junctionBorders,bendLaneMarks} from './road-art.js?v=r44.44-joins';
 
 // The perspective texture is filtered twice (atlas and screen). Use brighter
 // paint here while keeping the flat map's existing, softer colours.
@@ -202,7 +202,10 @@ export function renderDistrict(ctx,map,curves,w,h,dpr,ox,oy,scale,tilt,visible,y
   if(curve){
    c.restore();
    const {gates}=parkingLayout(t,l.frontageGap??.35);
-   for(const outline of curvedAprons(l,W,H,gates,curve,halfRoad(host.roadType))){
+   const exitCurve=curves.get(l.labGates?.exitEdge);
+   const aprons=exitCurve?gates.flatMap((gate,i)=>curvedAprons(l,W,H,[gate],i?exitCurve:curve,halfRoad(host.roadType))):
+     curvedAprons(l,W,H,gates,curve,halfRoad(host.roadType));
+   for(const outline of aprons){
     polygon(outline,'#414241');
     for(const side of [outline.slice(0,2),outline.slice(-2)])paintGuide(side,'#f3ead4',false,.03);
    }

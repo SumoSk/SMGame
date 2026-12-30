@@ -1,5 +1,5 @@
-import {lotPortal} from './lot-access.js?v=r44.26';
-import {bindDriveways,bindPortalsToCurbLanes,LANE_KIND} from '../core/road-network.js?v=r44.26';
+import {lotPortal} from './lot-access.js?v=r44.44-joins';
+import {bindDriveways,bindPortalsToCurbLanes,LANE_KIND} from '../core/road-network.js?v=r44.44-joins';
 import {buildBays} from '../core/plots.js?v=r44.26';
 import {LOT_CAR_PHASE} from '../core/parking-sim.js?v=r44.19';
 import {findEdgeGroupRoute} from '../core/pathfinder.js?v=r44.19';

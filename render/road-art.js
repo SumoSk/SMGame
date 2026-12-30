@@ -1,6 +1,6 @@
 import {evalCurve,projectPointOnCurve} from '../core/math-curves.js?v=r44.19';
 import {halfRoad} from '../core/plots.js?v=r44.26';
-import {DEFAULT_ROAD_SPECS,armSetback,NET_CONST} from '../core/road-network.js?v=r44.26';
+import {DEFAULT_ROAD_SPECS,armSetback,curveSetback,NET_CONST} from '../core/road-network.js?v=r44.44-joins';
 import {projectGround,perspectiveProject} from './camera.js?v=r44.19';
 
 // Only the two entrances extend beyond the lot. Each lip follows the near
@@ -120,6 +120,13 @@ export function junctionArt(map,curves){
  // At a skew junction the inner curb intersection is farther along the acute arms.
  // Reserve the greater of the two side distances, before sharing short edges.
  if(sm&&(map.roadLab||map.freeRoads))for(const [id,list] of arms){
+  if(list.length===2&&!list.some(p=>p.edge.controlPoints)){
+   const [a,b]=list,dot=a.dx*b.dx+a.dy*b.dy;
+   if(dot>0){
+    armNeeds.set(a,armSetback(a.r,b.r,dot,true));
+    armNeeds.set(b,armSetback(b.r,a.r,dot,true));
+   }
+  }
   if(list.length<3||list.every(v=>armNeeds.has(v)))continue;
   oblique.add(id);
   for(const p of list){
@@ -129,6 +136,14 @@ export function junctionArt(map,curves){
     span=Math.max(span,armSetback(p.r,q.r,p.dx*q.dx+p.dy*q.dy));
    }
    armNeeds.set(p,span);
+  }
+ }
+ if(sm&&(map.roadLab||map.freeRoads))for(const list of arms.values()){
+  if(list.length<3||!list.some(q=>q.edge.controlPoints))continue;
+  for(const p of list)for(const q of list){
+   if(Math.abs(p.dx*q.dx+p.dy*q.dy)>=1e-7)continue;
+   const need=curveSetback(p.r,q.r,p.dx,p.dy,q.curve,q.start);
+   if(need)armNeeds.set(p,Math.max(armNeeds.get(p)??0,need));
   }
  }
  for(const [id,a] of arms){
