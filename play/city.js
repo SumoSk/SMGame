@@ -13,7 +13,7 @@ import {createEffects} from '../sm1/effects.js?v=r44.19';
 import {setupCloud,creatorActivity} from '../sm1/account.js?v=r44.44-joins';
 import {verifyRoadLab,verifiedDeveloperToken,requireDeveloperToken,assertDeveloperSession} from '../sm1/account.js?v=r44.44-joins';
 import {downloadBackup,openBackup} from '../sm1/backup.js?v=r44.44-joins';
-import {cityPanel} from '../sm1/ui.js?v=r44.39-online-save';
+import {cityPanel} from '../sm1/ui.js?v=r44.45-utilities';
 import {get,query,queryAll,selectLane,readLane} from '../sm1/engine-controls.js?v=r44.19';
 import {retiredKind,money,quote,quota,roadInfo,clock as formatClock} from './city-rules.js?v=r44.19';
 import {CITY_YAW,CITY_TILT,MIN_CITY_TILT,MAX_CITY_TILT,CITY_START_CENTER,cityStartScale,cityZoom,projectGround,perspectiveProject,perspectiveUnproject,perspectiveUnprojectHeight,perspectiveSource} from '../render/camera.js?v=r44.19';
@@ -29,7 +29,7 @@ import {halfRoad} from '../core/plots.js?v=r44.26';
 import {buildStraightCurve,evalCurve} from '../core/math-curves.js?v=r44.19';
 import {signalSites,junctionArt} from '../render/intersection.js?v=r44.44-joins';
 
-import {CATALOG,lotSlots} from '../core/catalog.js?v=r44.19';
+import {CATALOG,lotSlots} from '../core/catalog.js?v=r44.45-utilities';
 import {point} from '../core/plots.js?v=r44.26';
 import {roadFootprints} from './grid.js?v=r44.44-joins';
 import {planBuilding,lotPortal} from './buildings.js?v=r44.44-joins';
@@ -627,7 +627,7 @@ function moveFollow(){
 }
 get('f1-stop').onclick=()=>followF1();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')followF1();});
-const engine = createCoreBridge(new URL('./city-worker.js?v=r44.44-joins', import.meta.url), {
+const engine = createCoreBridge(new URL('./city-worker.js?v=r44.45-utilities', import.meta.url), {
   onTopologyReady(message) {
     if(moodVisible&&message.mood)mood.update(message.mood);
     refreshState(message.state);readParking(message.stats);
@@ -869,10 +869,6 @@ function drawCivic(v,dpr){
    buffer(l,t.clearance||choice.clearance,'#ed363416','#ff7259b0');
  }
  if(selected&&choice?.utility){
-  if(choice.radius){
-   const ring=Array.from({length:80},(_,i)=>({x:selected.x+choice.radius*Math.cos(i*Math.PI/40),y:selected.y+choice.radius*Math.sin(i*Math.PI/40)}));
-   worldPolygon(ring,v,'#17d5bb24','#61ffe1');
-  }
   buffer(selected,choice.clearance,'#ed36342b','#ff795f');
   buffer(selected,0,'#63efb538','#a6ffda');
  }
@@ -1466,7 +1462,7 @@ function previewLot(x,y){
   lotPreview={...planBuilding(map,lotKey,p,lotFootprints,movingLot),key};
   const q=lotPreview.lot&&quote(movingLot?{move:lotPreview.lot}:{lot:lotPreview.lot},office.data);
   if(q?.error){lotPreview.error=q.error;lotPreview.lot=null;lotPreview.map=null;}
-  hint.textContent=lotPreview.error||CATALOG[lotKey].name+(CATALOG[lotKey].utility?' · แดง ห้ามสร้างบ้าน'+(CATALOG[lotKey].radius?' · เขียว เขตจ่ายน้ำ':''):' · วางได้');
+  hint.textContent=lotPreview.error||CATALOG[lotKey].name+(CATALOG[lotKey].utility?' · แดง ห้ามสร้างบ้าน':' · วางได้');
   const marker=get('lot-confirm-icon');marker.replaceChildren(icon(CATALOG[lotKey].kind));
   query('#lot-confirm-text').textContent=(movingLot?'ย้าย ':'')+CATALOG[lotKey].name+' · '+(movingLot?'ฟรี':money(q?.cost||0));
 }

@@ -1,7 +1,7 @@
 // Optional, read-only guidance. The existing worker owns rewards and purchases.
 import {lessonTarget} from './lesson-targets.js?v=r44.21';
 import {edgeCurve} from '../play/roads.js?v=r44.19';
-import {CATALOG} from '../core/catalog.js?v=r44.19';
+import {CATALOG} from '../core/catalog.js?v=r44.45-utilities';
 
 const en=()=>globalThis.window?.SMCityLanguage?.get?.()==='en';
 const tr=(th,english)=>en()?english:th;
@@ -16,7 +16,7 @@ export const LESSON_STEPS=[
  step('road','ลากถนนยาวออกจากเมือง','Draw one long road','เลือกถนนกลางแบบอิสระ สองทาง กดดูตำแหน่ง แล้วลากจาก 1 ไป 2 ครั้งเดียว เว้นปลายถนนไว้สร้างสาธารณูปโภค','Choose Medium, Free and Two-way. Tap Locate and drag once from 1 to 2. Keep the far end for utilities.'),
  lot('power_starter','โรงไฟฟ้าที่ปลายถนน','Power at the far end','เปิดสาธารณูปโภค เลือกโรงไฟฟ้าเล็ก วางที่ปลายถนน ห้ามสร้างโรงไฟฟ้า ศูนย์ขยะ และประปาใกล้ย่านบ้าน ต้องห่างจากบ้านอย่างน้อย 13 ช่อง','Open Utilities and place a small power plant at the far end. Keep power, waste and water facilities at least 13 tiles away from homes.'),
  lot('waste_starter','ตั้งศูนย์ขยะใกล้โรงไฟฟ้า','Place a waste centre','เลือกศูนย์จัดการขยะเล็ก วางใกล้โรงไฟฟ้าในกรอบสีเหลือง เว้นระยะจากบ้านอย่างน้อย 13 ช่อง','Place the small waste centre near the power plant. Leave at least 13 tiles between it and any home.'),
- lot('water_starter','จ่ายน้ำให้ย่านที่พัก','Supply the neighbourhood','เลือกประปาเล็ก วางฝั่งเดียวกับโรงไฟฟ้า ห่างบ้านอย่างน้อย 13 ช่อง และให้บ้านอยู่ในรัศมีจ่ายน้ำ 65 ช่อง','Place the small water plant near the other facilities. Keep homes at least 13 tiles away and within its 65-tile reach.'),
+ lot('water_starter','จ่ายน้ำให้ทั้งเมือง','Supply water citywide','วางประปาเล็กฝั่งเดียวกับโรงไฟฟ้า ห่างจากบ้านอย่างน้อย 13 ช่อง น้ำ ไฟฟ้า และการจัดการขยะให้บริการได้ทั่วเมือง','Place a small water plant on the same side as the power plant, at least 13 tiles from homes. Water, power and waste services cover the whole city.'),
  lot('home_starter','บ้านหลังแรก','Your first home','กลับมาฝั่งทางเข้า เลือกอาคาร → บ้าน → บ้านเริ่มต้น วางห่างสาธารณูปโภคอย่างน้อย 13 ช่อง บ้านนี้รับได้ 6 คน','Return to the entrance. Choose Buildings → Housing → Starter. Keep this 6-person home at least 13 tiles from utilities.'),
  lot('factory_starter','สร้างงานใกล้บ้าน','Create nearby jobs','วางโรงงานเริ่มต้นใกล้บ้านเพื่อเปิดงาน 6 ตำแหน่ง ยิ่งอยู่ใกล้กัน คนยิ่งเดินทางสั้นลง','Place a starter factory near the homes. It provides 6 jobs and can shorten commutes.'),
  lot('restaurant_starter','ที่กินข้าว','A place to eat','วางร้านอาหารเริ่มต้นริมถนน ให้คนในย่านนี้มีที่กินข้าว','Place a starter restaurant along the street so residents have somewhere to eat.'),

@@ -1,4 +1,4 @@
-import {CATALOG} from '../core/catalog.js?v=r44.19';
+import {CATALOG} from '../core/catalog.js?v=r44.45-utilities';
 
 
 export const rates={factory:240,mall:120,restaurant:100,pub:140};
@@ -27,12 +27,12 @@ export function wellbeing(c,h={}){
 }
 export function civicSystem(d,buildings,parking,legacy){
  const state=d.civic??={score:60,grace:legacy?7:0,sites:{},fleet:[],last:d.now};
- let cache=null,next=0,lastPop=-1,coverage=new Map();
+ let cache=null,next=0,lastPop=-1;
  const info=b=>CATALOG[b.key];
  // Discard in-flight collection jobs from older saves, preserving site history.
  state.fleet=[];
  function reset(){
-  coverage.clear();next=0;
+  cache=null;next=0;
   for(const id of Object.keys(state.sites))if(!buildings.has(+id))delete state.sites[id];
  }
  function update(pop,force=false){
@@ -47,8 +47,6 @@ export function civicSystem(d,buildings,parking,legacy){
    const t=info(b);
    if(t.utility){
     demand[t.kind].capacity+=t.supply;
-    if(t.radius)plants.push(b);
-
    }else{
     targets.push(b);
     for(const k of services)demand[k].waiting+=t.usage[k];
@@ -57,30 +55,20 @@ export function civicSystem(d,buildings,parking,legacy){
   // Preserve the original starter allowance and existing save grace.
   const basic=state.grace?Math.max(50,...services.map(k=>demand[k].waiting)):50;
   for(const k of services)demand[k].capacity+=basic;
-  const water=plants.map(b=>info(b).supply);
-  let free=basic,unserved=0,ordinal=0,wasteOrdinal=0;
+  let waterLeft=demand.water.capacity,ordinal=0,wasteOrdinal=0;
   const load=demand.power.waiting,capacity=demand.power.capacity;
   const offset=Math.floor(d.now/120)*Math.max(1,Math.floor(load/12));
-  for(const b of targets)if(!coverage.has(b.id)){
-   const near=plants.map((p,i)=>({i,dist:Math.hypot(p.x-b.x,p.y-b.y)}))
-    .filter(q=>q.dist<=info(plants[q.i]).radius).sort((a,b)=>a.dist-b.dist);
-   coverage.set(b.id,near);
-  }
-  // Serve homes with the fewest local choices first. Reserve the universal
-  // allowance for uncovered homes and use the closest available plant elsewhere.
-  targets.sort((a,b)=>coverage.get(a.id).length-coverage.get(b.id).length||a.id-b.id);
+  // All services pool capacity citywide. Allocate shortages in stable site order.
+  targets.sort((a,b)=>a.id-b.id);
   for(const b of targets){
    const u=info(b).usage,h=sites[b.id]??={trash:0};
    const start=(offset+ordinal)%load,end=start+u.power;
    const lost=Math.max(0,Math.min(load,end)-Math.max(start,capacity))+Math.max(0,end-load-capacity);
    h.power=lost>0;
    ordinal+=u.power;
-   let need=u.water;
-   for(const {i} of coverage.get(b.id)){
-    const give=Math.min(need,water[i]);water[i]-=give;need-=give;
-    if(!need)break;
-   }
-   const grant=Math.min(free,need);free-=grant;need-=grant;unserved+=need;
+   const supplied=Math.min(waterLeft,u.water);
+   waterLeft-=supplied;
+   const need=u.water-supplied;
    h.dry=need>0;
    h.powerHours=(h.powerHours||0)+dt/60*lost/u.power;
    h.waterHours=(h.waterHours||0)+dt/60*need/u.water;
@@ -96,7 +84,6 @@ export function civicSystem(d,buildings,parking,legacy){
    if(power||h.dry||h.trash>=1)flags.push({angle:b.angle,w:info(b).plotWidth,h:info(b).plotHeight,id:b.id,x:b.x,y:b.y,power,water:h.dry,waste:h.trash>=1});
   }
   for(const q of Object.values(demand)){q.free=q.capacity;q.deficit=Math.max(0,q.waiting-q.capacity);}
-  demand.water.deficit=unserved;
   return cache={demand,flags};
  }
  function close(pop,skip,random){

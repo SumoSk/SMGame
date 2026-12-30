@@ -1,10 +1,10 @@
 import {residentFlow} from './resident-flow.js?v=r44.21';
-import {civicSystem,rates} from './civic.js?v=r44.19';
+import {civicSystem,rates} from './civic.js?v=r44.45-utilities';
 import {TOURIST_TAXI_COLOR} from '../core/vehicle-visuals.js?v=r44.19';
 import {recordMissionFailure,failureReason} from '../sm1/mission-failures.js?v=r44.19';
 import {GATE_IN,GATE_OUT,GATES,isGate,requestGateEntry,clearGateBays} from './city-gate.js?v=r44.19';
 // City decisions only. LAB owns movement, route selection, queues and parking.
-import {CATALOG} from '../core/catalog.js?v=r44.19';
+import {CATALOG} from '../core/catalog.js?v=r44.45-utilities';
 import {BAY_STATE,seedOccupiedBay} from '../core/parking-sim.js?v=r44.19';
 import {createMayorCore,MAYOR_EVENTS,MAYOR_CATEGORIES} from './mayor-core.js?v=r44.19';
 import {profile,planForDay,styles,departureHabit,PLAN_VERSION,SLOT_MINUTES,serviceWindow,SERVICE_STAY,habitRandom} from './lifestyle.js?v=r44.29';

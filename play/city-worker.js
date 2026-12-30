@@ -10,7 +10,7 @@ import {PHASE,PATH_STATE,alignSavedQueues} from '../core/traffic-kernel.js?v=r44
 import {removeBuildingPortal} from '../core/road-network.js?v=r44.44-joins';
 import {repairFrontages,repairRoutes,relocateLot} from './frontage-repair.js?v=r44.44-joins';
 import {backupFrontages,decodePlaySave} from './local-save.js?v=r44.44-joins';
-import {createManagement} from './management.js?v=f1pay1';
+import {createManagement} from './management.js?v=r44.45-utilities';
 import {zoningError} from './buildings.js?v=r44.44-joins';
 import {quote,purchase} from './city-rules.js?v=r44.19';
 
