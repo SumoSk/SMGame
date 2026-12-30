@@ -1,6 +1,6 @@
 import {ensureCityGates} from './city-gate.js?v=r44.44-joins';
 import {sampleTrafficHeat} from './traffic-heat.js?v=r44.19';
-import {smartSignal,signalList,syncSignals,changeSignal,controlSM1Signal,signalTimingTick} from './upgrades.js?v=r44.31';
+import {smartSignal,signalList,syncSignals,changeSignal,controlSM1Signal,signalTimingTick} from './upgrades.js?v=r44.46-signals';
 import {packCity} from './cloud-codec.js?v=r44.39-online-save';
 // Play uses the same simulation as LAB. Only this entry point runs city management.
 import {createCoreRuntime} from '../core/worker-runtime.js?v=r44.44-joins';
@@ -10,7 +10,7 @@ import {PHASE,PATH_STATE,alignSavedQueues} from '../core/traffic-kernel.js?v=r44
 import {removeBuildingPortal} from '../core/road-network.js?v=r44.44-joins';
 import {repairFrontages,repairRoutes,relocateLot} from './frontage-repair.js?v=r44.44-joins';
 import {backupFrontages,decodePlaySave} from './local-save.js?v=r44.44-joins';
-import {createManagement} from './management.js?v=r44.45-utilities';
+import {createManagement} from './management.js?v=r44.46-signals';
 import {zoningError} from './buildings.js?v=r44.44-joins';
 import {quote,purchase} from './city-rules.js?v=r44.19';
 

@@ -91,6 +91,7 @@ export function fleet(d){
 
 // The kernel owns yellow, clearance, reservations and all transitions. Only
 // choose the next green on intersections where the player installed AI.
+const FORCE_WAIT_MINUTES=120;
 export function smartSignal(j,net,now,total){
  if(!total||j.phaseTimer<5||now<(j.nextPoll??0))return null;
  j.nextPoll=now+.65;
@@ -98,7 +99,7 @@ export function smartSignal(j,net,now,total){
  for(let i=0;i<j.approachGroupIds.length;i++){
   const q=j.approachQueueCount[i];if(!q||i===j.currentGroup)continue;
   const wait=j.approachWaitSince[i]<0?0:now-j.approachWaitSince[i];
-  if(wait>=60&&wait>longest){longest=wait;forced=i;}
+  if(wait>=FORCE_WAIT_MINUTES&&wait>longest){longest=wait;forced=i;}
   const rank=q+wait*.5;
   if(rank>value){best=i;value=rank;}
  }
